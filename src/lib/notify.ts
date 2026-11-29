@@ -31,13 +31,11 @@ export const openNote = (r?: NoteRoute) => {
   useRoute.getState().go(ep ? "detail" : r.name, r.id ? { id: ep ? r.id.split("~")[0] : r.id } : undefined)
 }
 
-/** Settings > Notifications: master switch (device-local) + one per kind (synced; kickoff = the Sports reminder; new episodes on by default). */
+/** Settings > Notifications: master switch (device-local) + one per kind (synced; new episodes on by default). */
 export function notifyOn(k: NoteKind): boolean {
   const s = useApp.getState().settings
   if (s.notifyOff) return false
-  if (k === "kickoff") return !!s.sportsNotify?.enabled
-  if (k === "episode") return s.notify?.episodes !== false
-  return !!s.notify?.[k]
+  return k === "episode" ? s.notify?.episodes !== false : false
 }
 
 /** Show an in-app toast always, and a system notification too when the browser allows it

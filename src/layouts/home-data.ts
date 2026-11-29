@@ -23,8 +23,8 @@ const FEATURED = isTv ? 5 : 6 // stage picks (only the shown one paints its full
 const PICK_TRIES = 80 // day-stable picks tried for one with a backdrop before taking any
 
 /** Home rows the user can reorder / hide (Settings > Display). A rail key maps to one of these. */
-export const HOME_ROWS = ["cont", "favs", "live", "games", "added", "movies", "series"] as const
-const OWN_ROWS = ["cont", "favs", "games", "live", "added"]
+export const HOME_ROWS = ["cont", "favs", "live", "added", "movies", "series"] as const
+const OWN_ROWS = ["cont", "favs", "live", "added"]
 export const homeRowOf = (key: string) => (OWN_ROWS.includes(key) ? key : key.startsWith("movie") ? "movies" : "series")
 
 /** The newest `n` movies/series by `added`, in one pass (no sort of the whole catalog). */
@@ -77,6 +77,28 @@ function useExpiryWarning(sources: Source[], proxy: string) {
   }, [sources, proxy])
 }
 
+/** The actions a title offers wherever a layout shows one outside its Detail page (a stage, a side pane): Play / More info / Watchlist.
+    watch = a movie plays at once (the player resumes saved progress), a show opens its page (episode pick), live zaps within `queue`. */
+export function useTitleActions(queue?: Item[]) {
+  const profile = useProfile()
+  const go = useRoute((s) => s.go)
+  const openItem = useOpen()
+  const favIds = usePData().favs
+  const toggleFav = useApp((s) => s.toggleFav)
+  const favSet = useMemo(() => new Set(favIds), [favIds])
+  return {
+    watch: useStable(async (i: Item) => {
+      if (i.kind !== "movie") return openItem(i, queue)
+      const p = profile
+      if (p?.pin && p.locked.includes(`${i.kind}|${i.group}`) && !(await askPin(p.pin))) return
+      go("player", { queue: [i], index: 0 })
+    }),
+    info: useStable((i: Item) => openItem(i)),
+    toggleFav: useCallback((i: Item) => toggleFav(i.id), [toggleFav]),
+    isFav: useCallback((i: Item) => favSet.has(i.id), [favSet]),
+  }
+}
+
 /** Everything a layout's Home needs; layouts only decide how to render it. */
 export function useHomeData() {
   const status = useCatalog((s) => s.status) // idle | loading | ready | error
@@ -86,10 +108,8 @@ export function useHomeData() {
   const filter = useActiveFilter()
   const enabled = useSources()
   const { progress, favs: favIds, recents } = usePData()
-  const profile = useProfile()
   const go = useRoute((s) => s.go)
   const openItem = useOpen()
-  const toggleFav = useApp((s) => s.toggleFav)
   const proxy = useApp((s) => s.settings.proxy)
   useExpiryWarning(enabled, proxy)
   const homeOrder = useApp((s) => s.settings.homeOrder), homeHide = useApp((s) => s.settings.homeHide)
@@ -139,7 +159,6 @@ export function useHomeData() {
     if (cont.length) rails.push({ key: "cont", title: t("common.continueWatching"), kind: "wide", items: cont, pct }) // wide: the backdrop + time left reads as "pick up here"
     if (favs.length) rails.push({ key: "favs", title: t("gtv.home.watchlist"), kind: "wide", card: card(favs), items: favs })
     if (channels.length) rails.push({ key: "live", title: t("gtv.home.recentChannels"), kind: "wide", items: channels, seeAll: () => go("live") })
-    rails.push({ key: "games", title: "", kind: "wide", items: [] }) // slot only: the layout fills it with sports games, so it orders/hides like any row
     if (added.length) rails.push({ key: "added", title: t("gtv.home.recentlyAdded"), kind: "poster", items: added })
     rails.push(...genreRails)
     const order: readonly string[] = homeOrder?.length ? homeOrder : HOME_ROWS, hide = homeHide ?? []
@@ -147,8 +166,8 @@ export function useHomeData() {
     rails.splice(0, rails.length, ...rails.filter((r) => !hide.includes(homeRowOf(r.key))).sort((a, b) => rank(a) - rank(b))) // stable: genre rails keep their order
     return { featured, rails, live, favIds }
   }, [progress, favIds, recents, byId, byKind, filter, genreRails, added, go, lang, homeOrder, homeHide])
-  const favSet = useMemo(() => new Set(favIds), [favIds])
   const live = data.live
+  const acts = useTitleActions(live)
 
   return {
     status, msg, ...data,
@@ -156,16 +175,8 @@ export function useHomeData() {
     open: useStable((i: Item, from?: Item[]) => openItem(i, from?.filter((x) => x.kind === "live"))),
     /** play/open from the hero: live items zap within the first channels */
     play: useStable((i: Item) => openItem(i, live)),
-    info: useStable((i: Item) => openItem(i)),
-    /** the stage's main button: a movie plays at once (the player resumes saved progress), a show opens its page (episode pick), live zaps */
-    watch: useStable(async (i: Item) => {
-      if (i.kind !== "movie") return openItem(i, live)
-      const p = profile
-      if (p?.pin && p.locked.includes(`${i.kind}|${i.group}`) && !(await askPin(p.pin))) return
-      go("player", { queue: [i], index: 0 })
-    }),
-    toggleFav: useCallback((i: Item) => toggleFav(i.id), [toggleFav]),
-    isFav: useCallback((i: Item) => favSet.has(i.id), [favSet]),
+    /** info / watch (the stage's main button) / toggleFav / isFav: see useTitleActions */
+    ...acts,
     retry: () => void useCatalog.getState().loadAll(useApp.getState().sources, proxy, true),
     changeSource: () => go("sources"),
     sourceName: enabled.length === 1 ? enabled[0].name : undefined, // several sources: no single name

@@ -1,0 +1,200 @@
+/* ================= Spotlight layout (src/layouts/spotlight) =================
+   One idea taken from every big TV app: the top of the screen is whatever you are looking at.
+   - Google TV / Apple TV: the Home backdrop follows the focused card (ambient art behind the whole page, it stays while rows scroll).
+   - tvOS: one floating pill of tabs + Search centred in a transparent bar.
+   - Netflix: a Top 10 row with big outlined rank numerals.  Disney+: categories as hub tiles (one row of doors, not a rail per genre).
+   - Live = channel surfing with a tuned preview beside the list (cable guide feel).
+   Look: "night petrol" (deep blue-green ink, warm ivory text) / "daylight" (warm paper, ink), ONE signal-red accent from the brand;
+   Bricolage Grotesque (display) + Readex Pro (UI, Latin + Arabic). Named colour themes (lib/themes.ts) still win by specificity.
+   webOS rules: only transform / opacity move; no blur on TV; no infinite animation. Chrome 94: no :has(), no dvh. */
+
+/* ---------- tokens ---------- */
+html[data-layout=spotlight] {
+  --sp-display: "Bricolage Grotesque Variable", "Readex Pro Variable", "Segoe UI", system-ui, sans-serif;
+  --sp-ui: "Readex Pro Variable", "Segoe UI", system-ui, sans-serif;
+  --sp-r: .875rem; /* tiles */
+  --radius: .75rem;
+  --bar-h: 5rem; --fade: 2rem;
+  --plex: #e5a00d; --plex-fg: #1f1f1f;
+  /* daylight */
+  --background: #f3efe8; --foreground: #14191b;
+  --card: #fffdf9; --card-foreground: #14191b; --popover: #fffdf9; --popover-foreground: #14191b;
+  --surface: #fffdf9; --surface-2: #e7e1d7; --surface-3: #d9d1c4;
+  --primary: #d8401f; --primary-foreground: #ffffff; --secondary: #e7e1d7; --secondary-foreground: #14191b;
+  --muted: #e7e1d7; --muted-foreground: rgba(20, 25, 27, .6); --accent: #d9d1c4; --accent-foreground: #14191b;
+  --accent-blue: #d8401f; --accent-blue-container: #fbd6c9;
+  --destructive: #b4231a; --border: rgba(20, 25, 27, .12); --input: rgba(20, 25, 27, .2); --ring: #d8401f;
+  --fg-10: rgba(20, 25, 27, .09); --fg-30: rgba(20, 25, 27, .3); --fg-40: rgba(20, 25, 27, .4); --fg-70: rgba(20, 25, 27, .7); --fg-80: rgba(20, 25, 27, .8);
+  --float-bg: #fffdf9cc; --fade-mid: #f3efe8b3; --fade-to: #f3efe800;
+  --focus-bg: #14191b; --focus-fg: #f3efe8; --scroll-thumb: rgba(20, 25, 27, .25);
+  --font-sans: var(--sp-ui);
+  font-family: var(--sp-ui);
+}
+/* night petrol (dark); .dark inside = the always-dark player */
+html[data-layout=spotlight].dark, html[data-layout=spotlight] .dark {
+  --background: #081114; --foreground: #f2ede4;
+  --card: #0f1b1f; --card-foreground: #f2ede4; --popover: #16252a; --popover-foreground: #f2ede4;
+  --surface: #0f1b1f; --surface-2: #16252a; --surface-3: #203338;
+  --primary: #ff5436; --primary-foreground: #ffffff; --secondary: #16252a; --secondary-foreground: #f2ede4;
+  --muted: #16252a; --muted-foreground: rgba(242, 237, 228, .6); --accent: #203338; --accent-foreground: #f2ede4;
+  --accent-blue: #ff6a4d; --accent-blue-container: #5a1f14;
+  --destructive: #ff6b5e; --border: rgba(242, 237, 228, .11); --input: rgba(242, 237, 228, .18); --ring: #ff6a4d;
+  --fg-10: rgba(242, 237, 228, .09); --fg-30: rgba(242, 237, 228, .3); --fg-40: rgba(242, 237, 228, .4); --fg-70: rgba(242, 237, 228, .7); --fg-80: rgba(242, 237, 228, .8);
+  --float-bg: #16252acc; --fade-mid: #081114b3; --fade-to: #08111400;
+  --focus-bg: #f2ede4; --focus-fg: #081114; --scroll-thumb: rgba(242, 237, 228, .2); --shimmer: rgba(242, 237, 228, .06);
+}
+html[data-layout=spotlight][data-mode] { --rail-w: 0px; } /* no side rail (beats the touch-tablet rail width) */
+html[data-layout=spotlight][data-mode=tv] { --bar-h: 6rem; --fade: 2.5rem; }
+html[data-layout=spotlight][data-mode=mobile] { --bar-h: 3.5rem; --fade: .75rem; --pill-h: 3.75rem; --nav-b: 0px; --nav-h: calc(var(--pill-h) + var(--safe-b)); }
+@media (max-height: 500px) { html[data-layout=spotlight][data-mode=mobile] { --pill-h: 2.75rem; } }
+
+/* ---------- type and shape, every page of the layout ---------- */
+html[data-layout=spotlight] :is(h1, h2) { font-family: var(--sp-display); letter-spacing: -.015em; }
+html[data-layout=spotlight][data-lang=ar] :is(h1, h2) { letter-spacing: 0; }
+html[data-layout=spotlight] :is([data-tilewrap], .skel) { border-radius: var(--sp-r); }
+html[data-layout=spotlight] .card-info > :first-child { font-size: .9375rem; font-weight: 500; }
+html[data-layout=spotlight] .gtv-dbar { top: var(--hdr); }
+html[data-layout=spotlight] .gtv-dbar > div { padding-top: .5rem; }
+/* the room: a faint warm glow at the top end over the ink (static: costs a TV nothing) */
+.sp-shell { background: radial-gradient(90% 55% at 85% -10%, var(--accent-blue-container) 0, var(--fade-to) 60%), var(--background); }
+html[data-mode=tv] .sp-shell, html:not(.dark) .sp-shell { background: radial-gradient(90% 55% at 85% -10%, var(--surface-2) 0, var(--fade-to) 60%), var(--background); }
+
+/* ---------- Bar (desktop, tablet, TV) ---------- */
+.sp-bar { gap: 1.25rem; }
+.sp-brand { display: flex; flex: 1 1 0; min-width: 0; align-items: center; }
+/* the pill: tabs + Search on one floating capsule, centred (the brand and the end group share the rest equally) */
+.sp-tabs { display: flex; flex: none; max-width: 60%; min-width: 0; align-items: center; gap: .125rem; overflow-x: auto; padding: .3125rem; border: 1px solid var(--fg-10); border-radius: 9999px; background: var(--float-bg); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: 0 10px 30px -16px rgba(0, 0, 0, .6); }
+html[data-mode=tv] .sp-tabs { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
+.sp-tab { display: inline-flex; flex: none; align-items: center; justify-content: center; min-height: 2.5rem; padding: 0 1.125rem; border-radius: 9999px; font-size: .9375rem; font-weight: 500; white-space: nowrap; color: var(--muted-foreground); transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+.sp-tab[aria-current=page] { background: var(--fg-10); color: var(--foreground); font-weight: 600; }
+.sp-tab-icon { width: 2.5rem; padding: 0; }
+.sp-tab-icon svg { width: 1.125rem; height: 1.125rem; }
+.sp-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; color: var(--foreground); }
+@media (hover: hover) { .sp-tab:hover:not([aria-current=page]) { color: var(--foreground); background: var(--fg-10); } }
+html[data-mode=tv] .sp-tab { min-height: 2.75rem; padding: 0 1.25rem; }
+html[data-mode=tv] .sp-tab-icon { width: 2.75rem; padding: 0; }
+.sp-bar-end { display: flex; flex: 1 1 0; min-width: 0; align-items: center; justify-content: flex-end; gap: .5rem; }
+.sp-clock { display: flex; align-items: center; gap: .35rem; padding-inline: .5rem; font-size: .9375rem; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap; }
+.sp-avatar { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 9999px; }
+html[data-mode=tv] .sp-avatar { width: 3.25rem; height: 3.25rem; }
+
+/* ---------- App bar + tab bar (phones) ---------- */
+.sp-appbar { gap: .5rem; }
+.sp-appbar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.25rem; font-weight: 700; }
+.sp-tabbar { position: absolute; z-index: 29; /* under the bar (30): a status panel the app bar opens must cover it */ inset-inline: 0; bottom: 0; height: var(--nav-h); display: flex; padding-bottom: var(--safe-b); padding-inline: max(.25rem, var(--safe-l)) max(.25rem, var(--safe-r)); border-top: 1px solid var(--fg-10); background: var(--float-bg); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+.sp-tabbar-item { position: relative; display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding-inline: .125rem; font-size: 11px; font-weight: 500; color: var(--muted-foreground); transition: color var(--dur-fast) var(--ease); }
+.sp-tabbar-item svg { width: 1.375rem; height: 1.375rem; transition: transform var(--dur-fast) var(--ease); }
+.sp-tabbar-item[aria-current=page] { color: var(--foreground); font-weight: 600; }
+.sp-tabbar-item[aria-current=page] svg { color: var(--accent-blue); }
+.sp-tabbar-item::before { content: ""; position: absolute; top: 0; inset-inline: 30%; height: 2px; border-radius: 0 0 2px 2px; background: var(--accent-blue); transform: scaleX(0); transition: transform var(--dur) var(--ease); }
+.sp-tabbar-item[aria-current=page]::before { transform: none; }
+.sp-tabbar-item:active svg { transform: scale(.9); }
+.sp-tabbar-item:focus-visible { outline: none; color: var(--foreground); }
+.sp-tabbar-item:focus-visible svg { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: .375rem; }
+html[data-lang=ar] .sp-tabbar-item { font-size: 12px; }
+@media (max-height: 500px) { .sp-tabbar-item { flex-direction: row; gap: .375rem; } }
+
+/* ---------- Spotlight (Home) ---------- */
+/* the ambient art: sticky at the top of the Home scroller and one screen tall, so it stays behind the rows while they scroll */
+.sp-art { position: sticky; z-index: -1; top: 0; height: 100vh; margin-bottom: -100vh; margin-inline: calc(var(--gs) * -1) calc(var(--gx) * -1); overflow: hidden; pointer-events: none; background: radial-gradient(70% 70% at 80% 10%, var(--surface-3), var(--fade-to) 70%), var(--surface); transition: opacity var(--dur-slow) var(--ease); }
+.sp-art-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.sp-art-img[data-poster] { opacity: .45; object-position: 50% 30%; } /* poster only (no backdrop): toned down, it is cropped hard */
+/* the scrim that carries the text: the reading side and the bottom, where the rows sit */
+.sp-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--background) 0, var(--background) 22%, var(--fade-mid) 46%, var(--fade-to) 72%), linear-gradient(to right, var(--background) 0, var(--fade-mid) 36%, var(--fade-to) 68%); }
+html[dir=rtl] .sp-art::after { background: linear-gradient(to top, var(--background) 0, var(--background) 22%, var(--fade-mid) 46%, var(--fade-to) 72%), linear-gradient(to left, var(--background) 0, var(--fade-mid) 36%, var(--fade-to) 68%); }
+html[data-mode=mobile] .sp-art { height: 70vh; margin-bottom: -70vh; position: relative; }
+html[data-mode=mobile] .sp-art::after { background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 40%, var(--fade-to) 75%), linear-gradient(to bottom, var(--fade-mid) 0, var(--fade-to) calc(var(--content-t) + 2rem)); }
+/* scrolled past the spotlight: the art steps back so the rows read on any picture */
+.sp-home[data-deep] .sp-art { opacity: .28; }
+html[data-motion=full]:not([data-mode=tv]) .sp-art-img:last-child { animation: bg-drift-k 30s ease-in-out infinite alternate; }
+
+.sp-spot { position: relative; display: flex; min-height: min(calc(100vh - 13rem), 46rem); flex-direction: column; justify-content: flex-end; padding-top: calc(var(--content-t) + 2rem); padding-bottom: 1.5rem; }
+html[data-mode=tv] .sp-spot { min-height: max(26rem, calc(100vh - 17rem)); }
+html[data-mode=mobile] .sp-spot { min-height: min(66vh, 36rem); padding-bottom: 1rem; }
+.sp-spot-body { display: flex; max-width: min(100%, 46rem); flex-direction: column; align-items: flex-start; }
+.sp-eyebrow { display: inline-flex; align-items: center; gap: .5rem; font-size: .8125rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-blue); }
+.sp-eyebrow::before { content: ""; width: .5rem; height: .5rem; border-radius: 9999px; background: currentColor; }
+html[data-lang=ar] .sp-eyebrow { letter-spacing: 0; font-size: .875rem; }
+.sp-spot-logo { width: 9rem; aspect-ratio: 16 / 9; margin-top: .75rem; overflow: hidden; border-radius: var(--sp-r); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--fg-10); }
+.sp-title { margin-top: .5rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-family: var(--sp-display); font-size: clamp(2.25rem, 5.2vw, 4.75rem); font-weight: 800; font-stretch: 90%; line-height: .98; letter-spacing: -.03em; }
+html[data-mode=tv] .sp-title { font-size: 3.5rem; }
+html[data-mode=mobile] .sp-title { font-size: 2.25rem; }
+html[data-lang=ar] .sp-title { line-height: 1.25; letter-spacing: 0; font-weight: 700; }
+.sp-facts { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: 1rem; }
+.sp-fact { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 .625rem; border-radius: .5rem; font-size: .8125rem; font-weight: 500; color: var(--fg-80); background: var(--fg-10); box-shadow: inset 0 0 0 1px var(--fg-10); }
+.sp-plot { margin-top: 1rem; max-width: 38rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 1.0625rem; line-height: 1.6; color: var(--fg-80); }
+html[data-mode=tv] .sp-plot { -webkit-line-clamp: 2; }
+html[data-mode=mobile] .sp-plot { -webkit-line-clamp: 2; font-size: .9375rem; }
+.sp-resume, .sp-onnow { display: flex; max-width: 30rem; align-items: center; gap: .75rem; margin-top: .875rem; font-size: .9375rem; color: var(--fg-80); }
+.sp-track { position: relative; display: block; height: 4px; overflow: hidden; border-radius: 9999px; background: var(--fg-30); }
+.sp-track > span { position: absolute; inset-block: 0; left: 0; border-radius: inherit; background: var(--accent-blue); }
+.sp-label { margin-bottom: .25rem; font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-blue); }
+html[data-lang=ar] .sp-label { letter-spacing: 0; font-size: .8125rem; }
+.sp-onnow .sp-label { margin: 0; }
+.sp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.5rem; margin-inline-start: -.25rem; padding: .25rem; }
+.sp-play { min-height: 3.25rem; padding-inline: 1.75rem; font-weight: 600; }
+.sp-ghost { min-height: 3.25rem; padding-inline: 1.5rem; background: var(--fg-10); box-shadow: inset 0 0 0 1px var(--fg-10); }
+@media (hover: hover) { .sp-ghost:hover { background: var(--fg-30); } }
+.sp-round { width: 3.25rem; height: 3.25rem; background: var(--fg-10); }
+html[data-mode=mobile] .sp-actions > .sp-play { flex: 1 1 auto; }
+.sp-dots { display: flex; gap: .375rem; margin-top: 1.25rem; }
+html[data-mode=tv] .sp-dots { pointer-events: none; }
+.sp-dot { position: relative; width: .5rem; height: .5rem; border-radius: 9999px; background: var(--fg-30); transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.sp-dot::after { content: ""; position: absolute; inset: -.75rem -.25rem; } /* 2rem touch target */
+.sp-dot[aria-selected=true] { background: var(--foreground); transform: scale(1.35); }
+.sp-dot:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+/* full motion: the spotlight's lines rise one after another */
+html[data-motion=full] .sp-spot .m-rise > * { animation: m-rise-k var(--dur-slow) var(--ease) backwards; }
+html[data-motion=full] .sp-spot .m-rise > :nth-child(2) { animation-delay: 50ms; }
+html[data-motion=full] .sp-spot .m-rise > :nth-child(3) { animation-delay: 100ms; }
+html[data-motion=full] .sp-spot .m-rise > :nth-child(n+4) { animation-delay: 150ms; }
+
+/* ---------- Rows ---------- */
+.sp-row { margin-top: .75rem; }
+.sp-row-head { display: inline-flex; align-items: center; gap: .25rem; min-height: 2.75rem; margin-inline-start: -.625rem; padding: .25rem .625rem; border-radius: 9999px; font-family: var(--sp-display); font-size: 1.375rem; font-weight: 700; letter-spacing: -.01em; color: var(--foreground); }
+.sp-row-head svg { width: 1.25rem; height: 1.25rem; color: var(--muted-foreground); transition: transform var(--dur-fast) var(--ease); }
+@media (hover: hover) { .sp-row-link:hover svg { transform: translateX(3px); color: var(--accent-blue); } html[dir=rtl] .sp-row-link:hover svg { transform: translateX(-3px) scaleX(-1); } }
+html[data-mode=tv] .sp-row-link:is(:focus, [data-focused="true"]) svg { color: inherit; }
+html[data-mode=mobile] .sp-row-head { font-size: 1.125rem; }
+html[data-lang=ar] .sp-row-head { letter-spacing: 0; }
+
+/* Top 10: a tall outlined numeral the poster overlaps */
+.sp-rank { position: relative; display: flex; flex: none; align-items: flex-end; text-align: start; }
+.sp-rank-n { position: relative; z-index: 0; margin-inline-end: -1.25rem; font-family: var(--sp-display); font-size: 9rem; font-weight: 800; font-stretch: 80%; line-height: .78; letter-spacing: -.06em; color: var(--background); -webkit-text-stroke: 3px var(--fg-40); font-variant-numeric: lining-nums; transition: -webkit-text-stroke-color var(--dur-fast) var(--ease); }
+.sp-rank-art { position: relative; z-index: 1; display: block; width: 8.5rem; border-radius: var(--sp-r); }
+.sp-rank:focus-visible { outline: none; }
+.sp-rank:focus-visible [data-tile] { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sp-rank:is(:focus-visible, :hover) .sp-rank-n { -webkit-text-stroke-color: var(--accent-blue); }
+html[data-mode=tv] .sp-rank:is(:focus, [data-focused="true"]) .sp-rank-n { -webkit-text-stroke-color: var(--focus-bg); }
+html[data-mode=mobile] .sp-rank-n { font-size: 6.5rem; margin-inline-end: -.875rem; }
+html[data-mode=mobile] .sp-rank-art { width: 6.5rem; }
+
+/* hubs: one row of category doors */
+.sp-hub { display: block; flex: none; width: 17rem; border-radius: var(--sp-r); text-align: start; }
+.sp-hub [data-tile]::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, .78), rgba(0, 0, 0, .15) 65%); }
+.sp-hub-label { position: absolute; z-index: 1; inset-inline: 1rem; bottom: .875rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-family: var(--sp-display); font-size: 1.25rem; font-weight: 700; line-height: 1.15; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
+html[data-mode=mobile] .sp-hub { width: 13rem; }
+html[data-mode=mobile] .sp-hub-label { font-size: 1.0625rem; }
+
+/* ---------- page heads (Movies, Shows, Live) ---------- */
+.sp-page-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; padding-block: .25rem .75rem; }
+.sp-page-title { font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; font-stretch: 90%; line-height: 1; letter-spacing: -.03em; }
+html[data-mode=tv] .sp-page-title { font-size: 2.5rem; }
+html[data-mode=mobile] .sp-page-title { display: none; } /* the app bar says it */
+.sp-count { font-size: .9375rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+html[data-mode=mobile] .sp-count { font-size: .8125rem; }
+
+/* ---------- Live: channel rows beside the tuner ---------- */
+.sp-ch { position: relative; display: flex; width: 100%; height: calc(100% - 4px); align-items: center; gap: 1rem; padding-inline: .5rem 1rem; border-radius: .75rem; text-align: start; font-size: 1rem; transition: background-color var(--dur-fast) var(--ease); }
+.sp-ch[aria-current=true] { background: var(--fg-10); }
+.sp-ch[aria-current=true]::before { content: ""; position: absolute; inset-block: 25%; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--accent-blue); }
+@media (hover: hover) { .sp-ch:hover { background: var(--fg-10); } }
+.sp-ch-n { width: 2.75rem; flex: none; text-align: end; font-size: .9375rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.sp-ch-logo { height: 72%; flex: none; aspect-ratio: 16 / 9; border-radius: .5rem; object-fit: contain; background: var(--surface-2); }
+html[data-mode=tv] .sp-ch:is(:focus, [data-focused="true"]) .sp-ch-n { color: inherit; }
+html[data-mode=mobile] .sp-ch-n { width: 2rem; font-size: .8125rem; }
+.sp-tuner { display: flex; width: min(40%, 34rem); flex: none; flex-direction: column; min-height: 0; overflow: hidden; margin-block: .25rem 1rem; padding: 1.25rem; border: 1px solid var(--fg-10); border-radius: 1.5rem; background: var(--surface); }
+.sp-tuner-art { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 1rem; background: radial-gradient(80% 80% at 30% 20%, var(--accent-blue-container), var(--surface-2) 75%); box-shadow: inset 0 0 0 1px var(--fg-10); }
+html[data-mode=tv] .sp-tuner-art { background: var(--surface-2); }
+.sp-tuner-title { margin-top: .375rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 2rem; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+.sp-prog { font-family: var(--sp-display); font-size: 1.375rem; font-weight: 600; line-height: 1.2; }

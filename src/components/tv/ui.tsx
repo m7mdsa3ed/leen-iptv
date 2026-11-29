@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual"
 import { create } from "zustand"
-import { History, List, ListPlus, Lock, Star } from "lucide-react"
+import { ArrowUpRight, History, List, ListPlus, Lock, Star } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { isTv, useMode } from "@/lib/device"
@@ -10,9 +10,9 @@ import { focusFirst, useRoute } from "@/lib/nav"
 import { useApp, useLists, useProfile } from "@/lib/store"
 import { openListModal } from "./lists"
 import { GRID_K } from "@/lib/cards"
-import { Card, Pill, SkelGrid, SkelRail } from "@/components/gtv"
+import { Card, Pill, SkelBar, SkelGrid, SkelRail } from "@/components/gtv"
 import { useLayoutDef } from "@/layouts"
-import { useCatalog } from "@/lib/catalog"
+import { useCatalog, useLoadMsg } from "@/lib/catalog"
 import { fmt, useT, type TFn } from "@/lib/i18n"
 import type { Item } from "@/lib/types"
 import { tileName } from "@/lib/logos-pure"
@@ -113,7 +113,9 @@ export const catIni = (s: string) => Array.from(s.replace(/^[^\p{L}\p{N}]+/u, ""
 /** Title count at the end of a category pill; CSS shows it only in the sidebar (.cat-count). */
 export const CatCount = ({ n }: { n?: number }) => (n == null ? null : <span className="cat-count ms-auto shrink-0 ps-2 text-sm tabular-nums text-muted-foreground">{fmt.number(n)}</span>)
 
-export const Chips = memo(function Chips({ items, active, onPick, locked, onKey, onCtx, cat, liveLists, count }: { count?: (g: string) => number | undefined; cat?: boolean; items: string[]; active: string; onPick: (g: string) => void; locked?: (g: string) => boolean; onKey?: (e: React.KeyboardEvent, g: string) => void; onCtx?: (e: React.MouseEvent, g: string) => void; liveLists?: boolean }) {
+/** `opens` = pills that open a page of their own instead of filtering in place (genres): drawn with an arrow and not a toggle (no aria-pressed).
+ *  `auto` = the active pill is the page's first focus (data-autofocus), also when the page mounted before its data. */
+export const Chips = memo(function Chips({ items, active, onPick, locked, onKey, onCtx, cat, liveLists, count, opens, auto }: { count?: (g: string) => number | undefined; cat?: boolean; items: string[]; active: string; onPick: (g: string) => void; locked?: (g: string) => boolean; onKey?: (e: React.KeyboardEvent, g: string) => void; onCtx?: (e: React.MouseEvent, g: string) => void; liveLists?: boolean; opens?: (g: string) => boolean; auto?: boolean }) {
   const t = useT()
   const lists = useLists()
   const listNames = useMemo(() => new Set(lists.map((l) => l.name)), [lists])
@@ -125,7 +127,8 @@ export const Chips = memo(function Chips({ items, active, onPick, locked, onKey,
           key={g}
           data-nav
           data-pill
-          aria-pressed={g === active}
+          aria-pressed={opens?.(g) ? undefined : g === active}
+          data-autofocus={auto && g === active ? "" : undefined}
           onClick={() => onPick(g)}
           onKeyDown={onKey && ((e) => onKey(e, g))}
           onContextMenu={onCtx && ((e) => onCtx(e, g))}
@@ -137,6 +140,7 @@ export const Chips = memo(function Chips({ items, active, onPick, locked, onKey,
           {g !== "Continue watching" && g !== "Favorites" && !listNames.has(g) && <span aria-hidden className="cat-ini">{catIni(groupLabel(g, t))}</span>}
           {locked?.(g) && <Lock className="cat-lock size-4" />}
           <bdi>{groupLabel(g, t)}</bdi>
+          {opens?.(g) && <ArrowUpRight aria-hidden className="rtl-flip size-4 shrink-0 opacity-60" />}
           {count && <CatCount n={count(g)} />}
         </button>
       ))}
@@ -254,8 +258,9 @@ const keepSize: typeof observeElementRect = (inst, cb) => observeElementRect(ins
 /** TV text scale (Settings > Display). Pixel-sized layouts authored for the 20px base multiply by this. */
 export const useK = () => useApp((s) => (isTv ? s.settings.tvScale : 1))
 
-/** `head` scrolls with the grid (above the first row); `className` extends the scroller (e.g. under the mobile top bar). */
-export function VGrid<T>({ items, cols, minW, ratio = 1.5, label = 64, render, head, className }: { items: T[]; cols?: number; minW?: number; ratio?: number; label?: number; render: (t: T) => ReactNode; head?: ReactNode; className?: string }) {
+/** `head` scrolls with the grid (above the first row); `className` extends the scroller (e.g. under the mobile top bar).
+ *  `resetKey` = which list this is: a new one scrolls the grid back to its first row (a category picked from deep in the grid). `busy` = the next list is on its way: rows dim. */
+export function VGrid<T>({ items, cols, minW, ratio = 1.5, label = 64, render, head, className, resetKey, busy }: { items: T[]; cols?: number; minW?: number; ratio?: number; label?: number; render: (t: T) => ReactNode; head?: ReactNode; className?: string; resetKey?: string; busy?: boolean }) {
   const mode = useMode()
   minW ??= mode === "tv" ? 190 : mode === "mobile" ? 110 : 170
   const ref = useRef<HTMLDivElement>(null)
@@ -291,10 +296,17 @@ export function VGrid<T>({ items, cols, minW, ratio = 1.5, label = 64, render, h
   }, [!!head]) // eslint-disable-line react-hooks/exhaustive-deps
   const v = useVirtualizer({ count: rows, getScrollElement: () => ref.current, estimateSize: () => rowH, overscan: isTv ? 1 : 3, scrollMargin: hh, observeElementRect: keepSize, useFlushSync: false })
   useEffect(() => v.measure(), [rowH, v])
+  const firstKey = useRef(resetKey)
+  useEffect(() => {
+    const el = ref.current
+    if (firstKey.current === resetKey || !el) return
+    firstKey.current = resetKey
+    if (el.scrollTop > hh) el.scrollTop = hh // the head (chips, filters) keeps its place when it is on screen; only a grid scrolled past it goes back up
+  }, [resetKey, hh])
   return (
     <div ref={ref} data-vscroll className={cn("under-bottom -ms-[var(--gs)] -me-[var(--gx)] h-full overflow-y-auto ps-[var(--gs)] pe-[var(--gx)] pb-6 pt-4", className)}>
       {head && <div ref={headRef}>{head}</div>}
-      <div style={{ height: v.getTotalSize(), position: "relative" }}>
+      <div aria-busy={busy || undefined} className={cn("transition-opacity duration-[var(--dur)]", busy && "opacity-40")} style={{ height: v.getTotalSize(), position: "relative" }}>
         {v.getVirtualItems().map((r) => (
           <div key={r.key} className="absolute inset-x-0 grid" style={{ top: r.start - hh, gap, gridTemplateColumns: `repeat(${c}, minmax(0, 1fr))` }}>
             {items.slice(r.index * c, r.index * c + c).map(render)}
@@ -356,16 +368,56 @@ export const Empty = ({ children }: { children: ReactNode }) => (
 /** Wait a frame or two for lists to render, then focus the first target. */
 export const focusFirstSoon = () => { requestAnimationFrame(() => requestAnimationFrame(focusFirst)) }
 
-/** Catalog not ready: show progress, or the reason it failed with a retry. */
-export function Pending({ shape = "rails" }: { shape?: "rails" | "grid" }) {
+/** What is loading, with a pulsing dot (opacity only: cheap on a TV). */
+function LoadLine({ msg }: { msg: string }) {
+  const t = useT()
+  return (
+    <div className="mb-1 flex min-h-11 items-center gap-3 text-base text-muted-foreground">
+      <span aria-hidden className="load-dot" />
+      <span dir="auto" className="truncate">{msg ? `${msg}...` : t("common.loading")}</span>
+    </div>
+  )
+}
+
+/** The footprint of a Browse page while its titles load: the category pills, the filter dock, then poster tiles sized like VGrid's (same min width, grid size and gap). */
+function SkelPosters({ bar, minW, line }: { bar?: boolean; minW?: number; line: ReactNode }) {
+  const mode = useMode()
+  const k = useK()
+  const ck = GRID_K[useApp((s) => s.settings.gridSize ?? s.settings.cardSize) ?? "normal"]
+  const w = (minW ?? (mode === "tv" ? 270 : mode === "mobile" ? 105 : 190)) * ck * (isTv ? k : 1)
+  return (
+    <>
+      {bar && (
+        <div aria-hidden className="pb-3">
+          <div className="flex gap-3 overflow-hidden pb-2">{[4.5, 7, 6, 8.5, 5.5, 7.5, 6.5, 9, 6].map((r, i) => <div key={i} className="skel h-11 shrink-0 rounded-full" style={{ width: `${r}rem` }} />)}</div>
+          <div className="flex items-center gap-2 rounded-[28px] border border-[var(--fg-10)] bg-surface p-2">
+            <div className="skel h-12 min-w-0 max-w-[28rem] flex-1 rounded-full" />
+            <div className="skel h-12 w-32 shrink-0 rounded-[20px] max-md:hidden" />
+            <div className="skel h-12 w-28 shrink-0 rounded-[20px]" />
+          </div>
+        </div>
+      )}
+      {line}
+      <div aria-hidden className="grid pt-2" style={{ gap: isTv ? 24 * k : mode === "mobile" ? 12 : 16, gridTemplateColumns: `repeat(auto-fill, minmax(${Math.round(w)}px, 1fr))` }}>
+        {Array.from({ length: 24 }, (_, i) => <div key={i}><div className="skel aspect-[2/3] rounded-2xl" /><SkelBar className="mx-1 mt-3 w-3/4" /></div>)}
+      </div>
+    </>
+  )
+}
+
+/** Catalog not ready (or this page's kind is still on its way): show progress, or the reason it failed with a retry.
+ *  shape: rails (Home), grid (channels), posters (a VOD grid; `bar` adds the Browse pills + filter dock, `minW` = the page's VGrid minW). */
+export function Pending({ shape = "rails", bar, minW }: { shape?: "rails" | "grid" | "posters"; bar?: boolean; minW?: number }) {
   const status = useCatalog((s) => s.status)
-  const msg = useCatalog((s) => s.msg)
+  const msg = useLoadMsg()
   const t = useT()
   if (status !== "error")
     return (
-      <div role="status" className="h-full overflow-hidden pt-2">
-        <div className="mb-3 text-base text-muted-foreground">{msg ? `${msg}...` : t("common.loading")}</div>
-        {shape === "grid" ? <SkelGrid variant="wide" /> : <><SkelRail variant="wide" /><SkelRail /><SkelRail /></>}
+      // posters: under the bars like the VGrid it stands in for, the status line where the grid's count line goes, so nothing jumps when the titles land
+      <div role="status" aria-busy className={cn("h-full overflow-hidden", shape === "posters" ? "under-top" : "pt-2")}>
+        {shape === "posters" && <SkelPosters bar={bar} minW={minW} line={<LoadLine msg={msg} />} />}
+        {shape !== "posters" && <LoadLine msg={msg} />}
+        {shape === "grid" ? <SkelGrid variant="wide" /> : shape === "rails" ? <><SkelRail variant="wide" /><SkelRail /><SkelRail /></> : null}
       </div>
     )
   return (

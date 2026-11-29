@@ -11,7 +11,7 @@ import { fmt, useT } from "@/lib/i18n"
 import { useApp } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { useCatalogView, useSourceFilter } from "@/layouts/hooks/use-source-filter"
-import type { Sort } from "@/layouts/hooks/use-category"
+import { SORT0, type Sort } from "@/layouts/hooks/use-category"
 import type { Kind } from "@/lib/types"
 
 /** Chip text of the extra filters. */
@@ -68,7 +68,7 @@ export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggl
 
   const sortLabel = sorts.find(([s]) => s === sort)?.[1] ?? sorts[0]?.[1] ?? ""
   const menus: { key: string; name: string; value: string; on: boolean; items: Act[]; icon?: ReactNode }[] = [
-    { key: "sort", name: t("gtv.filters.sort"), value: sortLabel, on: sort !== "default", items: sorts.map(([s, l]) => ({ label: l, checked: s === sort, run: () => setSort(s) })) },
+    { key: "sort", name: t("gtv.filters.sort"), value: sortLabel, on: sort !== SORT0 && sort !== "default", items: sorts.map(([s, l]) => ({ label: l, checked: s === sort, run: () => setSort(s) })) },
     { key: "size", name: t("gtv.filters.size"), value: t(`settings.cardSize.${size}`), on: false, icon: <LayoutGrid aria-hidden className="size-4" />, items: GRID_SIZES.map((s) => ({ label: t(`settings.cardSize.${s}`), checked: s === size, run: () => setSettings({ gridSize: s }) })) },
   ]
 
@@ -116,7 +116,7 @@ export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggl
 
   return (
     <div className="pb-3">
-      <div className="rounded-[28px] border border-[var(--fg-10)] bg-surface p-2 shadow-[0_8px_24px_-12px_rgba(0,0,0,.5)]">
+      <div data-filter-dock className="rounded-[28px] border border-[var(--fg-10)] bg-surface p-2 shadow-[0_8px_24px_-12px_rgba(0,0,0,.5)]">
         <div role="toolbar" aria-label={t("gtv.filters.title")} data-nav-group className={cn("flex gap-2", mobile ? "flex-col" : "flex-wrap items-center")}>
           {/* the search well: an icon, the field, and a clear button once something is typed */}
           <label className={cn("relative flex min-h-12 items-center rounded-full bg-surface-2 focus-within:ring-2 focus-within:ring-accent-blue", mobile ? "w-full" : "min-w-[16rem] max-w-[28rem] flex-1")}>
@@ -152,7 +152,7 @@ export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggl
 
         {/* the filter tray: unfolds inside the dock, one labelled row of chips per facet */}
         {open && (
-          <div id={trayId} role="region" aria-label={t("gtv.filters.title")} className="m-fade mt-2 flex flex-col gap-3 border-t border-[var(--fg-10)] px-2 pb-2 pt-4">
+          <div id={trayId} data-filter-tray role="region" aria-label={t("gtv.filters.title")} className="m-fade mt-2 flex flex-col gap-3 border-t border-[var(--fg-10)] px-2 pb-2 pt-4">
             {rows.map((r) => (
               <div key={r.key} className="grid gap-2 md:grid-cols-[10rem_minmax(0,1fr)] md:items-start md:gap-4">
                 <div className="flex min-w-0 items-center gap-3 md:min-h-10 md:flex-col md:items-stretch md:justify-center md:gap-2">

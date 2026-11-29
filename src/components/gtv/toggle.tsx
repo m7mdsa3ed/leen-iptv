@@ -2,16 +2,17 @@ import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 /** The app's switch. With a label it is a whole clickable row (label left, track right); without, just the track. */
-export function Toggle({ checked, onChange, label, description, disabled, className }: {
+export function Toggle({ checked, onChange, label, description, disabled, className, ...rest }: {
   checked: boolean
   onChange: (v: boolean) => void
   label?: string
   description?: ReactNode
   disabled?: boolean
   className?: string
+  "data-set-toggle"?: boolean
 }) {
   const track = (
-    <span className={cn("relative inline-block h-8 w-14 shrink-0 rounded-full", checked ? "bg-accent-blue" : "bg-surface-3")}>
+    <span data-track className={cn("relative inline-block h-8 w-14 shrink-0 rounded-full", checked ? "bg-accent-blue" : "bg-surface-3")}>
       <span
         className={cn(
           "absolute top-1 start-1 size-6 rounded-full bg-white shadow transition-transform duration-150 [html[data-motion=off]_&]:transition-none",
@@ -28,6 +29,7 @@ export function Toggle({ checked, onChange, label, description, disabled, classN
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      data-set-toggle={rest["data-set-toggle"] ? "" : undefined}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(

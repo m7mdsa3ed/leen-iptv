@@ -1,9 +1,8 @@
 // Pure notification core (no '@/' imports, no DOM) so `node scripts/notify.check.ts` can run it:
-// the inbox (de-dupe by key, 7-day / 50-entry caps), the new-episode diff and the match -> live channel pick.
-import { chanKey } from "./logos-pure.ts"
+// the inbox (de-dupe by key, 7-day / 50-entry caps) and the new-episode diff.
 
-export type NoteKind = "kickoff" | "digest" | "live" | "final" | "episode"
-/** Where a row opens: a route name + its id param (`match` id, `player` channel id, `episode` `<seriesId>~<epId>`, `sports`). */
+export type NoteKind = "episode"
+/** Where a row opens: a route name + its id param (`detail` id, `player` channel id, `episode` `<seriesId>~<epId>`). */
 export type NoteRoute = { name: string; id?: string }
 export type Note = { key: string; kind: NoteKind; title: string; body?: string; route?: NoteRoute; at: number; read?: boolean }
 /** `seen` = every key fired on this device (kept after Clear all, so a cleared alert never fires again). */
@@ -50,15 +49,3 @@ export const watchingSeries = (progress: Record<string, { t: number }>, now: num
 
 /** Time to fetch a series' episode list again: never fetched, or 30 min for the one playing, 6 h for the others. */
 export const epDue = (snap: EpSnap | undefined, now: number, playing: boolean) => !snap || now - snap.at >= (playing ? 30 : 360) * 60000
-
-/** The live channel showing a match: an exact broadcaster name first, else the first channel whose cleaned name starts with it
- *  (ponytail: name match only, "beIN SPORTS" picks the first beIN channel; a broadcaster -> channel table if it guesses wrong). */
-export function channelFor<T extends { name: string }>(tv: string[] | undefined, live: T[]): T | undefined {
-  for (const b of tv ?? []) {
-    const k = chanKey(b).key
-    if (k.length < 3) continue
-    const hit = live.find((i) => chanKey(i.name).key === k) ?? live.find((i) => chanKey(i.name).key.startsWith(k))
-    if (hit) return hit
-  }
-  return undefined
-}

@@ -3,7 +3,6 @@ import type { Dict } from "../../pure.ts"
 const d: Dict = {
   "nav.forYou": "For you",
   "nav.live": "Live",
-  "nav.sports": "Sports",
   "nav.movies": "Movies",
   "nav.shows": "Shows",
   "nav.watchNow": "Watch Now",
@@ -33,6 +32,13 @@ const d: Dict = {
   "nav.lists.delete": "Delete list",
   "nav.lists.favorite": "Favorite",
   "nav.lists.empty": "No lists yet",
-  "nav.layout.googletv.desc": "Top bar, big hero and rails with white focus pills.",
+  "nav.layout.spotlight.desc": "The top of Home follows whatever you focus. Floating tab pill, Top 10, category hubs, channel surfing.",
+  "nav.layout.classic.desc": "Side navigation rail, a big rotating hero and rails with white focus pills.",
+  "nav.layout.cinema.desc": "Editorial serif look: a marquee bar, a premiere up top and numbered reels.",
+  "nav.layout.mosaic.desc": "A dense poster wall with a detail pane that follows your focus.",
+  "nav.layout.channel.desc": "Live TV first: a guide grid on Home and quick channel zapping.",
+  "nav.layout.kids.desc": "Big bright tiles and simple navigation for children. Settings stay behind the PIN.",
+  "nav.layout.lite.desc": "Text-first and light: the fastest layout on older TVs.",
+  "nav.layout.reel.desc": "One title fills the screen; browse by flicking from one to the next.",
 }
 export default d

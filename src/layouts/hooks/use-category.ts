@@ -11,6 +11,10 @@ import { useCatalogView } from "./use-source-filter"
 
 export { byName, type Sort }
 export const SORTS: Sort[] = ["default", "added", "year", "rating", "az"]
+/** The order a list opens in (Recently added). The Sort menu is only tinted once the user picks another one. */
+export const SORT0: Sort = "added"
+/** `sort` when the list offers it, else Default (a panel with no added dates has no Recently added: the menu must not show one order while the list uses another). */
+export const sortIn = (sorts: [Sort, string][], sort: Sort): Sort => (sorts.some(([s]) => s === sort) ? sort : "default")
 /** Sorts this list can offer: Top rated / Newest / Recently added only when some title has a rating / a year / an added date. */
 export const sortsFor = (l: Item[], t: (k: string) => string) => {
   const has = { rating: l.some((i) => parseFloat(i.rating ?? "") > 0), year: l.some((i) => yearNum(i) > 0), added: l.some((i) => !!i.added) }
@@ -44,7 +48,7 @@ export function useCategory(id: string) {
   const open = useOpen()
   const locked = !!p?.pin && !!findLock(p.locked, kind, group)
   const [ok, setOk] = useState(!locked) // locked categories need the PIN even when reached by URL or refresh
-  const [sort, setSort] = useState<Sort>("added")
+  const [sort0, setSort] = useState<Sort>(SORT0)
   const [q, setQ] = useState("")
   useEffect(() => {
     if (ok || !p?.pin) return
@@ -52,6 +56,7 @@ export function useCategory(id: string) {
   }, [ok, p?.pin, back])
   const all = useMemo(() => byKind[kind].filter((i) => catsOf(i).includes(group)), [byKind, kind, group])
   const sorts = useMemo(() => sortsFor(all, t), [all, t])
+  const sort = sortIn(sorts, sort0)
   // sort once per order; a query only filters the sorted list (a stable sort, so the order equals sorting the filtered list)
   const sorted = useMemo(() => sortList(all, sort, lang), [all, sort, lang])
   const f = fold(useDeferredValue(q).trim())

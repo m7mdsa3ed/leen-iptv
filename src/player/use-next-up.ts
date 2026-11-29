@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type RefObject } from "react"
 import { NEXT_LEAD, NEXT_SECS } from "./util"
 
-/** "Next episode" card state: appears NEXT_LEAD seconds before the end and (when `auto`) counts down NEXT_SECS, then calls onNext; with auto off it just waits for Play now.
+/** "Next episode" card state: appears NEXT_LEAD seconds before the end (or where the server's credits marker starts, `at`) and (when `auto`) counts down NEXT_SECS, then calls onNext; with auto off it just waits for Play now.
     Cancel hides it for now; seeking back out of the last NEXT_LEAD seconds re-arms it, so it comes again at the same point. `blocked` = Cancel pressed (the episode end must not auto-advance). */
-export function useNextUp(o: { vref: RefObject<HTMLVideoElement | null>; enabled: boolean; itemId: string; onNext: () => void; auto: boolean }) {
+export function useNextUp(o: { vref: RefObject<HTMLVideoElement | null>; enabled: boolean; itemId: string; onNext: () => void; auto: boolean; at?: number | null }) {
   const { vref, enabled, itemId, auto } = o
+  const at = o.at ?? null
   const [show, setShow] = useState(false)
   const [secs, setSecs] = useState(NEXT_SECS)
   const dismissed = useRef(false) // cancelled / already used: stays hidden until the playhead leaves the last NEXT_LEAD seconds
@@ -20,13 +21,13 @@ export function useNextUp(o: { vref: RefObject<HTMLVideoElement | null>; enabled
     const f = () => {
       const d = v.duration, c = v.currentTime
       if (!(d > 0) || !isFinite(d)) return
-      const inWin = d - c <= NEXT_LEAD // the last NEXT_LEAD s
+      const inWin = at !== null ? c >= at : d - c <= NEXT_LEAD // from the credits, else the last NEXT_LEAD s
       if (!inWin) { dismissed.current = false; blocked.current = false } // out of the window: re-arm
       setShow(!dismissed.current && inWin && d - c >= 0)
     }
     v.addEventListener("timeupdate", f)
     return () => v.removeEventListener("timeupdate", f)
-  }, [vref, enabled, itemId])
+  }, [vref, enabled, itemId, at])
 
   useEffect(() => {
     if (!show || !auto) return setSecs(NEXT_SECS)

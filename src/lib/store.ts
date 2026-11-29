@@ -3,25 +3,24 @@ import { del } from "idb-keyval"
 import { logError } from "./errlog"
 import type { ColorThemeId } from "@/lib/themes"
 import { persist, type PersistStorage } from "zustand/middleware"
-import { LAYOUT_IDS } from "./layouts"
+import { DEFAULT_LAYOUT, LAYOUT_IDS } from "./layouts"
 import type { ProviderCfg } from "./meta/types"
 import { isTv } from "./device"
 import { resolveLang, translate } from "./i18n/pure"
 import { ar, en } from "./i18n/locales"
 import type { LayoutId } from "./layouts"
 import type { MetaMatch, Profile, Source, Watch } from "./types"
-import type { Follow } from "./sports/types"
 import type { SubsCfg } from "./subs-pure"
 import type { More } from "./browse-pure"
 import type { GridSize } from "./cards"
 
 /** A user-made group of live channels (name is its key within a profile). */
 export type LiveList = { name: string; items: string[] }
-type PData = { favs: string[]; recents: string[]; progress: Record<string, { pos: number; dur: number; t: number; next?: 1 }>; lists?: LiveList[]; follows?: Follow[] }
-export type Settings = { proxy: string; proxyStreams: boolean; liveExt: "m3u8" | "ts"; tvScale: number; trackHistory: boolean; accountChoice: "unset" | "guest" | "account"; theme: "system" | "dark" | "light"; colorTheme?: ColorThemeId; layout: LayoutId; motion: "full" | "reduced" | "off"; sourceBadges: boolean; language: "auto" | "en" | "ar"; keyboard?: "auto" | "on" | "off"; catNav?: "bar" | "sidebar"; screensaver?: number; saverStyle?: "art" | "clock"; splashSound?: boolean; cardSize?: "small" | "normal" | "large" | "xl"; gridSize?: GridSize; cardInfo?: "show" | "hide"; epView?: "list" | "grid"; startPage?: "home" | "live" | "movies" | "series"; homeOrder?: string[]; homeHide?: string[]; nextBanner?: boolean; autoNext?: boolean; noAutoShows?: string[]; meta?: ProviderCfg[]; metaMatch?: Record<string, MetaMatch>; logoMatch?: Record<string, string>; sharedMeta?: boolean; metaPosters?: boolean; autoMeta?: boolean; unmatched?: Record<string, string>; groupMedia?: boolean; groupLive?: boolean; sportsNotify?: { enabled: boolean; lead: number }; notifyOff?: boolean; notify?: { digest?: boolean; live?: boolean; final?: boolean; episodes?: boolean }; subs?: SubsCfg }
+type PData = { favs: string[]; recents: string[]; progress: Record<string, { pos: number; dur: number; t: number; next?: 1 }>; lists?: LiveList[] }
+export type Settings = { proxy: string; proxyStreams: boolean; liveExt: "m3u8" | "ts"; tvScale: number; trackHistory: boolean; accountChoice: "unset" | "guest" | "account"; theme: "system" | "dark" | "light"; colorTheme?: ColorThemeId; layout: LayoutId; motion: "full" | "reduced" | "off"; sourceBadges: boolean; language: "auto" | "en" | "ar"; keyboard?: "auto" | "on" | "off"; catNav?: "bar" | "sidebar"; screensaver?: number; saverStyle?: "art" | "clock"; splashSound?: boolean; cardSize?: "small" | "normal" | "large" | "xl"; gridSize?: GridSize; cardInfo?: "show" | "hide"; epView?: "list" | "grid"; startPage?: "home" | "live" | "movies" | "series"; homeOrder?: string[]; homeHide?: string[]; nextBanner?: boolean; autoNext?: boolean; noAutoShows?: string[]; meta?: ProviderCfg[]; metaMatch?: Record<string, MetaMatch>; logoMatch?: Record<string, string>; sharedMeta?: boolean; metaPosters?: boolean; autoMeta?: boolean; unmatched?: Record<string, string>; groupMedia?: boolean; groupLive?: boolean; notifyOff?: boolean; notify?: { episodes?: boolean }; subs?: SubsCfg }
 
 const COLORS = ["#7c5cff", "#ef4444", "#10b981", "#f59e0b", "#06b6d4", "#ec4899"]
-const empty = (): PData => ({ favs: [], recents: [], progress: {}, lists: [], follows: [] })
+const empty = (): PData => ({ favs: [], recents: [], progress: {}, lists: [] })
 const uid = () => Math.random().toString(36).slice(2, 9)
 
 interface S {
@@ -47,7 +46,6 @@ interface S {
   setCatFilter: (kind: "movie" | "series", cats: string[]) => void
   setMoreFilter: (kind: "movie" | "series", f: More) => void
   toggleFav: (id: string) => void
-  toggleFollow: (f: Follow) => void
   saveList: (name: string, items?: string[]) => void
   removeList: (name: string) => void
   toggleListChannel: (name: string, id: string) => void
@@ -98,7 +96,7 @@ export const useApp = create<S>()(
       catFilter: { movie: [], series: [] },
       moreFilter: { movie: {}, series: {} },
       data: {},
-      settings: { proxy: "", proxyStreams: false, liveExt: "m3u8", tvScale: 1, trackHistory: true, accountChoice: "unset", theme: "system", layout: "googletv", motion: isTv ? "reduced" : "full", sourceBadges: true, language: "auto" },
+      settings: { proxy: "", proxyStreams: false, liveExt: "m3u8", tvScale: 1, trackHistory: true, accountChoice: "unset", theme: "system", layout: DEFAULT_LAYOUT, motion: isTv ? "reduced" : "full", sourceBadges: true, language: "auto" },
       addProfile: (name, pin) =>
         set((s) => ({ profiles: [...s.profiles, { id: uid(), name, pin, color: COLORS[s.profiles.length % COLORS.length], locked: [] }] })),
       updateProfile: (id, p) => set((s) => ({ profiles: s.profiles.map((x) => (x.id === id ? { ...x, ...p } : x)) })),
@@ -130,12 +128,6 @@ export const useApp = create<S>()(
       setCatFilter: (kind, cats) => set((s) => ({ catFilter: { ...s.catFilter, [kind]: cats } })),
       setMoreFilter: (kind, f) => set((s) => ({ moreFilter: { ...s.moreFilter, [kind]: f } })),
       toggleFav: (id) => set((s) => upd(s, (d) => ({ ...d, favs: d.favs.includes(id) ? d.favs.filter((x) => x !== id) : [id, ...d.favs] }))),
-      // follow/unfollow one team for this profile (synced as a t/ entity, tombstoned when removed)
-      toggleFollow: (f) => set((s) => upd(s, (d) => {
-        const follows = d.follows ?? []
-        const same = (x: Follow) => x.provider === f.provider && x.teamId === f.teamId
-        return { ...d, follows: follows.some(same) ? follows.filter((x) => !same(x)) : [f, ...follows] }
-      })),
       saveList: (name, items = []) => set((s) => upd(s, (d) => {
         const lists = d.lists ?? []
         return { ...d, lists: lists.some((l) => l.name === name) ? lists.map((l) => (l.name === name ? { ...l, items } : l)) : [...lists, { name, items }] }
@@ -174,14 +166,22 @@ export const useApp = create<S>()(
     }),
     {
       name: "iptv-app",
-      version: 1,
+      version: 3,
       storage: lazyStorage(),
+      // v2: the Spotlight redesign becomes everyone's layout once (Classic stays in Settings > Display); v3: the "googletv" layout was renamed "classic"
+      migrate: (saved, v) => {
+        const m = saved as { settings?: Partial<Omit<Settings, "layout">> & { layout?: string } }
+        if (v < 2 && m.settings) m.settings.layout = DEFAULT_LAYOUT
+        else if (v < 3 && m.settings?.layout === "googletv") m.settings.layout = "classic"
+        return m as S
+      },
       partialize: (s) => ({ ...s, profileId: undefined, sourceFilter: undefined, catFilter: undefined, moreFilter: undefined }), // always re-pick profile on launch
       // the picked profile survives a refresh (sessionStorage) but a fresh launch asks again
       merge: (saved, cur) => {
         const m = { ...cur, ...(saved as object) } as S
         m.settings = { ...cur.settings, ...m.settings } // settings saved by older versions lack new keys
-        if (!LAYOUT_IDS.includes(m.settings.layout)) m.settings.layout = "googletv" // removed layouts
+        if ((m.settings.layout as string) === "googletv") m.settings.layout = "classic" // renamed (a save written without the version bump)
+        if (!LAYOUT_IDS.includes(m.settings.layout)) m.settings.layout = DEFAULT_LAYOUT // removed layouts
         const old = m.settings as Settings & { voice?: unknown; chat?: unknown }
         if (old.voice !== undefined || old.chat !== undefined) { // the removed assistant: its settings held API keys, its chats lived in IndexedDB
           delete old.voice; delete old.chat
@@ -204,7 +204,4 @@ const EMPTY = empty()
 const EMPTY_LISTS: LiveList[] = []
 /** The picked profile's custom live lists (stable reference; empty array when there is none). */
 export const useLists = (): LiveList[] => useApp((s) => (s.profileId && s.data[s.profileId]?.lists) || EMPTY_LISTS)
-const EMPTY_FOLLOWS: Follow[] = []
-/** The picked profile's followed teams (stable reference; empty array when there is none). */
-export const useFollows = (): Follow[] => useApp((s) => (s.profileId && s.data[s.profileId]?.follows) || EMPTY_FOLLOWS)
 export const useSource = () => useApp((s) => s.sources.find((x) => x.id === s.sourceId) ?? null)

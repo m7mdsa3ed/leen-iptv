@@ -1,4 +1,3 @@
-import "@fontsource/kaushan-script/latin-400.css" // brand wordmark font, bundled (TVs load from file://)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
@@ -16,7 +15,7 @@ declare global {
   interface Window { __leenBoot?: { state?: { settings?: { motion?: string } } } | null }
 }
 
-// Animated boot splash (markup + CSS live in index.html). Cold start plays the intro for ~2.6s (1.7s with reduced motion, the TV default: the mark and the wordmark have landed by then); a refresh in the same session skips it.
+// Animated boot splash (markup + CSS live in index.html). Cold start plays the intro for ~2.6s (1.7s with reduced motion, the TV default: the wordmark has landed by then); a refresh in the same session skips it.
 const splash = document.getElementById('splash')
 const t0 = performance.now()
 let motion: string | undefined

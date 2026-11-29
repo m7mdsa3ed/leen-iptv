@@ -56,11 +56,11 @@ type P = { id: string }
 export type AppSlice = {
   profiles: P[]
   sources: P[]
-  data: Record<string, { favs: string[]; recents: string[]; progress: Record<string, Prog>; lists?: { name: string; items: string[] }[]; follows?: { provider: string; teamId: string; name: string; badge?: string; league?: string; kind?: "team" | "league" }[] }>
+  data: Record<string, { favs: string[]; recents: string[]; progress: Record<string, Prog>; lists?: { name: string; items: string[] }[] }>
   settings: { theme?: unknown; trackHistory?: unknown; meta?: unknown; metaMatch?: Record<string, string | { id: string }>; logoMatch?: Record<string, string>; unmatched?: Record<string, string> } & Partial<Record<DisplayKey, unknown>>
 }
 /** Display preferences that follow the account. Only written once set (an untouched device never overwrites a customised one); "reset" stores an empty value, not undefined. */
-export const DISPLAY_KEYS = ["cardSize", "gridSize", "cardInfo", "epView", "startPage", "homeOrder", "homeHide", "catNav", "nextBanner", "autoNext", "noAutoShows", "colorTheme", "subs", "notify", "sportsNotify", "autoMeta", "metaPosters", "sharedMeta"] as const
+export const DISPLAY_KEYS = ["cardSize", "gridSize", "cardInfo", "epView", "startPage", "homeOrder", "homeHide", "catNav", "nextBanner", "autoNext", "noAutoShows", "colorTheme", "subs", "notify", "autoMeta", "metaPosters", "sharedMeta"] as const
 type DisplayKey = (typeof DISPLAY_KEYS)[number]
 export const RECENTS_MAX = 40
 
@@ -83,7 +83,6 @@ export function flatten(s: AppSlice): Record<string, { h: string; v?: unknown }>
     d.favs.forEach((id) => (o[`f/${pid}/${id}`] = { h: "1" }))
     d.recents.forEach((id, i) => (o[`r/${pid}/${id}`] = { h: i === 0 ? "0" : "1" })) // re-pushing to the top restamps
     for (const l of d.lists ?? []) put(`l/${pid}/${encodeURIComponent(l.name)}`, l.items) // one entity per custom live list (name rides in the key)
-    for (const f of d.follows ?? []) put(`t/${pid}/${encodeURIComponent(`${f.provider}:${f.teamId}`)}`, f) // one entity per followed team
   }
   put("c/theme", s.settings.theme ?? null)
   put("c/trackHistory", s.settings.trackHistory ?? null)
@@ -140,7 +139,7 @@ export function applySnapshot(cur: AppSlice, m: Snapshot): { slice: AppSlice; da
   })
   const pset = new Set(profiles.map((p) => p.id))
   const data: AppSlice["data"] = {}
-  for (const p of profiles) data[p.id] = { favs: [], recents: [], progress: {}, lists: [], follows: [] }
+  for (const p of profiles) data[p.id] = { favs: [], recents: [], progress: {}, lists: [] }
   const favT: Record<string, [string, number][]> = {}, recT: Record<string, [string, number][]> = {}
   for (const k in m.e) {
     const x = alive(k)
@@ -171,17 +170,6 @@ export function applySnapshot(cur: AppSlice, m: Snapshot): { slice: AppSlice; da
     const want = new Map((listT[pid] ?? []).map((l) => [l.name, l]))
     data[pid].lists = [...local.filter((n) => want.has(n)), ...[...want.keys()].filter((n) => !local.includes(n)).sort()].map((n) => want.get(n)!)
   }
-  // sports follows: one entity per team (provider + team id ride in the key), sorted for determinism
-  const followT: Record<string, { provider: string; teamId: string; name: string; badge?: string; league?: string }[]> = {}
-  for (const k in m.e) {
-    if (k[0] !== "t" || k[1] !== "/") continue
-    const x = alive(k)
-    if (!x || !x.v || typeof x.v !== "object") continue
-    const [pid] = split(k)
-    if (!pset.has(pid)) continue
-    ;(followT[pid] ??= []).push(x.v as { provider: string; teamId: string; name: string })
-  }
-  for (const pid of pset) data[pid].follows = (followT[pid] ?? []).sort((a, b) => `${a.provider}:${a.teamId}`.localeCompare(`${b.provider}:${b.teamId}`))
   for (const k in m.progress) {
     const [pid, id] = [k.slice(0, k.indexOf("/")), k.slice(k.indexOf("/") + 1)]
     if (pset.has(pid)) data[pid].progress[id] = m.progress[k]

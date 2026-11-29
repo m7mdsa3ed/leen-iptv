@@ -170,8 +170,6 @@ const d: Dict = {
   "gtv.status.rumored": "Rumored",
   "gtv.live.title": "Live",
   "gtv.live.empty": "No channels",
-  "gtv.home.sports": "Sports",
-  "gtv.home.nextGames": "Next games",
   "gtv.profiles.title": "Who's watching?",
   "gtv.profiles.add": "Add profile",
   "gtv.profiles.name": "Name",
@@ -180,5 +178,12 @@ const d: Dict = {
   "gtv.profiles.cancel": "Cancel",
   "gtv.settings.title": "Settings",
   "gtv.settings.signIn": "Sign in to sync",
+  "gtv.shell.browse": "Browse",
+  "gtv.shell.library": "Library",
+  "gtv.home.seeAll": "See all",
+  "gtv.live.eyebrow": "On air",
+  "gtv.live.count": { one: "{n} channel", other: "{n} channels" },
+  "gtv.genre.eyebrow": "Genre",
+  "gtv.profiles.count": { one: "{n} profile", other: "{n} profiles" },
 }
 export default d

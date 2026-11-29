@@ -3,7 +3,6 @@ import type { Dict } from "../../pure.ts"
 const d: Dict = {
   "nav.forYou": "ليك",
   "nav.live": "مباشر",
-  "nav.sports": "الرياضة",
   "nav.movies": "أفلام",
   "nav.shows": "مسلسلات",
   "nav.watchNow": "شوف دلوقتي",
@@ -33,6 +32,13 @@ const d: Dict = {
   "nav.lists.delete": "حذف القائمة",
   "nav.lists.favorite": "المفضلة",
   "nav.lists.empty": "مفيش قوائم لسه",
-  "nav.layout.googletv.desc": "شريط علوي وبانر كبير وصفوف بتتحدد بكبسولة بيضا.",
+  "nav.layout.spotlight.desc": "أول الصفحة الرئيسية بيتغير مع اللي بتقف عليه. شريط تابات عايم، أحسن ١٠، أقسام، وتقليب قنوات.",
+  "nav.layout.classic.desc": "شريط تنقل جانبي، بانر كبير بيلف، وصفوف بتتحدد بكبسولة بيضا.",
+  "nav.layout.cinema.desc": "شكل مجلة بخط سيريف: شريط علوي زي السينما، عرض أول فوق، وبكرات مترقمة.",
+  "nav.layout.mosaic.desc": "حيطة بوسترات كتير قريبة من بعض، وجنبها تفاصيل بتمشي مع اللي واقف عليه.",
+  "nav.layout.channel.desc": "التلفزيون المباشر الأول: دليل القنوات في الرئيسية وتقليب سريع بين القنوات.",
+  "nav.layout.kids.desc": "مربعات كبيرة بألوان مبهجة وتنقل سهل للأطفال. الإعدادات ورا الـ PIN.",
+  "nav.layout.lite.desc": "كلام قبل الصور وخفيف: أسرع شكل على التلفزيونات القديمة.",
+  "nav.layout.reel.desc": "عنوان واحد مالي الشاشة، وقلّب من واحد للتاني.",
 }
 export default d

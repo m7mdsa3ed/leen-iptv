@@ -123,22 +123,6 @@ console.log("logo match ok")
 }
 console.log("unmatched ok")
 
-// sports follows: one entity per team, per profile; unfollow tombstones; two devices union
-{
-  const liv = { provider: "espn", teamId: "soccer/eng.1/364", name: "Liverpool", badge: "https://cdn/liv.png", league: "Premier League" }
-  const mun = { provider: "espn", teamId: "soccer/eng.1/360", name: "Manchester United", league: "Premier League" }
-  const a = slice({ data: { p1: { favs: [], recents: [], progress: {}, follows: [liv] } } })
-  const b = slice({ data: { p1: { favs: [], recents: [], progress: {}, follows: [mun] } } })
-  const M = merge(buildSnapshot(a, stamp({}, flatten(a), 10), {}, 30), buildSnapshot(b, stamp({}, flatten(b), 20), {}, 30))
-  const ap = applySnapshot(a, M)
-  assert.deepEqual(ap.slice.data.p1.follows, [mun, liv]) // sorted by provider:teamId; both devices' picks kept
-  assert.equal(stamp(ap.stamps, flatten(ap.slice), 99), ap.stamps) // no echo
-  // B unfollows United later: A loses it too
-  const b2 = slice({ data: { p1: { favs: [], recents: [], progress: {}, follows: [] } } })
-  const M2 = merge(M, buildSnapshot(b2, stamp(stamp({}, flatten(b), 20), flatten(b2), 40), {}, 50))
-  assert.deepEqual(applySnapshot(ap.slice, M2).slice.data.p1.follows, [liv])
-}
-console.log("follows ok")
 
 // clock skew: within 2 min = fine, beyond = minutes off (either direction)
 assert.equal(clockSkewMin(1e9, 1e9 + 119000), 0)

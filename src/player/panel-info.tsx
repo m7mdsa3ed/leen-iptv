@@ -13,12 +13,8 @@ import { useSeriesOf } from "./panel"
 import { useProgramme } from "./programme"
 import { qualityMetrics, qualitySummary, type Stats } from "./stats"
 import { Chip, Group, Tag } from "./ui"
+import { SHORTCUTS } from "./use-keys"
 import type { P } from "./use-player"
-
-const KEYS: [string, string][] = [
-  ["Space", "player.help.playPause"], ["← →", "player.help.seek"], ["↑ ↓", "player.help.volume"], ["M", "player.help.mute"], ["F", "player.help.fullscreen"],
-  ["P", "player.help.pip"], ["S", "player.av"], ["C", "player.channels"], ["0-9", "player.help.channel"], ["?", "player.help.help"], ["Esc", "player.help.back"],
-]
 
 /** The playback hook measures every 2 s into a ref; only this tab, while open, redraws with it. */
 function useStats(ref: { current: Stats | null }) {
@@ -47,10 +43,10 @@ export function InfoTab({ p }: { p: P }) {
         {!isTv && (
           <Group title={t("player.help.title")}>
             <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-[length:var(--pl-fs-s)]">
-              {KEYS.filter(([k]) => p.live || !["0-9", "C"].includes(k)).map(([k, key]) => (
-                <div key={k} className="contents">
+              {SHORTCUTS.filter(([, , w]) => w === "both" || (w === "live") === p.live).map(([k, key]) => (
+                <div key={k + key} className="contents">
                   <dt dir="ltr" className="pl-kbd">{k}</dt>
-                  <dd className="text-[var(--pl-fg-2)]">{t(key === "player.help.volume" && p.live ? "player.help.channelUpDown" : key)}</dd>
+                  <dd className="text-[var(--pl-fg-2)]">{t(key)}</dd>
                 </div>
               ))}
             </dl>

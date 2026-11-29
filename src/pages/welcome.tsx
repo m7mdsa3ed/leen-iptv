@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Check } from "lucide-react"
-import { LeenMark, Pill } from "@/components/gtv"
+import { LeenWordmark, Pill } from "@/components/gtv"
 import { useT } from "@/lib/i18n"
 import { useBackStep, useRoute } from "@/lib/nav"
 import { useApp } from "@/lib/store"
@@ -31,7 +31,7 @@ export default function Welcome() {
   return (
     <div className="flex h-full flex-col items-center gap-8 overflow-y-auto bg-background p-4 pt-[max(1.5rem,var(--safe-t))] pb-[max(1.5rem,var(--safe-b))] md:gap-10 md:[&>:first-child]:mt-auto md:[&>:last-child]:mb-auto">
       <div className="flex flex-col items-center gap-3 text-center">
-        <LeenMark className="size-16 md:size-20" />
+        <LeenWordmark animate className="mb-2 h-12 text-foreground md:h-16" />
         <h1 className="text-3xl font-medium tracking-tight md:text-5xl">{t("welcome.title")}</h1>
         <p className="max-w-xl text-muted-foreground">{t("welcome.subtitle")}</p>
       </div>

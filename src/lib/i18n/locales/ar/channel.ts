@@ -1,0 +1,38 @@
+import type { Dict } from "../../pure.ts"
+
+// Channel layout (src/layouts/channel); namespace `ch`
+const d: Dict = {
+  "ch.tab.live": "مباشر",
+  "ch.tab.guide": "الدليل",
+  "ch.tab.movies": "أفلام",
+  "ch.tab.shows": "مسلسلات",
+  "ch.shell.onAir": "على الهوا",
+  "ch.count.channels": { zero: "مفيش قنوات", one: "قناة واحدة", two: "قناتين", few: "{n} قنوات", many: "{n} قناة", other: "{n} قناة" },
+  "ch.count.titles": { zero: "مفيش عناوين", one: "عنوان واحد", two: "عنوانين", few: "{n} عناوين", many: "{n} عنوان", other: "{n} عنوان" },
+  "ch.live.channels": "القنوات",
+  "ch.live.recent": "قنوات اتفرجت عليها",
+  "ch.live.favs": "القنوات المفضلة",
+  "ch.live.onNow": "شغال دلوقتي",
+  "ch.live.next": "بعده",
+  "ch.live.noGuide": "مفيش دليل للقناة دي",
+  "ch.live.watch": "اتفرج",
+  "ch.live.pick": "اختار قناة عشان تشغلها",
+  "ch.live.hintTv": "OK للفرجة · الأحمر للمفضلة · الأخضر لقائمة",
+  "ch.live.hintPtr": "دوس على قناة عشان تتفرج عليها",
+  "ch.guide.now": "دلوقتي",
+  "ch.guide.started": "من {time}",
+  "ch.guide.none": "مفيش برامج",
+  "ch.guide.loading": "بنحمّل الدليل...",
+  "ch.guide.focusToLoad": "اقف على قناة عشان تظهر برامجها",
+  "ch.guide.note": "المصادر بتبعت البرنامج الحالي واللي بعده بس لكل قناة: البرامج بتتحمل للقناة اللي تقف عليها.",
+  "ch.detail.extras": "إعلانات وإضافات",
+  "ch.detail.info": "معلومات",
+  "ch.genre.kicker": "نوع",
+  "ch.person.kicker": "الممثلين وفريق العمل",
+  "ch.profiles.kicker": "تشغيل",
+  "ch.profiles.locked": "مقفول برقم PIN",
+  "ch.settings.menu": "القايمة",
+  "ch.settings.group": "مجموعة",
+  "ch.settings.hint": "اختار قسم من القايمة عشان تغيّره.",
+}
+export default d

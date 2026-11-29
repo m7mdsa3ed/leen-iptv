@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react"
-import { ArrowLeft, AudioLines, Cast, ChevronDown, ChevronsRight, ChevronUp, Expand, Gauge, Info, ListVideo, Minimize, MoonStar, Pause, PictureInPicture2, Play, RotateCcw, RotateCw, RotateCwSquare, SkipBack, SkipForward, SlidersHorizontal, Star, Volume2, VolumeX } from "lucide-react"
+import { ArrowLeft, AudioLines, Cast, ChevronDown, ChevronUp, Expand, Gauge, History, Info, Keyboard, ListVideo, Lock, Minimize, MoonStar, Pause, PictureInPicture2, Play, Radio, RotateCcw, RotateCw, RotateCwSquare, SkipBack, SkipForward, SlidersHorizontal, Star, Undo2, Volume2, VolumeX } from "lucide-react"
 import { castSupported } from "@/lib/cast"
 import { useMode } from "@/lib/device"
 import { fmt, useT } from "@/lib/i18n"
@@ -46,21 +46,14 @@ function EndsAt({ vref, speed, on }: { vref: RefObject<HTMLVideoElement | null>;
   return <span className="pl-ends">{t("player.endsAt", { time: fmt.time(new Date(Date.now() + ((dur - cur) / (speed || 1)) * 1000)) })}</span>
 }
 
-/** "Skip intro" (+85 s) while an episode is in its opening minutes. The sources carry no intro markers, so it is a fixed window (0:20 - 4:00)
- *  on episodes longer than 15 minutes; it goes away by itself once that window passes. */
-function SkipIntro({ vref, on, onSkip }: { vref: RefObject<HTMLVideoElement | null>; on: boolean; onSkip: () => void }) {
-  const t = useT()
-  const { cur, dur } = useVideoTime(vref, on)
-  if (!dur || dur < 15 * 60 || cur < 20 || cur > 240) return null
-  return <Chip icon={<ChevronsRight className="rtl-flip" />} onClick={onSkip}>{t("player.skipIntro")}</Chip>
-}
-
 /**
  * Everything over the video while it is "up": three bands, each on its own scrim.
  *  top     Back · what is playing (desktop / tablet; TV and phones show it in the dock) · cast, picture in picture, favorite, rotate + fullscreen (touch)
  *  centre  the transport on pointer devices: previous episode / channel, -10 s, play-pause (big), +10 s, next episode / channel. TV drives it from the remote.
- *  dock    what is playing (TV / phone) · the scrubber (VOD) · one row: transport (TV) or volume (desktop) · "ends at" · Skip intro, speed and the
- *          panel chips (Episodes / Channels, Audio & subtitles, Playback, Info, sleep) · fullscreen (desktop)
+ *  dock    what is playing (TV / phone) · the scrubber (VOD: marker ticks, thumbnails) · one row: transport (TV) or volume (desktop) ·
+ *          "ends at" · live: Start over / Live, previous channel · speed and the panel chips (Episodes / Channels, Audio & subtitles,
+ *          Playback, Info, sleep) · shortcuts + fullscreen (desktop)
+ * Skip intro / credits floats above the dock on its own (overlays.tsx SkipButton), so it shows over clean video too.
  * Paused with nothing else on screen, the dock carries the title's metadata (paused.tsx) and the centre transport steps aside.
  * `dock` = the head alone (after a zap / a new episode) or with the controls (`on`). Hidden = faded out and not focusable.
  */
@@ -97,6 +90,7 @@ export function Chrome({ p, vref, tv, touch, dock, root }: { p: P; vref: RefObje
             {touch && <IconBtn label={t("player.favorite")} on={p.isFav} onClick={p.toggleFav}><Star className={p.isFav ? "fill-current" : ""} /></IconBtn>}
             {castSupported() && <IconBtn label={t("player.cast")} on={p.casting} onClick={() => void p.cast()}><Cast /></IconBtn>}
             {p.canPip && <IconBtn label={t("player.pip")} on={p.pip} onClick={p.togglePip}><PictureInPicture2 /></IconBtn>}
+            {touch && <IconBtn label={t("player.lock")} onClick={() => { p.lock(true); p.fire("lock", t("player.locked")) }}><Lock /></IconBtn>}
             {touch && p.canTurn && <IconBtn label={t("player.rotate")} onClick={() => p.rotate(root())}><RotateCwSquare /></IconBtn>}
             {touch && <IconBtn label={t(p.fs ? "player.exitFullscreen" : "player.fullscreen")} onClick={() => p.toggleFs(root())}>{p.fs ? <Minimize /> : <Expand />}</IconBtn>}
           </div>
@@ -121,7 +115,7 @@ export function Chrome({ p, vref, tv, touch, dock, root }: { p: P; vref: RefObje
         onPointerEnter={() => (p.hover.current = true)} onPointerLeave={() => (p.hover.current = false)}>
         {p.stopped ? <PausedInfo p={p} /> : <Head p={p} />}
         <div data-on={on ? "" : undefined} className="pl-dock-ctrls">
-          {!p.live && <Scrubber vref={vref} on={on} onSeek={p.seekTo} onToggle={p.toggle} scrubbing={p.scrubbing} />}
+          {!p.live && <Scrubber vref={vref} on={on} onSeek={p.seekTo} onToggle={p.toggle} scrubbing={p.scrubbing} pend={p.pend} thumb={p.X.thumb} markers={p.X.markers} />}
           <div className="pl-ctrls">
             {tv && !p.live && (
               <div dir="ltr" data-ltr data-nav-group className="pl-cluster">
@@ -137,17 +131,29 @@ export function Chrome({ p, vref, tv, touch, dock, root }: { p: P; vref: RefObje
               </div>
             )}
             {!p.live && !phone && <EndsAt vref={vref} speed={p.speed} on={on} />}
+            {p.live && (p.canStartOver || p.shifted || p.hasRecall) && (
+              <div data-nav-group className="pl-cluster">
+                {p.shifted
+                  ? <Chip on icon={<Radio />} onClick={p.toLive}>{t("player.backToLive")}</Chip>
+                  : p.canStartOver && <Chip icon={<History />} onClick={p.startOver}>{t("player.startOver")}</Chip>}
+                {p.hasRecall && <Chip aria-label={t("player.recall")} icon={<Undo2 className="rtl-flip" />} onClick={p.recall}>{lbl(t("player.recall"))}</Chip>}
+              </div>
+            )}
             <div data-nav-group className="pl-cluster pl-chips">
-              {p.episode && <SkipIntro vref={vref} on={on} onSkip={() => p.seek(85)} />}
               {!p.live && <Chip aria-label={`${t("player.speed")} ${speedLabel(p.speed)}`} on={p.speed !== 1} icon={<Gauge />} onClick={nextSpeed}>{lbl(speedLabel(p.speed))}</Chip>}
               {p.episode && <Chip data-tabchip="episodes" aria-label={t("player.more.episodes")} icon={<ListVideo />} onClick={() => p.openPanel("episodes")}>{lbl(t("player.more.episodes"))}</Chip>}
-              {p.live && <Chip data-tabchip="channels" aria-label={t("player.channels")} icon={<ListVideo />} onClick={p.openChannels}>{lbl(t("player.channels"))}</Chip>}
+              {p.live && <Chip data-tabchip="channels" aria-label={t("player.channels")} icon={<ListVideo />} onClick={() => p.openLayer("channels")}>{lbl(t("player.channels"))}</Chip>}
               <Chip data-tabchip="av" aria-label={t("player.av")} icon={<AudioLines />} dot={!!p.T.ext || p.T.subSel >= 0} onClick={() => p.openPanel("av")}>{lbl(t("player.av"))}</Chip>
               <Chip data-tabchip="playback" aria-label={t("player.tab.playback")} icon={<SlidersHorizontal />} onClick={() => p.openPanel("playback")}>{lbl(t("player.tab.playback"))}</Chip>
               <Chip data-tabchip="info" aria-label={t("player.tab.info")} icon={<Info />} onClick={() => p.openPanel("info")}>{lbl(t("player.tab.info"))}</Chip>
-              {p.sleepAt && <Chip data-tabchip="playback" aria-label={t("player.sleep.title")} icon={<MoonStar />} dot onClick={() => p.openPanel("playback")}>{lbl(t("player.sleep.min", { n: p.sleepMin }))}</Chip>}
+              {p.sleepMin !== 0 && <Chip data-tabchip="playback" aria-label={t("player.sleep.title")} icon={<MoonStar />} dot onClick={() => p.openPanel("playback")}>{lbl(p.sleepMin > 0 ? t("player.sleep.min", { n: p.sleepMin }) : t("player.sleep.end"))}</Chip>}
             </div>
-            {desk && <IconBtn label={t(p.fs ? "player.exitFullscreen" : "player.fullscreen")} onClick={() => p.toggleFs(root())} className="ms-auto">{p.fs ? <Minimize /> : <Expand />}</IconBtn>}
+            {desk && (
+              <div className="pl-cluster ms-auto">
+                <IconBtn label={t("player.help.title")} onClick={() => p.openLayer("help")}><Keyboard /></IconBtn>
+                <IconBtn label={t(p.fs ? "player.exitFullscreen" : "player.fullscreen")} onClick={() => p.toggleFs(root())}>{p.fs ? <Minimize /> : <Expand />}</IconBtn>
+              </div>
+            )}
           </div>
         </div>
       </div>

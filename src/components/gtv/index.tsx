@@ -53,8 +53,8 @@ function RailBody({ title, children, className, onSeeAll }: { title?: ReactNode;
   )
 }
 
-/** One item of the Google TV side navigation rail (layouts/googletv shell): icon only while the rail is closed, icon + label once it opens (the label only fades,
-    so it stays the accessible name). `badge` = a count or dot on the icon (status items). Look: "Side navigation rail" in layouts/googletv/layout.css. */
+/** One item of the Classic layout's side navigation rail (layouts/classic shell): icon only while the rail is closed, icon + label once it opens (the label only fades,
+    so it stays the accessible name). `badge` = a count or dot on the icon (status items). Look: "Side navigation rail" in layouts/classic/layout.css. */
 export function RailItem({ label, current, home, badge, children, className, type = "button", ...p }: Btn & { label: string; current?: boolean; home?: boolean; badge?: ReactNode }) {
   return (
     <button data-nav data-pill data-nav-home={home ? "" : undefined} aria-current={current ? "page" : undefined} type={type} {...p} className={cn("gtv-rail-item", className)}>
@@ -242,22 +242,42 @@ export function Hero({ item, onPlay, onInfo, onFav, isFav, kicker, children }: {
   )
 }
 
-/** The mark's one stroke: "لين" as a monoline, written right to left (lam stem, baseline, ya tooth, noon bowl); shared with public/logo.svg and index.html. */
-const MARK_PATH = "M74 20V58A8 8 0 0 1 66 66H56V54V66H46A12 12 0 0 1 22 66V56"
+/** Brand accent of the logo (fixed, not the theme accent): the progress bar through the wordmark's "ee" and the icon's "e". */
+const LEEN_RED = "#ff5436"
+/** The wordmark's strokes, shared with public/wordmark.svg (and the splash in index.html): lowercase "leen", monoline 14, x-height 40..80, e bowls r21. */
+const WM = ["M14 12V62Q14 80 30 80", "M87 60A21 21 0 1 0 75.86 78.54", "M151 60A21 21 0 1 0 139.86 78.54", "M173 40V80M173 60A20 20 0 0 1 213 60V80"]
+const WM_BAR = "M45 60H151"
 
 /**
- * Leen mark (same artwork as public/logo.svg): the Arabic name as one white monoline with its three dots in ink, on a flat cobalt tile.
- * `animate` plays the intro once: the line is written right to left like the script, then the dots drop in (`.lm-anim` in index.css, follows settings.motion).
+ * Leen wordmark (same artwork as public/wordmark.svg): lowercase geometric "leen" in one monoline weight. The two e's share ONE crossbar drawn as a
+ * video progress bar in signal red, with its round playhead knob where the second e closes: the name reads as something playing. Letters take
+ * `currentColor` (theme text colour); the bar stays brand red. Size it by height (`h-8`).
+ * `animate` plays the intro once: each letter is drawn along its stroke, the bar fills like playback, then the knob pops (`.wm-anim` in index.css, follows settings.motion).
  */
-export function LeenMark({ className, animate }: { className?: string; animate?: boolean }) {
+export function LeenWordmark({ className, animate }: { className?: string; animate?: boolean }) {
   return (
-    <svg viewBox="0 0 100 100" role="img" aria-label="Leen" className={cn("shrink-0", animate && "lm-anim", className)}>
-      <rect width="100" height="100" rx="24" fill="#145ce6" />
-      <g transform="translate(2 0)">
-        <path className="lm-line" pathLength={1} d={MARK_PATH} fill="none" stroke="#fff" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
-        <circle className="lm-dot" cx="34" cy="53" r="4.6" fill="#0e0f11" />
-        <circle className="lm-dot" cx="53.5" cy="79" r="4.6" fill="#0e0f11" />
-        <circle className="lm-dot" cx="63" cy="79" r="4.6" fill="#0e0f11" />
+    <svg viewBox="0 2 228 90" role="img" aria-label="Leen" className={cn("w-auto shrink-0", animate && "wm-anim", className)}>
+      <g fill="none" stroke="currentColor" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round">
+        {WM.map((d, i) => <path key={i} className="wm-l" style={animate ? { animationDelay: `${80 + i * 110}ms` } : undefined} pathLength={1} d={d} />)}
+      </g>
+      <path className="wm-bar" d={WM_BAR} stroke={LEEN_RED} strokeWidth="12" strokeLinecap="round" />
+      <circle className="wm-knob" cx="151" cy="60" r="10" fill={LEEN_RED} />
+    </svg>
+  )
+}
+
+/**
+ * Leen app icon (same artwork as public/logo.svg): the wordmark's "e" on an ink tile, its open bowl in white and the red progress bar through it,
+ * the playhead knob where the bowl closes. For the square spots (side rail, phone app bar); anywhere with room for a name uses LeenWordmark.
+ */
+export function LeenMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 100 100" role="img" aria-label="Leen" className={cn("shrink-0", className)}>
+      <rect width="100" height="100" rx="24" fill="#121317" />
+      <g transform="translate(-1.5 0)">
+        <path d="M72 50A22 22 0 1 0 60.33 69.42" fill="none" stroke="#fff" strokeWidth="15" strokeLinecap="round" />
+        <path d="M28 50H72" stroke={LEEN_RED} strokeWidth="13" strokeLinecap="round" />
+        <circle cx="72" cy="50" r="11" fill={LEEN_RED} />
       </g>
     </svg>
   )

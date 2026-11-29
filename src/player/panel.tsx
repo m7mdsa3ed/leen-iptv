@@ -11,9 +11,9 @@ import { STREAM_QS } from "@/lib/quality"
 import type { Item } from "@/lib/types"
 import { AvTab } from "./panel-av"
 import { InfoTab } from "./panel-info"
-import { FITS, ORIENTS, SLEEP_MIN, SPEEDS, setPrefs, usePrefs } from "./prefs"
+import { AUTO_SKIPS, FITS, ORIENTS, SLEEP_MIN, SPEEDS, setPrefs, usePrefs } from "./prefs"
 import { Chip, Choices, Group, Row, Sheet, Tag } from "./ui"
-import type { P, Tab } from "./use-player"
+import { SLEEP_END, type P, type Tab } from "./use-player"
 import { speedLabel } from "./util"
 
 /* ---------- the panel ---------- */
@@ -143,9 +143,10 @@ function EpisodesTab({ p }: { p: P }) {
 /** Picture, speed, quality, version, sleep timer, auto-play and the screen actions, each a row of pills. */
 function PlaybackTab({ p }: { p: P }) {
   const t = useT()
-  const { orient } = usePrefs()
+  const { orient, autoSkip } = usePrefs()
   return (
     <div className="pl-grid">
+      {p.S.mediaServer && !p.live && <Group title={t("player.autoSkip.title")}><Choices items={[...AUTO_SKIPS]} value={autoSkip} onPick={(v) => setPrefs({ autoSkip: v })} label={(v) => t(`player.autoSkip.${v}`)} /></Group>}
       {p.S.mediaServer && !p.live && <Group title={t("player.quality")}><Choices items={STREAM_QS.map((q) => q.id)} value={p.q.id} onPick={(id) => p.setQuality(STREAM_QS.find((q) => q.id === id)!)} label={(id) => (id === "original" ? t("player.original") : STREAM_QS.find((q) => q.id === id)!.label)} /></Group>}
       {!p.live && <Group title={t("player.speed")}><Choices items={[...SPEEDS]} value={p.speed} onPick={p.setSpeed} label={(n) => <bdi dir="ltr">{speedLabel(n)}</bdi>} /></Group>}
       <Group title={t("player.aspect")}><Choices items={FITS.map((_, i) => i)} value={p.fit} onPick={p.setFit} label={(i) => t(`player.fit.${FITS[i]}`)} /></Group>
@@ -156,7 +157,7 @@ function PlaybackTab({ p }: { p: P }) {
         </div>
       </Group>
       {p.canTurn && <Group title={t("player.orient.title")}><Choices items={[...ORIENTS]} value={orient} onPick={(o) => setPrefs({ orient: o })} label={(o) => t(`player.orient.${o}`)} /></Group>}
-      <Group title={t("player.sleep.title")}><Choices items={[0, ...SLEEP_MIN]} value={p.sleepMin} onPick={p.setSleep} label={(n) => (n ? t("player.sleep.min", { n }) : t("player.off"))} /></Group>
+      <Group title={t("player.sleep.title")}><Choices items={[0, ...(p.live ? [] : [SLEEP_END]), ...SLEEP_MIN]} value={p.sleepMin} onPick={p.setSleep} label={(n) => (n > 0 ? t("player.sleep.min", { n }) : n === SLEEP_END ? t("player.sleep.end") : t("player.off"))} /></Group>
       {p.variants.length > 1 && (
         <Group title={t("player.variant")}>
           <div data-nav-group className="pl-list">{p.variants.map((v) => <Row key={v.item.id} on={v.item.id === p.item.id} onClick={() => p.pickVariant(v.item)} label={v.item.name} detail={v.src} />)}</div>

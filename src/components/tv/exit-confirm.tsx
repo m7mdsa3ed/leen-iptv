@@ -1,7 +1,7 @@
 import { useEffect } from "react"
 import { create } from "zustand"
 import { Pill } from "@/components/gtv"
-import { LeenMark } from "@/components/gtv"
+import { LeenWordmark } from "@/components/gtv"
 import { useT } from "@/lib/i18n"
 import { focusFirst } from "@/lib/nav"
 
@@ -18,7 +18,7 @@ export function ExitConfirm() {
   return (
     <div data-modal role="alertdialog" aria-modal="true" aria-label={t("nav.exit.title")} className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
       <div className="my-auto flex w-full max-w-[26rem] flex-col items-center gap-5 rounded-[28px] bg-surface p-8 text-center shadow-2xl">
-        <LeenMark className="size-16" />
+        <LeenWordmark className="h-10 text-foreground" />
         <div>
           <div className="text-2xl font-semibold">{t("nav.exit.title")}</div>
           <div className="mt-1 text-muted-foreground">{t("nav.exit.desc")}</div>

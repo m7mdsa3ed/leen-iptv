@@ -1,0 +1,196 @@
+/* ================= Spotlight: every screen past Home (src/layouts/spotlight) =================
+   Settings (hub of tiles + full-page sections), the option controls inside them, Details, Profiles, Category / Genre / Person heads,
+   the Browse filter dock and the search palette. Same tokens as spotlight.css. Scoped html[data-layout=spotlight] where a shared
+   component is re-dressed (controls.tsx, filter-bar.tsx, search-palette.tsx, actions-menu.tsx), so Classic is untouched. */
+
+/* ---------- shared bits ---------- */
+.sp-link { border-radius: .25rem; color: var(--fg-80); text-decoration: underline; text-decoration-color: var(--fg-30); text-underline-offset: 4px; transition: color var(--dur-fast) var(--ease); }
+@media (hover: hover) { .sp-link:hover { color: var(--accent-blue); text-decoration-color: currentColor; } }
+.sp-chip { display: inline-flex; flex: none; align-items: center; min-height: 2.5rem; padding: 0 1rem; border-radius: 9999px; font-size: .9375rem; font-weight: 500; color: var(--fg-80); background: var(--fg-10); box-shadow: inset 0 0 0 1px var(--fg-10); transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.sp-chip[aria-pressed=true] { background: var(--foreground); color: var(--background); box-shadow: none; font-weight: 600; }
+@media (hover: hover) { .sp-chip:hover:not([aria-pressed=true]) { background: var(--fg-30); color: var(--foreground); } }
+/* the value picker that replaces rows of pills (Segmented, Sort): current value + up/down chevrons, opens the pick list */
+.sp-pick { display: inline-flex; max-width: 100%; flex: none; align-items: center; gap: .625rem; min-height: 2.75rem; padding: 0 .875rem 0 1.125rem; border-radius: .875rem; font-size: 1rem; font-weight: 600; color: var(--foreground); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--fg-10); transition: background-color var(--dur-fast) var(--ease); }
+.sp-pick[aria-expanded=true] { box-shadow: inset 0 0 0 2px var(--accent-blue); }
+@media (hover: hover) { .sp-pick:hover { background: var(--surface-3); } }
+.sp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; padding-bottom: .875rem; }
+.sp-search { display: flex; flex: 1 1 16rem; max-width: 28rem; min-height: 2.75rem; align-items: center; gap: .625rem; padding-inline: 1rem .5rem; border-radius: .875rem; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--fg-10); }
+.sp-search:focus-within { box-shadow: inset 0 0 0 2px var(--ring); }
+.sp-note { max-width: 36rem; padding: 1.25rem; border-radius: 1.25rem; background: var(--surface); box-shadow: inset 0 0 0 1px var(--fg-10); }
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1.25rem 1rem; }
+html[data-mode=mobile] .sp-grid { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 1rem .75rem; }
+html[data-layout=spotlight] .sp-page-head .sp-eyebrow.w-full { margin-bottom: -.125rem; }
+
+/* ---------- pick lists and menus (actions-menu.tsx), in the layout's look ---------- */
+html[data-layout=spotlight] [role=menu][data-modal] { min-width: 15rem; padding: .375rem; border-radius: 1.125rem; background: var(--popover); box-shadow: 0 0 0 1px var(--fg-10), 0 24px 48px -16px rgba(0, 0, 0, .65); }
+html[data-layout=spotlight] [role=menu][data-modal] > button { min-height: 2.75rem; border-radius: .75rem; font-size: 1rem; }
+html[data-layout=spotlight] [role=menu][data-modal] > [aria-checked=true] { color: var(--accent-blue); font-weight: 600; }
+
+/* ---------- Settings hub ---------- */
+.sp-set-hub { max-width: 76rem; padding-bottom: 2rem; }
+.sp-set-me { display: flex; width: 100%; max-width: 36rem; align-items: center; gap: 1rem; margin-block: .25rem 1.5rem; padding: 1rem 1.25rem; border-radius: 1.5rem; text-align: start; background: linear-gradient(120deg, var(--accent-blue-container), var(--surface) 70%); box-shadow: inset 0 0 0 1px var(--fg-10); }
+html[data-mode=tv] .sp-set-me { background: var(--surface); }
+.sp-set-group + .sp-set-group { margin-top: 1.75rem; }
+.sp-set-group-title { margin-bottom: .75rem; font-size: .8125rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-foreground); }
+html[data-lang=ar] .sp-set-group-title { letter-spacing: 0; font-size: .875rem; }
+.sp-set-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .75rem; }
+html[data-mode=mobile] .sp-set-tiles { grid-template-columns: 1fr; gap: .5rem; }
+.sp-set-tile { display: flex; min-height: 5rem; align-items: center; gap: 1rem; padding: .875rem 1rem; border-radius: 1.25rem; text-align: start; background: var(--surface); box-shadow: inset 0 0 0 1px var(--fg-10); transition: background-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+@media (hover: hover) { .sp-set-tile:hover { background: var(--surface-2); } }
+.sp-set-ico { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: .875rem; color: var(--accent-blue); background: var(--accent-blue-container); }
+.sp-set-ico svg { width: 1.375rem; height: 1.375rem; }
+.sp-set-ico-lg { width: 3.5rem; height: 3.5rem; border-radius: 1.125rem; }
+.sp-set-ico-lg svg { width: 1.75rem; height: 1.75rem; }
+html[data-mode=tv] :is(.sp-set-tile, .sp-set-me):is(:focus, [data-focused="true"]) .sp-set-ico { background: var(--focus-fg); color: var(--focus-bg); }
+.sp-set-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: .125rem; font-size: .8125rem; line-height: 1.35; color: var(--muted-foreground); }
+
+/* ---------- Settings section page ---------- */
+.sp-set-page { max-width: 60rem; padding-bottom: 2rem; }
+.sp-set-crumbs { display: flex; min-height: 2.75rem; align-items: center; }
+.sp-set-back { display: inline-flex; min-height: 2.5rem; align-items: center; gap: .5rem; margin-inline-start: -.75rem; padding: 0 .875rem; border-radius: 9999px; font-size: .9375rem; font-weight: 500; color: var(--muted-foreground); }
+@media (hover: hover) { .sp-set-back:hover { color: var(--foreground); background: var(--fg-10); } }
+.sp-set-head { display: flex; align-items: center; gap: 1.125rem; padding-block: .5rem 1rem; }
+html[data-mode=mobile] .sp-set-head .sp-page-title { display: block; font-size: 1.75rem; }
+html[data-mode=mobile] .sp-set-head .sp-set-ico-lg { display: none; }
+.sp-set-strip { gap: .5rem !important; margin-bottom: .5rem !important; padding-top: .25rem !important; padding-bottom: 1rem !important; }
+.sp-set-chip { display: inline-flex; flex: none; align-items: center; gap: .5rem; min-height: 2.5rem; padding: 0 1rem; border-radius: 9999px; font-size: .9375rem; font-weight: 500; color: var(--muted-foreground); background: var(--fg-10); }
+.sp-set-chip[aria-current=page] { color: var(--background); background: var(--foreground); font-weight: 600; }
+@media (hover: hover) { .sp-set-chip:hover:not([aria-current=page]) { color: var(--foreground); background: var(--fg-30); } }
+.sp-set-body { display: flex; flex-direction: column; gap: 1rem; }
+
+/* ---------- options inside sections (controls.tsx) ---------- */
+/* a SectionCard = a grouped list (iOS / tvOS): one surface, rows separated by hairlines, no inner gaps */
+html[data-layout=spotlight] [data-set-card] { gap: 0; padding: .25rem 0; border-radius: 1.25rem; background: var(--surface); box-shadow: inset 0 0 0 1px var(--fg-10); }
+html[data-layout=spotlight] [data-set-card] > header { padding: 1rem 1.25rem .5rem; }
+html[data-layout=spotlight] [data-set-card] > header h3 { font-family: var(--sp-display); font-size: 1.125rem; font-weight: 700; }
+html[data-layout=spotlight] [data-set-card] > :not(header) { padding: .875rem 1.25rem; }
+html[data-layout=spotlight] [data-set-card] > :not(header) + :not(header) { border-top: 1px solid var(--fg-10); }
+html[data-layout=spotlight] [data-set-card] > p { color: var(--muted-foreground); }
+/* a row: label + description at the start, the control at the end, ALWAYS one line on wide screens (a "stacked" row too: its control is a picker now) */
+html[data-layout=spotlight] [data-set-row] { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+html[data-layout=spotlight] [data-set-row] > :first-child { flex: 1 1 14rem; }
+html[data-layout=spotlight] [data-set-row=stack] > :last-child { width: auto; flex: 0 1 auto; justify-content: flex-end; }
+html[data-mode=mobile][data-layout=spotlight] [data-set-row=stack] > :last-child { width: 100%; justify-content: flex-start; }
+/* a whole-row switch: flat inside the list, a compact track */
+html[data-layout=spotlight] [data-set-toggle] { min-height: 3.5rem; border-radius: 0; padding-inline: 1.25rem !important; background: transparent; }
+html[data-layout=spotlight] [data-set-card] > [data-set-toggle] { padding-block: .75rem; }
+@media (hover: hover) { html[data-layout=spotlight] [data-set-toggle]:hover { background: var(--fg-10); } }
+html[data-layout=spotlight] [data-set-toggle]:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+html[data-layout=spotlight] [role=switch] [data-track] { height: 1.75rem; width: 3rem; }
+html[data-layout=spotlight] [role=switch] [data-track] > span { width: 1.25rem; height: 1.25rem; }
+html[data-layout=spotlight] [role=switch][aria-checked=true] [data-track] > span { transform: translateX(1.25rem); }
+html[dir=rtl][data-layout=spotlight] [role=switch][aria-checked=true] [data-track] > span { transform: translateX(-1.25rem); }
+html[data-mode=tv][data-layout=spotlight] [data-set-toggle]:is(:focus, [data-focused="true"]) [data-track] { box-shadow: 0 0 0 2px var(--focus-fg); }
+/* buttons inside sections: squarer, like the rest of the layout */
+html[data-layout=spotlight] [data-set-card] [data-pill]:not([data-round]):not(.sp-pick):not([role=switch]) { border-radius: .875rem; }
+html[data-layout=spotlight] [data-set-card] input:not([type=checkbox]):not([type=radio]) { border-radius: .875rem; }
+
+/* ---------- Details ---------- */
+.sp-dhero { position: relative; isolation: isolate; display: flex; min-height: min(calc(100vh - 5rem), 52rem); flex-direction: column; justify-content: flex-end; padding: calc(var(--content-t) + 1.5rem) var(--gx) 2rem var(--gs); }
+html[data-mode=tv] .sp-dhero { min-height: calc(100vh - 6rem); }
+html[data-mode=mobile] .sp-dhero { min-height: 0; padding-top: calc(var(--content-t) + 30vh); }
+.sp-dhero-art { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(70% 70% at 80% 10%, var(--accent-blue-container), var(--fade-to) 70%), var(--surface); }
+.sp-dhero-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 34%, var(--fade-to) 70%), linear-gradient(to right, var(--background) 0, var(--fade-mid) 40%, var(--fade-to) 75%); }
+html[dir=rtl] .sp-dhero-art::after { background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 34%, var(--fade-to) 70%), linear-gradient(to left, var(--background) 0, var(--fade-mid) 40%, var(--fade-to) 75%); }
+html[data-mode=mobile] .sp-dhero-art { bottom: auto; height: calc(var(--content-t) + 55vh); }
+html[data-mode=mobile] .sp-dhero-art::after { background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 30%, var(--fade-to) 65%); }
+.sp-dhero-inner { display: flex; max-width: 72rem; align-items: flex-end; gap: 2.5rem; }
+.sp-dposter { width: clamp(11rem, 18vw, 16rem); flex: none; overflow: hidden; border-radius: 1.25rem; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .75), 0 0 0 1px var(--fg-10); }
+html[data-mode=tv] .sp-dposter { width: 14rem; }
+.sp-dtitle { margin-top: .5rem; font-family: var(--sp-display); font-size: clamp(2.25rem, 4.6vw, 4.25rem); font-weight: 800; font-stretch: 90%; line-height: 1; letter-spacing: -.03em; }
+html[data-mode=tv] .sp-dtitle { font-size: 3.25rem; }
+html[data-lang=ar] .sp-dtitle { line-height: 1.25; letter-spacing: 0; }
+.sp-dhero .sp-plot { -webkit-line-clamp: 3; }
+.sp-dtabs { gap: .25rem !important; margin-bottom: 0 !important; padding-top: .25rem !important; padding-bottom: .75rem !important; border-bottom: 1px solid var(--fg-10); }
+.sp-dtab { position: relative; display: inline-flex; flex: none; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 9999px; font-family: var(--sp-display); font-size: 1.0625rem; font-weight: 600; color: var(--muted-foreground); transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
+.sp-dtab[aria-selected=true] { color: var(--foreground); }
+.sp-dtab::after { content: ""; position: absolute; inset-inline: 1.125rem; bottom: -.8125rem; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent-blue); transform: scaleX(0); transition: transform var(--dur) var(--ease); }
+.sp-dtab[aria-selected=true]::after { transform: none; }
+@media (hover: hover) { .sp-dtab:hover:not([aria-selected=true]) { color: var(--foreground); background: var(--fg-10); } }
+.sp-ep { position: relative; flex: none; width: 18rem; }
+html[data-mode=tv] .sp-ep { width: 17rem; }
+html[data-mode=mobile] .sp-ep { width: 15rem; }
+.sp-ep-now { position: absolute; top: .5rem; inset-inline-start: .5rem; padding: .125rem .5rem; border-radius: .375rem; font-size: .6875rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fff; background: var(--accent-blue); }
+.sp-ep-info { position: absolute; top: .375rem; inset-inline-end: .375rem; width: 2.25rem; height: 2.25rem; color: #fff; background: rgba(0, 0, 0, .55); }
+.sp-cast { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sp-facts-table { align-self: start; padding: 1.25rem; border-radius: 1.25rem; background: var(--surface); box-shadow: inset 0 0 0 1px var(--fg-10); }
+
+/* ---------- Profiles ---------- */
+.sp-who { display: flex; height: 100%; flex-direction: column; overflow-y: auto; padding: max(1.25rem, var(--safe-t)) var(--gx) max(1.25rem, var(--safe-b)); }
+.sp-who-top { display: flex; align-items: center; justify-content: space-between; }
+.sp-who-main { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; padding-block: 2rem; text-align: center; }
+.sp-who-row { display: flex; max-width: 100%; gap: 1.75rem; margin-top: 2rem; overflow-x: auto; padding: 1rem 1rem 1.5rem; }
+.sp-who-card { display: flex; flex: none; flex-direction: column; align-items: center; gap: 1rem; transition: transform var(--dur) var(--ease); }
+.sp-who-avatar { display: grid !important; width: 9.5rem !important; height: 9.5rem !important; place-items: center; border-radius: 0 !important; font-size: 3.5rem !important; }
+html[data-mode=mobile] .sp-who-avatar { width: 6.5rem !important; height: 6.5rem !important; font-size: 2.5rem !important; }
+.sp-who-add { color: var(--muted-foreground); background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--fg-10); border-radius: inherit !important; }
+.sp-who-add svg { width: 2.75rem; height: 2.75rem; }
+.sp-who-name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.125rem; font-weight: 500; color: var(--muted-foreground); transition: color var(--dur-fast) var(--ease); }
+.sp-who-card:is(:focus-visible, :hover) .sp-who-name, html[data-mode=tv] .sp-who-card:focus .sp-who-name { color: var(--foreground); font-weight: 600; }
+html:not([data-motion=off]) .sp-who-card:is(:focus-visible, :hover) { transform: translateY(-6px); }
+html[data-mode=tv]:not([data-motion=off]) .sp-who-card:focus { transform: translateY(-6px); }
+.sp-who-form { display: flex; width: 100%; max-width: 30rem; flex-direction: column; gap: .875rem; padding: 1.5rem; border-radius: 1.5rem; text-align: start; background: var(--surface); box-shadow: inset 0 0 0 1px var(--fg-10); }
+
+/* ---------- Person ---------- */
+.sp-person { display: flex; align-items: flex-start; gap: 2rem; padding-bottom: 1rem; }
+.sp-person-photo { width: 11rem; height: 11rem; flex: none; border-radius: 9999px; object-fit: cover; background: var(--surface-2); box-shadow: 0 0 0 4px var(--background), 0 0 0 6px var(--accent-blue); }
+html[data-mode=mobile] .sp-person { flex-direction: column; gap: 1.25rem; }
+html[data-mode=mobile] .sp-person-photo { width: 7.5rem; height: 7.5rem; }
+
+/* ---------- Browse filter dock (filter-bar.tsx) ---------- */
+/* no framed dock: the controls sit loose on the page as squarer wells; the tray unfolds as its own card */
+html[data-layout=spotlight] [data-filter-dock] { padding: 0; border-color: transparent; border-radius: 1.25rem; background: transparent; box-shadow: none; }
+html[data-layout=spotlight] [data-filter-dock] [role=toolbar] > label, html[data-layout=spotlight] [data-filter-dock] [role=toolbar] [data-pill] { border-radius: .875rem; box-shadow: inset 0 0 0 1px var(--fg-10); }
+html[data-layout=spotlight] [data-filter-tray] { margin-top: .75rem; padding: 1rem; border: 0; border-radius: 1.25rem; background: var(--surface); box-shadow: inset 0 0 0 1px var(--fg-10); }
+
+/* ---------- categories = a tab strip (Browse, Live; Chips / GroupList in components/tv) ----------
+   Apple TV style: plain text tabs under the page title, the current one in full colour with a short accent underline, the rest muted.
+   No chips. Settings > Display > Categories = Sidebar swaps it for the side index below (phones always keep the strip).
+   Initials and counts stay hidden (index.css shows them only in the sidebar); icons (Continue, Favorites, lists) and the lock stay. */
+html[data-layout=spotlight] .cat-side > .rail { gap: .25rem !important; padding-bottom: .875rem !important; }
+html[data-layout=spotlight] .cat-side > .rail > button { position: relative; min-height: 2.75rem; padding: 0 .875rem; border-radius: .75rem; font-family: var(--sp-display); font-size: 1.0625rem; font-weight: 600; color: var(--muted-foreground); background: transparent; transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
+html[data-layout=spotlight] .cat-side > .rail > button::after { content: ""; position: absolute; inset-inline: .875rem; bottom: .125rem; height: 3px; border-radius: 3px; background: var(--accent-blue); transform: scaleX(0); transition: transform var(--dur) var(--ease); }
+html[data-layout=spotlight] .cat-side > .rail > button[aria-pressed=true] { color: var(--foreground); }
+html[data-layout=spotlight] .cat-side > .rail > button[aria-pressed=true]::after { transform: none; }
+html[data-layout=spotlight] .cat-side > .rail > button > svg { width: 1rem; height: 1rem; opacity: .8; }
+html[data-layout=spotlight] .cat-side > .rail > button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; color: var(--foreground); }
+@media (hover: hover) { html[data-layout=spotlight] .cat-side > .rail > button:hover:not([aria-pressed=true]) { color: var(--foreground); background: var(--fg-10); } }
+html[data-mode=tv][data-layout=spotlight] .cat-side > .rail > button:is(:focus, [data-focused="true"])::after { background: var(--focus-fg); } /* on the light focus fill */
+html[data-mode=mobile][data-layout=spotlight] .cat-side > .rail > button { min-height: 2.5rem; padding: 0 .75rem; font-size: 1rem; }
+
+/* ---------- categories = a side index (Settings > Display > Categories = Sidebar; desktop, tablet, TV) ----------
+   A narrow strip of glyphs at the start edge that opens into a plain text index while focus or the mouse is inside it (useCatSide toggles
+   [data-open]; Up/Down stay in it, Right returns to the page). Glyphs: the icon for Continue / Favorites / lists, the category's initial as a
+   bare letter for the rest (no squares, no panel, no dimming). Current = accent glyph + a short accent bar on the inline-start edge; open, its
+   name turns bold. Open, the column widens OVER the page on a solid background with a hairline (the page keeps clear of the strip only, so the
+   grid never reflows). webOS: the width snaps, only the labels fade. Overrides the base sidebar rules in index.css and the tab strip above. */
+html[data-layout=spotlight] { --cat-rail: 4.5rem; --cat-open: 16rem; }
+html[data-layout=spotlight][data-mode=tv] { --cat-rail: 4.75rem; --cat-open: 17rem; }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side { z-index: 20; width: var(--cat-rail); padding: calc(var(--content-t) + .25rem) .5rem max(1rem, var(--safe-b)); border-inline-end: 1px solid var(--fg-10); background: transparent; }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side[data-open] { z-index: 34; width: var(--cat-open); background: var(--background); box-shadow: 12px 0 32px -24px rgba(0, 0, 0, .7); }
+html[dir=rtl][data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side[data-open] { box-shadow: -12px 0 32px -24px rgba(0, 0, 0, .7); }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side::before { display: none; }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side > .rail { margin: 0 !important; gap: .125rem !important; padding: 0 !important; }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side > .rail > button { min-height: 2.75rem; gap: .875rem; padding: 0 1rem; border-radius: .625rem; font-size: 1rem; font-weight: 500; color: var(--muted-foreground); background: transparent; }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side > .rail > button::after { inset-inline: 0 auto; top: .75rem; bottom: .75rem; width: 3px; height: auto; transform: scaleY(0); }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side > .rail > button[aria-pressed=true] { color: var(--foreground); background: transparent; }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side[data-open] > .rail > button[aria-pressed=true] { font-weight: 700; }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side > .rail > button[aria-pressed=true]::after { transform: none; }
+@media (hover: hover) { html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side > .rail > button:hover:not([aria-pressed=true]) { color: var(--foreground); background: var(--fg-10); } }
+/* the glyph column: icons and bare initials share one 1.5rem slot */
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side > .rail > button > svg { width: 1.5rem; height: 1.25rem; opacity: 1; }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side .cat-ini { display: grid; width: 1.5rem; height: 1.5rem; border-radius: 0; background: none; box-shadow: none; font-family: var(--sp-display); font-size: 1.0625rem; font-weight: 700; color: inherit; }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side button[aria-pressed=true] :is(.cat-ini, svg) { color: var(--accent-blue); background: none; }
+html[data-mode=tv][data-layout=spotlight][data-catnav=sidebar] .cat-side button:is(:focus, [data-focused="true"]) :is(.cat-ini, svg) { color: inherit; }
+/* names, counts, locks and the hint: only while open (base rules fade bdi / count in on [data-open]) */
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side .cat-count { font-size: .8125rem; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+html[data-mode=tv][data-layout=spotlight][data-catnav=sidebar] .cat-side > .rail > button:is(:focus, [data-focused="true"]) .cat-count { color: inherit; opacity: .7; }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side[data-open] .cat-lock { flex: none; opacity: .7; }
+html[data-layout=spotlight][data-catnav=sidebar]:not([data-mode=mobile]) .cat-side[data-open] .cat-hint { margin-top: 1rem; padding: .75rem 1rem 0; border-top: 1px solid var(--fg-10); font-size: .8125rem; }
+
+/* ---------- search palette (search-palette.tsx) ---------- */
+html[data-layout=spotlight] [data-palette] { background: radial-gradient(80% 50% at 50% 0, var(--accent-blue-container), var(--fade-to) 70%), var(--fade-mid); }
+html[data-mode=tv][data-layout=spotlight] [data-palette] { background: var(--background); }
+html[data-layout=spotlight] [data-palette-field] { height: 4rem; border-radius: 1.25rem; background: var(--surface); box-shadow: inset 0 0 0 1px var(--fg-10), 0 20px 40px -20px rgba(0, 0, 0, .6); }
+html[data-layout=spotlight] [data-palette-field] input { font-family: var(--sp-display); font-size: 1.5rem; font-weight: 600; }
+html[data-layout=spotlight] [data-palette] h2 { font-family: var(--sp-display); font-weight: 700; }

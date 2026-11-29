@@ -1,10 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Leen">
-  <!-- "لين" as one monoline (lam stem, baseline, ya tooth, noon bowl), dots in ink, on a flat cobalt tile. Same artwork as LeenMark and the splash in index.html. -->
-  <rect width="100" height="100" rx="24" fill="#145ce6"/>
-  <g id="glyph" transform="translate(2 0)">
-    <path d="M74 20V58A8 8 0 0 1 66 66H56V54V66H46A12 12 0 0 1 22 66V56" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="34" cy="53" r="4.6" fill="#0e0f11"/>
-    <circle cx="53.5" cy="79" r="4.6" fill="#0e0f11"/>
-    <circle cx="63" cy="79" r="4.6" fill="#0e0f11"/>
+  <!-- Leen app icon: the "e" of the wordmark (open bowl in white, the signal-red progress bar through it with its playhead knob) on an ink tile. Same artwork as LeenMark. -->
+  <rect width="100" height="100" rx="24" fill="#121317"/>
+  <g id="glyph" transform="translate(-1.5 0)">
+    <path d="M72 50A22 22 0 1 0 60.33 69.42" fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round"/>
+    <path d="M28 50H72" stroke="#ff5436" stroke-width="13" stroke-linecap="round"/>
+    <circle cx="72" cy="50" r="11" fill="#ff5436"/>
   </g>
 </svg>

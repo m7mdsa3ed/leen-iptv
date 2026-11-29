@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Art, SkelBar } from "@/components/gtv"
 import { useDetail } from "@/layouts/hooks/use-detail"
 import { fmt, useT } from "@/lib/i18n"
@@ -20,7 +21,10 @@ function VodPaused({ p }: { p: P }) {
   const t = useT()
   const series = useSeriesOf(p.item)
   const D = useDetail(p.episode ? series?.id ?? "" : p.item.id)
-  const { title, sub } = describe(p.item, t)
+  const { title: srcTitle, sub } = describe(p.item, t)
+  const title = D.meta?.title || srcTitle // the metadata title, not the panel's raw (often mangled) series name
+  const [badLogo, setBadLogo] = useState<string>()
+  const logo = D.logo && D.logo !== badLogo ? D.logo : undefined
   const plot = (p.episode && p.item.plot) || D.plot || p.item.plot
   const facts = [...D.chips, ...D.ratings.map((r) => `${D.ratingName(r.source)} ${r.value}`)].filter(Boolean)
   const cast = D.cast.slice(0, 4).map((c) => c.name).join(", ")
@@ -28,7 +32,9 @@ function VodPaused({ p }: { p: P }) {
     <div className="pl-paused">
       {(D.poster ?? p.item.logo) && <Poster item={D.poster ?? p.item} />}
       <div className="pl-paused-body">
-        <div dir="auto" className="pl-title pl-trunc">{title}</div>
+        {logo
+          ? <img src={logo} alt={title} onError={() => setBadLogo(logo)} className="max-h-[min(5rem,12vh)] max-w-[min(100%,20rem)] self-start object-contain object-left rtl:object-right" />
+          : <div dir="auto" className="pl-title pl-trunc">{title}</div>}
         {sub && <div dir="auto" className="pl-sub pl-trunc">{sub}</div>}
         {(facts.length > 0 || D.genres.length > 0) && (
           <div className="pl-wrap pt-1">

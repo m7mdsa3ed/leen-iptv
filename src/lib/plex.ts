@@ -248,6 +248,18 @@ export function plexTimeline(s: Source, item: Item, state: "playing" | "paused" 
 /** Audio + subtitle streams to pick from. */
 export const plexTracks = async (s: Source, item: Item) => mapStreams((await get<Container>(s, proxy(), `/library/metadata/${item.sid}`)).MediaContainer?.Metadata?.[0] ?? {})
 
+/** The player's extras for one title: intro / credits markers and the BIF thumbnail index of its file (when Plex generated one). */
+export async function plexExtras(s: Source, item: Item): Promise<{ markers: J | undefined; bif?: string }> {
+  const m = (await get<Container>(s, proxy(), `/library/metadata/${item.sid}`, { includeMarkers: 1 })).MediaContainer?.Metadata?.[0]
+  const part = m?.Media?.[0]?.Part?.[0]
+  // Plex lists no flag for the index: its request answers 404 when the server never generated thumbnails for the file
+  return { markers: m, bif: part?.id ? sUrl(s, `/library/parts/${part.id}/indexes/sd`) : undefined }
+}
+/** The bytes of a BIF index (thumbnails for the scrubber); throws when Plex has none for the file. */
+export async function plexBif(url: string): Promise<Uint8Array> {
+  return new Uint8Array(await (await plexFetch(url, proxy(), undefined, 30000, { probe: true })).arrayBuffer())
+}
+
 /** WebVTT text of one text subtitle stream. Sidecar files: Plex converts to SRT (format=srt; fetched, not linked, so no CORS setup on <video>).
     Embedded in an MKV: Plex has no endpoint for that (501), so the cues are read from the file itself (mkv.ts), partial text via onUpdate. */
 const subCache = new Map<string, string>()

@@ -1,13 +1,14 @@
 import { Field, Pill, Row, SectionCard, Segmented, ToggleRow } from "../controls"
 import { useT } from "@/lib/i18n"
 import { useRoute } from "@/lib/nav"
-import { ORIENTS, usePrefs, setPrefs } from "@/player/prefs"
+import { AUTO_SKIPS, ORIENTS, usePrefs, setPrefs } from "@/player/prefs"
 import { canLockOrient } from "@/player/util"
 import { isTv, useTouch } from "@/lib/device"
 import { useApp } from "@/lib/store"
 
 export default function PlaybackSection() {
   const { settings, setSettings } = useApp()
+  const mediaServer = useApp((s) => s.sources.some((x) => x.type === "plex" || x.type === "jellyfin")) // markers come from these only
   const t = useT()
   const go = useRoute((s) => s.go)
   const player = usePrefs() // the clock, fullscreen and rotation are player preferences of this device, not synced settings
@@ -24,6 +25,12 @@ export default function PlaybackSection() {
         {touch && canLockOrient() && (
           <Row label={t("player.orient.title")} description={t("settings.playback.orient.desc")} stack>
             <Segmented label={t("player.orient.title")} value={player.orient} options={ORIENTS.map((o) => ({ value: o, label: t(`player.orient.${o}`) }))} onChange={(v) => setPrefs({ orient: v })} />
+          </Row>
+        )}
+        {touch && <ToggleRow label={t("settings.playback.gestures")} description={t("settings.playback.gestures.desc")} checked={player.gestures} onChange={(v) => setPrefs({ gestures: v })} />}
+        {mediaServer && (
+          <Row label={t("settings.playback.autoSkip")} description={t("settings.playback.autoSkip.desc")} stack>
+            <Segmented label={t("settings.playback.autoSkip")} value={player.autoSkip} options={AUTO_SKIPS.map((o) => ({ value: o, label: t(`player.autoSkip.${o}`) }))} onChange={(v) => setPrefs({ autoSkip: v })} />
           </Row>
         )}
         <ToggleRow label={t("settings.playback.nextBanner")} description={t("settings.playback.nextBanner.desc")} checked={settings.nextBanner ?? true} onChange={(v) => setSettings({ nextBanner: v })} />

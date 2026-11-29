@@ -3,6 +3,7 @@ import { Card, Rail, SectionTitle } from "@/components/gtv"
 import { Chips, Empty, Shell, VGrid, Pending } from "@/components/tv/ui"
 import { BrowseFilters } from "@/components/tv/filter-bar"
 import { useBrowse } from "@/layouts/hooks/use-browse"
+import { useKindPending } from "@/lib/catalog"
 import { useMode } from "@/lib/device"
 import { useT } from "@/lib/i18n"
 import { KEY } from "@/lib/nav"
@@ -14,11 +15,12 @@ export default function Browse({ kind }: { kind: Exclude<Kind, "live"> }) {
   const mode = useMode()
   const count = useGroupCount(kind)
   const t = useT()
+  const pending = useKindPending(kind)
   // yellow key (tv) or right-click / long-press (elsewhere) toggles the parental lock on a category
   const card = (i: Item) => <Card key={i.id} item={i} pct={pct(i)} onOpen={() => open(i)} />
   return (
     <Shell page={page} title={kindLabel}>
-      {status !== "ready" ? <Pending /> : (
+      {status !== "ready" || pending ? <Pending shape="posters" bar /> : (
         (() => {
           const filters = (<>
             <Chips cat count={count} items={[ALL, ...(count(CONT) || g === CONT ? [CONT] : []), FAV, ...groups]} active={g} onPick={(c) => (c === ALL || c === CONT || c === FAV ? setG(c) : openCategory(c))} locked={isLocked}

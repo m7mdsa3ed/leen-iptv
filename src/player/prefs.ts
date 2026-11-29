@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 import { logError } from "@/lib/errlog"
-// Per-device player preferences (volume, mute, aspect, speed). Plain localStorage; never synced.
+// Per-device player preferences (volume, mute, aspect, speed, auto-skip, gestures). Plain localStorage; never synced.
 export const FITS = ["contain", "cover", "fill"] as const
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const
 
@@ -31,11 +31,15 @@ type SubStyle = { [K in SubStyleKey]: (typeof SUB_STYLE)[K][number] }
 export const ORIENTS = ["video", "landscape", "off"] as const
 export type Orient = (typeof ORIENTS)[number]
 
+// Skip markers from Plex / Jellyfin skipped without a press: none, intros only, or intros + recaps + previews + ads (credits never: the Next card handles them)
+export const AUTO_SKIPS = ["off", "intro", "all"] as const
+export type AutoSkip = (typeof AUTO_SKIPS)[number]
+
 // audioLang / subLang: last picked language (ISO code) on a media server; subLang "off" = subtitles were turned off
-// fsOnPlay: touch devices go fullscreen when playback starts
-type P = { vol: number; muted: boolean; fit: number; speed: number; subSize: number; audioLang: string; subLang: string; clock: boolean; orient: Orient; fsOnPlay: boolean } & SubStyle
+// fsOnPlay: touch devices go fullscreen when playback starts; gestures: touch swipes for seek / volume / brightness, long press 2x, pinch zoom
+type P = { vol: number; muted: boolean; fit: number; speed: number; subSize: number; audioLang: string; subLang: string; clock: boolean; orient: Orient; fsOnPlay: boolean; autoSkip: AutoSkip; gestures: boolean } & SubStyle
 const K = "leen-player"
-const DEF: P = { vol: 1, muted: false, fit: 0, speed: 1, subSize: 100, audioLang: "", subLang: "", clock: true, orient: "video", fsOnPlay: true, subFont: "default", subColor: "white", subOpacity: 100, subBg: "none", subEdge: "outline", subLine: 1.25, subWidth: 95, subAlign: "center", subPos: 8, subBold: false, subNoHi: false, subRtlFix: false }
+const DEF: P = { vol: 1, muted: false, fit: 0, speed: 1, subSize: 100, audioLang: "", subLang: "", clock: true, orient: "video", fsOnPlay: true, autoSkip: "off", gestures: true, subFont: "default", subColor: "white", subOpacity: 100, subBg: "none", subEdge: "outline", subLine: 1.25, subWidth: 95, subAlign: "center", subPos: 8, subBold: false, subNoHi: false, subRtlFix: false }
 const pick = <T,>(list: readonly T[], v: unknown, d: T): T => (list.includes(v as T) ? (v as T) : d)
 
 const read = (): P => {
@@ -51,6 +55,8 @@ const read = (): P => {
       clock: typeof r.clock === "boolean" ? r.clock : DEF.clock,
       orient: pick(ORIENTS, r.orient, DEF.orient),
       fsOnPlay: typeof r.fsOnPlay === "boolean" ? r.fsOnPlay : DEF.fsOnPlay,
+      autoSkip: pick(AUTO_SKIPS, r.autoSkip, DEF.autoSkip),
+      gestures: typeof r.gestures === "boolean" ? r.gestures : DEF.gestures,
       speed: (SPEEDS as readonly number[]).includes(r.speed as number) ? (r.speed as number) : DEF.speed,
       subFont: pick(SUB_STYLE.subFont, r.subFont, DEF.subFont), subColor: pick(SUB_STYLE.subColor, r.subColor, DEF.subColor),
       subBg: pick(SUB_STYLE.subBg, r.subBg, DEF.subBg), subEdge: pick(SUB_STYLE.subEdge, r.subEdge, DEF.subEdge),

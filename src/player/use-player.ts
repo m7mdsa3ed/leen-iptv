@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
-import { isTv } from "@/lib/device"
 import { useRoute } from "@/lib/nav"
 import { useApp } from "@/lib/store"
 import { srcOfId } from "@/lib/merge-pure"
-import { useNotify } from "@/lib/notify"
-import { castStart, castStop } from "@/lib/cast"
 import { useMulti } from "@/lib/multi"
 import { useCatalog } from "@/lib/catalog"
 import { STREAM_QS, type StreamQ } from "@/lib/quality"
@@ -18,23 +15,27 @@ import { closePlayer, usePlayerHost } from "./host"
 import { FITS, prefs, setPrefs, usePrefs } from "./prefs"
 import { useFlash } from "./indicators"
 import { playRefused } from "./engine"
-import { logQuiet } from "@/lib/errlog"
+import { creditsAt, nextSeek, SEEK_COMMIT_MS, shiftMinutes, shiftStamp } from "./features-pure"
 import { usePlayback } from "./use-playback"
 import { useNextUp } from "./use-next-up"
 import { useSidecar } from "./use-sidecar"
-import { useSource, type Picked } from "./use-source"
+import { useSource, type Picked, type Shift } from "./use-source"
 import { useTracking } from "./use-tracking"
 import { useTracks } from "./use-tracks"
-import { BANNER_MS, canLockOrient, fsEl, HIDE_MS, isEpisode, isPortrait, lockOrient, unlockOrient, type OrientLock } from "./util"
+import { useExtras } from "./use-extras"
+import { useSkip } from "./use-skip"
+import { useScreen } from "./use-screen"
+import { useMediaSession } from "./use-media-session"
+import { useProgramme } from "./programme"
+import { useView } from "./use-view"
+import { describe, isEpisode, mmss } from "./util"
 
-/** What covers the video: nothing, the tabbed panel, or (live) the channel list. Exactly one at a time. */
-export type Layer = "none" | "panel" | "channels"
-export type Tab = "episodes" | "av" | "playback" | "info"
+export type { Layer, Tab } from "./use-view"
 
 // ponytail: module-level so the picked quality carries to the next episode; resets to Original on reload
 let lastQ: StreamQ = STREAM_QS[0]
-// the browser said no to an orientation lock once (NotSupportedError, or no page fullscreen): stop offering Rotate this session
-let lockRefused = false
+/** Sleep timer value for "at the end of this title". */
+export const SLEEP_END = -1
 
 /** PIN-aware: run fn now, or after the profile PIN when the item's category is locked. */
 export function useGuard() {
@@ -46,11 +47,9 @@ export function useGuard() {
 }
 
 /**
- * The player's controller: the queue (episodes / the channels of a category), playback, tracks, preferences and what is on screen.
- * The screen (player.tsx) only renders this; the keys (use-keys.ts) only call it.
- *  - chrome: title + scrubber + tab chips, auto-hidden after HIDE_MS unless paused, scrubbing, hovered or a layer is open
- *  - layer: the panel (tabs: episodes / audio & subtitles / playback / info) or the live channel list
- *  - banner: the title / channel banner after a change of item, for BANNER_MS
+ * The player's controller: the queue (episodes / the channels of a category), playback, tracks, preferences and the session.
+ * What is on screen lives in useView, the screen around the video in useScreen, server extras (skip markers, thumbnails) in
+ * useExtras + useSkip. The screen (player.tsx) only renders this; keys (use-keys.ts) and touch (use-gestures.ts) only call it.
  */
 export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vref: RefObject<HTMLVideoElement | null> }) {
   const { vref } = o
@@ -69,7 +68,8 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   const [q, setQ] = useState<StreamQ>(lastQ)
   const [pick, setPick] = useState<Picked & { id: string }>({ id: "" }) // media-server track picks, tagged with their item
   const picked: Picked = pick.id === item.id ? pick : {}
-  const S = useSource(item, q, picked)
+  const [shift, setShift] = useState<Shift | null>(null) // live catch-up of the playing channel
+  const S = useSource(item, q, picked, shift)
   const resume = useRef(0)
   const E = usePlayback({ vref, item, live: S.live, raw: S.raw, url: S.url, direct: S.direct, toProxy: S.toProxy, src: S.src, fallback: S.fallback && (() => { const v = vref.current; if (v && v.currentTime > 0) resume.current = v.currentTime; S.fallback!() }) })
   const fromStart = useRef(o.start ? item.id : "")
@@ -77,6 +77,8 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   const [flash, fire] = useFlash()
   const T = useTracks({ vref, item, S, E, picked, setPicked: (p) => setPick({ ...p, id: item.id }), resume, onAuto: (name) => fire("sub", name) })
   useSidecar(vref, T.sidecar, T.offset ?? 0)
+  const X = useExtras(item, S.live, S.plex, S.jf)
+  const { autoSkip } = usePrefs()
 
   const live = S.live
   const episode = !live && isEpisode(item.id)
@@ -84,51 +86,17 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   const nextBanner = useApp((s) => s.settings.nextBanner ?? true), autoAll = useApp((s) => s.settings.autoNext ?? true)
   const noAuto = useApp((s) => s.settings.noAutoShows) ?? [], showKey = item.series ?? item.group
   const autoNext = autoAll && !noAuto.includes(showKey)
-  const advance = () => { setIdx((i) => Math.min(i + 1, qref.current.length - 1)); showBanner() }
-  const nu = useNextUp({ vref, enabled: hasNext && nextBanner, itemId: item.id, onNext: advance, auto: autoNext })
+  const [dur, setDur] = useState(0) // the title's length, for the credits-timed Next card
+  const advance = () => { setIdx((i) => Math.min(i + 1, qref.current.length - 1)); V.showBanner() }
+  const nu = useNextUp({ vref, enabled: hasNext && nextBanner, itemId: item.id, onNext: advance, auto: autoNext, at: creditsAt(X.markers, dur) })
   const nextOn = hasNext && nu.show
+  const skip = useSkip({
+    vref, itemId: item.id, server: X.markers, episode, live, auto: autoSkip, hasNext, onNext: () => nu.skip(),
+    onAuto: (m) => fire("fwd", t(`player.skipped.${m.kind}`)),
+  })
 
   /* ---------- what is on screen ---------- */
-  const [chrome, setChrome] = useState(true)
-  const [layer, setLayerState] = useState<Layer>("none")
-  const [tab, setTab] = useState<Tab>(episode ? "episodes" : "av")
-  const [banner, setBanner] = useState(true)
-  const layerRef = useRef<Layer>("none")
-  const setLayer = (l: Layer) => { layerRef.current = l; setLayerState(l) }
-  const hideT = useRef(0), bannerT = useRef(0)
-  const hover = useRef(false), scrubbing = useRef(false)
-  const hold = useRef(false)
-  hold.current = E.paused || layer !== "none" || !!E.err
-  const idle = useCallback(() => {
-    if (hold.current || hover.current || scrubbing.current) return
-    setChrome(false)
-    const a = document.activeElement as HTMLElement | null
-    if (!a?.closest("[data-next],[data-modal]")) a?.blur() // the Next card and dialogs keep the D-pad
-  }, [])
-  /** Show the chrome and restart its countdown. */
-  const poke = useCallback(() => {
-    if (layerRef.current !== "none") return
-    setChrome(true)
-    clearTimeout(hideT.current)
-    hideT.current = window.setTimeout(idle, HIDE_MS)
-  }, [idle])
-  const hide = () => { clearTimeout(hideT.current); setChrome(false); (document.activeElement as HTMLElement | null)?.blur() }
-  useEffect(() => { if (chrome && !hold.current) poke() }, [E.paused, layer]) // eslint-disable-line react-hooks/exhaustive-deps -- also on mount: the chrome up at start hides by itself
-  const showBanner = useCallback(() => { setBanner(true); clearTimeout(bannerT.current); bannerT.current = window.setTimeout(() => setBanner(false), BANNER_MS) }, [])
-  useEffect(() => { showBanner() }, [item.id, showBanner])
-  useEffect(() => () => { clearTimeout(hideT.current); clearTimeout(bannerT.current) }, [])
-
-  /** Open the panel on a tab (default: the last one, else the most useful one for this kind). */
-  const openPanel = (to?: Tab) => {
-    if (E.err) return
-    clearTimeout(hideT.current)
-    setTab(to ?? (tab === "episodes" && !episode ? "av" : tab))
-    setLayer("panel"); setChrome(false)
-  }
-  const openChannels = () => { if (!live || E.err) return; clearTimeout(hideT.current); setLayer("channels"); setChrome(false) }
-  /** Close the layer; the chrome comes back on the control that opened it (TV) or simply comes back (pointer). */
-  const closeLayer = () => { if (layerRef.current === "none") return; setLayer("none"); poke() }
-  useEffect(() => { if (E.err) setLayer("none") }, [E.err])
+  const V = useView({ itemId: item.id, episode, hold: E.paused, err: !!E.err })
 
   /* ---------- transport ---------- */
   const play = () => { void vref.current?.play().catch(playRefused({ name: item.name })); fire("play") }
@@ -141,15 +109,51 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
     fire(d < 0 ? "back" : "fwd", `${d < 0 ? "-" : "+"}${fmt.digits(Math.abs(d))}`)
   }
   const seekTo = (f: number) => { const v = vref.current; if (v && v.duration > 0) v.currentTime = f * v.duration }
+  const seekAt = (s: number) => { const v = vref.current; if (v && v.duration > 0) v.currentTime = Math.min(Math.max(0, s), v.duration - 0.5) }
+
+  /* the preview seek: the D-pad ramp (TV) and a touch drag move a pending target the scrubber shows (time + thumbnail); the video
+     jumps once, when the presses rest SEEK_COMMIT_MS, on OK, or when the finger lifts. One jump = one rebuffer, not twenty. */
+  const [pend, setPend] = useState<number | null>(null)
+  const pendRef = useRef<{ to: number; dir: 1 | -1; n: number; from: number } | null>(null)
+  const pendT = useRef(0)
+  const commitSeek = () => {
+    clearTimeout(pendT.current)
+    const p = pendRef.current, v = vref.current
+    pendRef.current = null; setPend(null)
+    if (p && v) v.currentTime = p.to
+  }
+  const cancelSeek = () => { clearTimeout(pendT.current); pendRef.current = null; setPend(null) }
+  const rampSeek = (dir: 1 | -1) => {
+    const v = vref.current
+    if (!v || live || !(v.duration > 0)) return
+    const p = pendRef.current
+    const n = p && p.dir === dir ? p.n + 1 : 0
+    const from = p?.from ?? v.currentTime
+    const to = nextSeek(p?.to ?? v.currentTime, dir, n, v.duration)
+    pendRef.current = { to, dir, n, from }; setPend(to)
+    const d = to - from
+    fire(d < 0 ? "back" : "fwd", `${d < 0 ? "-" : "+"}${mmss(Math.abs(d))}`)
+    clearTimeout(pendT.current); pendT.current = window.setTimeout(commitSeek, SEEK_COMMIT_MS)
+  }
+  const previewSeek = (to: number) => {
+    const v = vref.current
+    if (!v || live || !(v.duration > 0)) return
+    const from = pendRef.current?.from ?? v.currentTime
+    const c = Math.min(Math.max(0, to), v.duration - 0.5)
+    pendRef.current = { to: c, dir: c < from ? -1 : 1, n: 0, from }; setPend(c)
+  }
+  useEffect(() => { cancelSeek() }, [item.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearTimeout(pendT.current), [])
 
   /** Tune / switch to another queue position; a different category honours its PIN lock. */
+  const prevCh = useRef<Item | null>(null) // live: the channel before this one (recall)
   const go = useCallback((j: number) => {
     const qq = qref.current, to = qq[j]
     if (!to) return
-    const run = () => { setIdx(j); showBanner() }
+    const run = () => { if (to.kind === "live") prevCh.current = qq[idxRef.current] ?? null; setIdx(j); V.showBanner() }
     if (to.group !== qq[idxRef.current]?.group) guardRef.current(to, run)
     else run()
-  }, [showBanner])
+  }, [V.showBanner]) // eslint-disable-line react-hooks/exhaustive-deps
   const guardRef = useRef(guard)
   guardRef.current = guard
   const zap = useCallback((d: number) => { const n = qref.current.length; go((idxRef.current + d + n) % n) }, [go])
@@ -163,10 +167,27 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
     const nq = list && list.some((x) => x.id === i.id) ? list : [i]
     const j = nq.findIndex((x) => x.id === i.id)
     guard(i, () => {
-      setQueue(nq); setIdx(j); showBanner()
+      if (i.kind === "live") prevCh.current = qref.current[idxRef.current] ?? null
+      setQueue(nq); setIdx(j); V.showBanner()
       useRoute.getState().replace("player", { queue: nq, index: j })
     })
   }
+  /** Live: back to the channel watched before this one. */
+  const recall = () => { const c = prevCh.current; if (live && c && c.id !== item.id) playItem(c, qref.current.some((x) => x.id === c.id) ? qref.current : undefined) }
+  const [hasRecall, setHasRecall] = useState(false)
+  useEffect(() => { setHasRecall(live && !!prevCh.current && prevCh.current.id !== item.id) }, [item.id, live])
+
+  /* live catch-up (Xtream tv_archive): Start over = the programme on now from its start; Back to live drops it */
+  const prog = useProgramme(item, live && !!item.archive)
+  const canStartOver = live && !!item.archive && S.src?.type === "xtream" && !!prog.current
+  const startOver = () => {
+    const c = prog.current
+    if (!canStartOver || !c) return
+    setShift({ id: item.id, start: shiftStamp(c.start, c.tz ?? 0), minutes: shiftMinutes(c.start, Date.now(), item.archive!) })
+    fire("back", t("player.startOver"))
+  }
+  const toLive = () => { if (shift) { setShift(null); fire("fwd", t("player.live")) } }
+  useEffect(() => { setShift((s) => (s && s.id !== item.id ? null : s)) }, [item.id])
 
   /* typed channel number (live) */
   const [num, setNum] = useState("")
@@ -185,27 +206,38 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   }
   useEffect(() => () => clearTimeout(numT.current), [])
 
-  /* ---------- volume, picture, speed, quality, sleep ---------- */
+  /* ---------- volume, brightness, picture, speed, quality, sleep ---------- */
   const [vol, setVolState] = useState(() => prefs().vol)
   const [muted, setMuted] = useState(() => prefs().muted)
   useEffect(() => { const v = vref.current, p = prefs(); if (v) { v.volume = p.vol; v.muted = p.muted } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const onVolumeChange = () => { const v = vref.current; if (!v) return; setVolState(v.volume); setMuted(v.muted); setPrefs({ vol: v.volume, muted: v.muted }) }
+  const pct = (x: number) => `${fmt.digits(Math.round(x * 100))}%`
   const setVolume = (x: number, show = true) => {
     const v = vref.current
     if (!v) return
     v.volume = Math.min(1, Math.max(0, x)); v.muted = v.volume === 0
-    if (show) fire(v.muted ? "mute" : "vol", v.muted ? "" : `${fmt.digits(Math.round(v.volume * 100))}%`)
+    if (show) fire(v.muted ? "mute" : "vol", v.muted ? "" : pct(v.volume))
   }
   const toggleMute = () => {
     const v = vref.current
     if (!v) return
     if (v.muted || v.volume === 0) { v.muted = false; if (v.volume === 0) v.volume = 0.5 } else v.muted = true
-    fire(v.muted ? "mute" : "vol", v.muted ? "" : `${fmt.digits(Math.round(v.volume * 100))}%`)
+    fire(v.muted ? "mute" : "vol", v.muted ? "" : pct(v.volume))
   }
+  // brightness of the picture (touch swipe on the start half): a CSS filter on the <video>, this session only. 0..1, 0.6 = as is.
+  const [bright, setBrightState] = useState(0.6)
+  const setBright = (x: number, show = false) => { const b = Math.min(1, Math.max(0, x)); setBrightState(b); if (show) fire("bright", pct(b)) } // the drag shows its own level (GestureOsd)
   const [fit, setFitState] = useState(() => prefs().fit)
   const setFit = (i: number) => { setFitState(i); setPrefs({ fit: i }) }
   const [speed, setSpeedState] = useState(() => prefs().speed)
   const setSpeed = (n: number) => { const v = vref.current; if (v) { v.defaultPlaybackRate = n; v.playbackRate = n } setSpeedState(n); setPrefs({ speed: n }) }
+  /** Hold for 2x (touch long press, desktop held `>`): the rate goes back to the picked speed on release. */
+  const [fast, setFast] = useState(false)
+  const holdFast = (on: boolean) => {
+    const v = vref.current
+    if (!v || live || on === fast) return
+    v.playbackRate = on ? 2 : speed; setFast(on)
+  }
   // the clock over the video (on by default; a device preference, like the aspect and the speed)
   const [clock, setClockState] = useState(() => prefs().clock)
   const setClock = (on: boolean) => { setClockState(on); setPrefs({ clock: on }) }
@@ -218,8 +250,19 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
     setQ((lastQ = nq))
   }
   const [sleepAt, setSleepAt] = useState<number | null>(null)
-  const [sleepMin, setSleepMin] = useState(0)
-  const setSleep = (n: number) => { setSleepMin(n); setSleepAt(n ? Date.now() + n * 60000 : null); fire("clock", n ? t("player.sleep.min", { n }) : t("player.off")) }
+  const [sleepMin, setSleepMin] = useState(0) // SLEEP_END = when this title ends
+  const setSleep = (n: number) => {
+    setSleepMin(n); setSleepAt(n > 0 ? Date.now() + n * 60000 : null)
+    fire("clock", n > 0 ? t("player.sleep.min", { n }) : n === SLEEP_END ? t("player.sleep.end") : t("player.off"))
+  }
+  /** Subtitles on / off in one press (keyboard V, the subtitle chip long press): the last picked track, else the first one. */
+  const lastSub = useRef(-1)
+  useEffect(() => { if (T.subSel >= 0) lastSub.current = T.subSel }, [T.subSel])
+  const toggleSubs = () => {
+    if (T.subSel !== -1) { T.pickSub(-1); return fire("sub", t("player.off")) }
+    const to = T.subs.find((x) => x.id === lastSub.current) ?? T.subs[0]
+    if (to) { T.pickSub(to.id); fire("sub", to.label) } else V.openPanel("av")
+  }
 
   /* ---------- favorites, auto-play per show ---------- */
   const isFav = useApp((s) => !!s.profileId && !!s.data[s.profileId]?.favs.includes(item.id))
@@ -232,88 +275,14 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   const variants = vp?.alts?.length ? [vp, ...vp.alts].map((v) => ({ item: v, src: sources.length > 1 ? sources.find((x) => x.id === srcOfId(v.id))?.name : undefined })) : []
   const pickVariant = (v: Item) => playItem(v, queue.map((x, i) => (i === idx ? v : x)))
 
-  /* ---------- screen: fullscreen, picture in picture, cast, multiview ---------- */
-  const [fs, setFs] = useState(false)
-  useEffect(() => {
-    const f = () => setFs(!!fsEl())
-    document.addEventListener("fullscreenchange", f); document.addEventListener("webkitfullscreenchange", f)
-    return () => { document.removeEventListener("fullscreenchange", f); document.removeEventListener("webkitfullscreenchange", f) }
-  }, [])
-  const exitFs = () => { const d = document as unknown as Record<string, (() => Promise<void> | void) | undefined>; void Promise.resolve((d.exitFullscreen || d.webkitExitFullscreen)?.call(document)).catch(() => {}) }
-  // the request can reject silently: try the player, then the page, then the <video>'s own fullscreen (iOS; not for `auto`: a
-  // native fullscreen nobody asked for takes over the controls)
-  const enterFs = (rootEl?: HTMLElement | null, auto = false): Promise<boolean> => {
-    type Fs = { requestFullscreen?: () => Promise<void> | void; webkitRequestFullscreen?: () => void; webkitEnterFullscreen?: () => void }
-    const req = (el: Element | null | undefined) => { const e = el as unknown as Fs | null; const f = e?.requestFullscreen || e?.webkitRequestFullscreen; return f ? Promise.resolve(f.call(e)) : Promise.reject(new Error("unsupported")) }
-    const p = req(rootEl).catch(() => req(document.documentElement))
-    return (auto ? p : p.catch(() => (vref.current as unknown as Fs | null)?.webkitEnterFullscreen?.())).then(() => true, () => false)
-  }
-  const toggleFs = (rootEl?: HTMLElement | null) => { if (fsEl()) exitFs(); else void enterFs(rootEl) }
-  useEffect(() => () => { unlockOrient(); if (fsEl() === document.documentElement) exitFs() }, [])
-
-  /* screen orientation (touch devices, fullscreen only): Settings/Playback tab `orient` = follow the video's shape, always
-     landscape, or the device's own rotation; the top bar's Rotate button picks one for this session. The lock works even with
-     the system's auto-rotate off (Chromium/Android); where it is refused (iOS) the button goes away. */
-  const { orient } = usePrefs()
-  const [turn, setTurn] = useState<OrientLock | null>(null)
-  const [wide, setWide] = useState<boolean | null>(null) // the video's shape, once known
-  const [canTurn, setCanTurn] = useState(() => !isTv && !lockRefused && canLockOrient())
-  useEffect(() => {
-    const v = vref.current
-    if (!v) return
-    const f = () => setWide(v.videoWidth && v.videoHeight ? v.videoWidth >= v.videoHeight : null)
-    v.addEventListener("loadedmetadata", f); v.addEventListener("resize", f)
-    return () => { v.removeEventListener("loadedmetadata", f); v.removeEventListener("resize", f) }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const want: OrientLock | null = turn ?? (orient === "landscape" ? "landscape" : orient === "video" && wide !== null ? (wide ? "landscape" : "portrait") : null)
-  const refuse = (say: boolean) => {
-    lockRefused = true; setCanTurn(false); setTurn(null)
-    if (say) useNotify.getState().push({ title: t("player.rotate.unsupported") })
-  }
-  useEffect(() => {
-    if (!canTurn || !fs) return
-    if (!want) return unlockOrient()
-    lockOrient(want).catch((e: unknown) => {
-      if (e instanceof Error && e.name === "NotSupportedError") refuse(!!turn) // else e.g. AbortError: a newer lock replaced it
-    })
-  }, [fs, want, canTurn]) // eslint-disable-line react-hooks/exhaustive-deps
-  const rotate = (rootEl?: HTMLElement | null) => {
-    setTurn((want ?? (isPortrait() ? "portrait" : "landscape")) === "landscape" ? "portrait" : "landscape")
-    if (!fsEl()) void enterFs(rootEl, true).then((ok) => { if (!ok) refuse(true) }) // the lock needs page fullscreen (iPhone has none)
-  }
-  const canPip = !isTv && typeof document !== "undefined" && !!document.pictureInPictureEnabled
-  const [pip, setPip] = useState(false)
-  const togglePip = () => { const v = vref.current; if (v) void (document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()).catch(logQuiet("Picture in picture", "playback")) }
-  useEffect(() => {
-    const v = vref.current
-    if (!v || !canPip) return
-    const on = () => setPip(true), off = () => setPip(false)
-    v.addEventListener("enterpictureinpicture", on); v.addEventListener("leavepictureinpicture", off)
-    try { navigator.mediaSession.setActionHandler("enterpictureinpicture" as MediaSessionAction, togglePip) } catch { /* not supported */ }
-    return () => {
-      v.removeEventListener("enterpictureinpicture", on); v.removeEventListener("leavepictureinpicture", off)
-      if (document.pictureInPictureElement === v) void document.exitPictureInPicture().catch(() => {})
-      try { navigator.mediaSession.setActionHandler("enterpictureinpicture" as MediaSessionAction, null) } catch { /* ignore */ }
-    }
-  }, [canPip]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [casting, setCasting] = useState(false)
-  const cast = async () => {
-    const toast = useNotify.getState().push
-    if (casting) { castStop(); setCasting(false); return toast({ title: t("player.cast.stopped") }) } // ponytail: a session ended from the TV side is not noticed; the next press resets
-    try {
-      const dev = await castStart({ url: S.url, raw: S.raw, title: item.name, image: item.logo, live, at: vref.current?.currentTime ?? 0 })
-      vref.current?.pause(); setCasting(true); toast({ title: t("player.cast.to", { name: dev }) })
-    } catch (e) {
-      const m = e instanceof Error ? e.message : ""
-      if (m !== "cancel") toast({ title: t("player.cast.failed"), body: m === "unavailable" ? t("player.cast.unavailable") : m })
-    }
-  }
+  /* ---------- screen: fullscreen, rotation, picture in picture, cast, wake lock; multiview ---------- */
+  const scr = useScreen({ vref, item, live, url: S.url, raw: S.raw, paused: E.paused, err: !!E.err })
   const multi = () => { useMulti.getState().add(item.id); useRoute.getState().go("multi") }
   // leaving for another page stops playback (player/host.tsx)
   const details = (id: string) => useRoute.getState().replace("detail", { id })
   const person = (c: { id?: string; name: string }) => useRoute.getState().replace("person", { id: c.id, name: c.name })
 
-  /* ---------- session: stop, sleep, wake lock, host, new episodes ---------- */
+  /* ---------- session: stop, sleep, host, new episodes, media session ---------- */
   const stop = () => { back(); closePlayer() }
   const stopRef = useRef(stop)
   stopRef.current = stop
@@ -322,16 +291,9 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
     const id = window.setTimeout(() => { vref.current?.pause(); setSleepMin(0); setSleepAt(null); stopRef.current() }, Math.max(0, sleepAt - Date.now()))
     return () => clearTimeout(id)
   }, [sleepAt]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (isTv || E.paused || E.err) return
-    let l: WakeLockSentinel | null = null
-    const get = () => { if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").then((x) => (l = x), () => {}) }
-    get(); document.addEventListener("visibilitychange", get)
-    return () => { document.removeEventListener("visibilitychange", get); void l?.release() }
-  }, [E.paused, E.err])
   useEffect(() => { usePlayerHost.setState({ cur: { queue, index: idx } }) }, [queue, idx])
   // the picture sits still (paused, no sheet over it): the screen saver may take the screen (components/tv/screensaver.tsx)
-  useEffect(() => { usePlayerHost.setState({ paused: E.paused && layer === "none" && !E.err }) }, [E.paused, layer, E.err])
+  useEffect(() => { usePlayerHost.setState({ paused: E.paused && V.layer === "none" && !E.err }) }, [E.paused, V.layer, E.err])
   // a new episode of the playing show (lib/new-episodes.ts) joins the queue, so the Next card picks it up
   useEffect(() => {
     const f = (e: Event) => {
@@ -341,6 +303,8 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
     window.addEventListener("leen:episodes", f)
     return () => window.removeEventListener("leen:episodes", f)
   }, [])
+  const { title, sub } = describe(item, t)
+  useMediaSession({ vref, item, title, sub, live, play, pause, seek, seekTo: seekAt, next: live || hasNext ? next : undefined, prev: live || (episode && idx > 0) ? prev : undefined })
 
   /* ---------- <video> events the player owns ---------- */
   const video = {
@@ -348,26 +312,32 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
       const v = e.currentTarget
       if (resume.current) v.currentTime = resume.current
       v.defaultPlaybackRate = v.playbackRate = live ? 1 : speed
+      setDur(isFinite(v.duration) ? v.duration : 0)
     },
     onVolumeChange: onVolumeChange,
     onEnded: () => {
-      if (idx < queue.length - 1) { if (!hasNext || (autoNext && !nu.blocked.current)) advance(); else poke() } // Cancel on the Next card also stops the auto-advance
+      if (sleepMin === SLEEP_END) { setSleepMin(0); return stop() }
+      if (idx < queue.length - 1) { if (!hasNext || (autoNext && !nu.blocked.current)) advance(); else V.poke() } // Cancel on the Next card also stops the auto-advance
       else stop()
     },
     ...E.handlers,
   }
 
   return {
-    item, queue, idx, live, episode, S, E, T,
+    item, queue, idx, live, episode, S, E, T, X,
     /* a pause with nothing over the picture: the dock shows the title's metadata instead of its head (paused.tsx) */
-    stopped: E.paused && layer === "none" && !E.err && !nextOn,
-    chrome, layer, tab, setTab, banner, num, flash, hover, scrubbing,
-    poke, hide, openPanel, openChannels, closeLayer,
-    play, pause, toggle, seek, seekTo, zap, next, prev, go, playItem, digit, stop, leave: back,
-    vol, muted, setVolume, toggleMute, fit, setFit, cycleFit: () => setFit((fit + 1) % FITS.length), speed, setSpeed, clock, setClock, q, setQuality, sleepMin, sleepAt, setSleep,
+    stopped: E.paused && V.layer === "none" && !E.err && !nextOn,
+    ...V,
+    num, flash, fire,
+    play, pause, toggle, seek, seekTo, seekAt, zap, next, prev, go, playItem, digit, stop, leave: back,
+    pend, rampSeek, previewSeek, commitSeek, cancelSeek,
+    recall, hasRecall, canStartOver, shifted: S.shifted, startOver, toLive,
+    vol, muted, setVolume, toggleMute, bright, setBright, fit, setFit, cycleFit: () => setFit((fit + 1) % FITS.length),
+    speed, setSpeed, fast, holdFast, clock, setClock, q, setQuality, sleepMin, sleepAt, setSleep, toggleSubs,
     isFav, toggleFav, autoAll, autoNext, toggleShowAuto, variants, pickVariant,
-    fs, toggleFs, enterFs, canTurn, rotate, canPip, pip, togglePip, casting, cast, multi, details, person,
-    nextOn, nextItem: queue[idx + 1], nu,
+    ...scr, multi, details, person,
+    // a server marker floats over clean video (and takes TV focus); the fixed intro guess only shows with the controls, as before
+    nextOn, nextItem: queue[idx + 1], nu, skip: !nextOn && skip.marker && (!skip.marker.guess || V.chrome) ? skip : null,
     video, guard,
   }
 }

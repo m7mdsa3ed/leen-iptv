@@ -11,7 +11,6 @@ import { TrailerModal, closeTrailer, useTrailer } from "@/components/TrailerModa
 import { RecoveryGate } from "@/settings/AccountSync"
 import { Toasts } from "@/components/tv/toast"
 import { ScreenSaver } from "@/components/tv/screensaver"
-import { startReminders } from "@/lib/sports/reminders"
 import { startEpisodeWatch } from "@/lib/new-episodes"
 import { CardMenu, closeCardMenu, useCardMenu } from "@/components/tv/card-menu"
 import { ListModal } from "@/components/tv/list-modal"
@@ -39,16 +38,12 @@ import DiagnosticsPage from "@/pages/diagnostics"
 import Home from "@/pages/home"
 import Live from "@/pages/live"
 import PersonPage from "@/pages/person"
-import TeamPage from "@/pages/team"
-import MatchPage from "@/pages/match"
-import LeaguePage from "@/pages/league"
 import { PlayerHost, PlayerRoute } from "@/player/host"
 import Profiles from "@/pages/profiles"
 import LinkPage from "@/pages/link"
 import Welcome from "@/pages/welcome"
 import Settings from "@/pages/settings"
 import Sources from "@/pages/sources"
-import Sports from "@/pages/sports"
 
 // after a refresh only the item id is in the URL: rebuild the zapping queue (the channel's category) once the catalog is ready
 function RestorePlayer({ id }: { id: string }) {
@@ -67,11 +62,11 @@ function RestoreQueue({ item }: { item: Item }) {
 }
 
 // pages rendered inside a layout Shell: their top bar stays put and only [data-page-content] (the Shell's <main>) animates
-const SHELL_PAGES = new Set(["home", "live", "sports", "movies", "series", "search", "settings", "category", "genre", "history", "stats", "diagnostics", "log", "detail", "person", "team", "match", "league"])
+const SHELL_PAGES = new Set(["home", "live", "movies", "series", "search", "settings", "category", "genre", "history", "stats", "diagnostics", "log", "detail", "person"])
 
 /** Default page per route; a layout can replace any of these via LayoutDef.pages (same props). */
 const DEFAULT_PAGES: Record<string, ComponentType<any>> = { // eslint-disable-line @typescript-eslint/no-explicit-any
-  profiles: Profiles, welcome: Welcome, link: LinkPage, live: Live, movies: Browse, series: Browse, settings: Settings, genre: GenrePage, category: CategoryPage, sports: Sports, person: PersonPage, team: TeamPage, match: MatchPage, league: LeaguePage, detail: Detail, history: HistoryPage, stats: StatsPage, diagnostics: DiagnosticsPage, log: LogPage, multi: MultiviewPage,
+  profiles: Profiles, welcome: Welcome, link: LinkPage, live: Live, movies: Browse, series: Browse, settings: Settings, genre: GenrePage, category: CategoryPage, person: PersonPage, detail: Detail, history: HistoryPage, stats: StatsPage, diagnostics: DiagnosticsPage, log: LogPage, multi: MultiviewPage,
 }
 
 const Page = memo(function Page({ r }: { r: { name: string; p?: Record<string, unknown> } }) {
@@ -101,7 +96,7 @@ function Gate({ frozen, children }: { frozen: boolean; children: ReactNode }) {
     A page with an open inner step of its own (the Settings sidebar sheet, a profile form) must keep running instead: a frozen page would never
     register its steps, and Back would skip them. */
 const KEEP = 4
-const TAB_ROOT = new Set(["home", "live", "sports", "movies", "series"])
+const TAB_ROOT = new Set(["home", "live", "movies", "series"])
 /** The entrance class is dropped once played: display none->block would otherwise replay it when a page is revealed again. */
 const endAnim = (e: React.AnimationEvent<HTMLElement>) => {
   if (e.target === e.currentTarget || (e.target as HTMLElement).hasAttribute("data-page-content")) e.currentTarget.classList.remove("m-rise", "page-enter")
@@ -172,7 +167,7 @@ export default function App() {
   useBackfillMatches()
   useEffect(() => installKeyboard(), [])
   useEffect(() => installPaletteKeys(), [])
-  useEffect(() => { startReminders(); startEpisodeWatch() }, []) // sports alerts + new episodes while the app is open
+  useEffect(() => { startEpisodeWatch() }, []) // new episodes while the app is open
   const catNav = useApp((s) => s.settings.catNav ?? "bar")
   useEffect(() => { document.documentElement.dataset.catnav = catNav }, [catNav])
   const cardSize = useApp((s) => s.settings.cardSize ?? "normal"), cardInfo = useApp((s) => s.settings.cardInfo ?? "show")

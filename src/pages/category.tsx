@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react"
 import { Card, Pill, RoundButton } from "@/components/gtv"
 import { SourceFilter } from "@/components/source/SourceFilter"
 import { Empty, Pending, Shell, VGrid } from "@/components/tv/ui"
+import { useKindPending } from "@/lib/catalog"
 import { TextInput } from "@/components/tv/text-input"
 import { useCategory } from "@/layouts/hooks/use-category"
 import { isTv } from "@/lib/device"
@@ -11,9 +12,10 @@ import { fmt, useT } from "@/lib/i18n"
 export default function CategoryPage({ id }: { id: string }) {
   const { kind, group, status, ok, all, items, sort, setSort, sorts, q, setQ, back, pct, open } = useCategory(id)
   const t = useT()
+  const pending = useKindPending(kind)
   return (
     <Shell page={kind === "movie" ? "movies" : "series"} title={group}>
-      {status !== "ready" ? <Pending /> : !ok ? null : (
+      {status !== "ready" || pending ? <Pending shape="posters" /> : !ok ? null : (
         (() => {
           const head = (<>
           <div className="m-rise flex flex-wrap items-center gap-3 pb-2">

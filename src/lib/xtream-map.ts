@@ -16,6 +16,7 @@ export function mapXtream(sourceId: string, kind: "live" | "movie" | "series", c
     const logo = String((kind === "series" ? x.cover : x.stream_icon) ?? "")
     if (logo) i.logo = logo
     if (x.epg_channel_id) i.epgId = String(x.epg_channel_id)
+    if (kind === "live" && Number(x.tv_archive) === 1 && Number(x.tv_archive_duration) > 0) i.archive = Number(x.tv_archive_duration)
     if (x.container_extension) i.ext = String(x.container_extension)
     if (x.num) i.num = Number(x.num)
     if (x.rating) i.rating = String(x.rating)

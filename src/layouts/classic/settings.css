@@ -1,0 +1,29 @@
+/* Classic settings (pages/settings.tsx): a compact index column beside the open section.
+   Index = dense square rows, group captions in small caps, the current section = an accent bar at the inline start + accent icon (no pill).
+   Section head = an accent icon tile + eyebrow (its group) + condensed title + description. Mobile: the section full width, the index in a bottom sheet.
+   Each scrolling region gets the shared under-top / under-bottom classes, so only inline padding is set here. */
+html[data-layout=classic] .gtv-set { display: flex; min-height: 0; gap: 2.5rem; margin-inline: -.5rem; }
+html[data-layout=classic] .gtv-set-list { display: flex; flex-direction: column; gap: .25rem; flex-shrink: 0; width: 17rem; padding-inline: .5rem; overflow-y: auto; }
+html[data-mode=tv][data-layout=classic] .gtv-set-list { width: 18rem; }
+html[data-layout=classic] .gtv-set-account { display: flex; align-items: center; gap: .875rem; padding: .875rem 1rem; margin-bottom: .5rem; border-radius: var(--cl-r); border: 1px solid var(--border); background: var(--surface); }
+html[data-layout=classic] .gtv-set-account:focus-visible { background: var(--focus-bg); color: var(--focus-fg); outline: none; border-color: transparent; }
+html[data-layout=classic] .gtv-set-account:focus-visible .text-muted-foreground { color: inherit; opacity: .75; }
+html[data-layout=classic] .gtv-set-group { display: flex; flex-direction: column; gap: .125rem; padding-top: .75rem; }
+html[data-layout=classic] .gtv-set-cap { padding: 0 1rem .375rem; font-family: var(--cl-display); font-size: .8125rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted-foreground); }
+html[data-layout=classic] .gtv-set-item { position: relative; display: flex; align-items: center; gap: .875rem; min-height: 2.75rem; padding: .375rem 1rem; border-radius: calc(var(--cl-r) * .75); font-size: 1rem; font-weight: 500; color: var(--foreground); background: transparent; }
+html[data-layout=classic] .gtv-set-item > svg { color: var(--muted-foreground); }
+html[data-layout=classic] .gtv-set-child { min-height: 2.5rem; padding-inline-start: 2.25rem; font-size: .9375rem; }
+html[data-layout=classic] .gtv-set-item::before { content: ""; position: absolute; inset-inline-start: 0; top: .5rem; bottom: .5rem; width: 3px; border-radius: 3px; background: var(--accent-blue); transform: scaleY(0); transition: transform var(--dur) var(--ease); }
+html[data-layout=classic] .gtv-set-item[aria-current=true] { background: var(--surface); font-weight: 600; }
+html[data-layout=classic] .gtv-set-item[aria-current=true]::before { transform: none; }
+html[data-layout=classic] .gtv-set-item[aria-current=true] > svg { color: var(--accent-blue); }
+@media (hover: hover) { html[data-layout=classic] .gtv-set-item:hover:not([aria-current=true]) { background: var(--fg-10); } }
+html[data-layout=classic] .gtv-set-item:focus-visible, html[data-mode=tv][data-layout=classic] .gtv-set-item:focus { background: var(--focus-bg); color: var(--focus-fg); outline: none; box-shadow: none; }
+html[data-layout=classic] .gtv-set-item:focus-visible > svg, html[data-mode=tv][data-layout=classic] .gtv-set-item:focus > svg { color: inherit; }
+html[data-layout=classic] .gtv-set-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding-inline: .5rem; }
+html[data-layout=classic] .gtv-set-head { display: flex; align-items: flex-start; gap: 1.25rem; margin-bottom: 1.75rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+html[data-layout=classic] .gtv-set-head-ico { display: grid; flex: none; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: var(--cl-r); background: var(--accent-blue-container); color: var(--accent-blue); }
+html[data-layout=classic] .gtv-set-head-ico svg { width: 1.625rem; height: 1.625rem; }
+html[data-mode=mobile][data-layout=classic] .gtv-set { display: block; overflow-y: auto; }
+html[data-mode=mobile][data-layout=classic] .gtv-set-list { width: auto; overflow: visible; padding-inline: 0; }
+html[data-mode=mobile][data-layout=classic] .gtv-set-body { overflow: visible; }

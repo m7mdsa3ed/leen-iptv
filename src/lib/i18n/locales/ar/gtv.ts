@@ -170,8 +170,6 @@ const d: Dict = {
   "gtv.status.rumored": "إشاعة",
   "gtv.live.title": "بث مباشر",
   "gtv.live.empty": "مفيش قنوات",
-  "gtv.home.sports": "الرياضة",
-  "gtv.home.nextGames": "المباريات الجاية",
   "gtv.profiles.title": "مين بيتفرج؟",
   "gtv.profiles.add": "ضيف ملف شخصي",
   "gtv.profiles.name": "الاسم",
@@ -180,5 +178,12 @@ const d: Dict = {
   "gtv.profiles.cancel": "إلغاء",
   "gtv.settings.title": "الإعدادات",
   "gtv.settings.signIn": "سجّل دخول عشان تعمل مزامنة",
+  "gtv.shell.browse": "تصفّح",
+  "gtv.shell.library": "المكتبة",
+  "gtv.home.seeAll": "شوف الكل",
+  "gtv.live.eyebrow": "على الهوا",
+  "gtv.live.count": { zero: "مفيش قنوات", one: "قناة واحدة", two: "قناتين", few: "{n} قنوات", many: "{n} قناة", other: "{n} قناة" },
+  "gtv.genre.eyebrow": "نوع",
+  "gtv.profiles.count": { zero: "مفيش بروفايلات", one: "بروفايل واحد", two: "بروفايلين", few: "{n} بروفايلات", many: "{n} بروفايل", other: "{n} بروفايل" },
 }
 export default d

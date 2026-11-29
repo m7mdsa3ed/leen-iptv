@@ -15,10 +15,10 @@ import { applyLogos, type LogoIndex } from "./logos-pure"
 import { loadLogoIndex } from "./logos"
 
 const TTL = 12 * 3600_000
-const CACHE_V = 5 // bump when loaders map new fields (2: Xtream year, 3: release dates, 4: added dates, 5: no undefined keys), so cached catalogs reload once
+const CACHE_V = 6 // bump when loaders map new fields (2: Xtream year, 3: release dates, 4: added dates, 5: no undefined keys, 6: live catch-up days), so cached catalogs reload once
 const empty = { live: [], movie: [], series: [] } as Record<Kind, string[]>
 
-export type SrcState = { status: "idle" | "loading" | "ready" | "error"; msg: string; count: number; done?: number; total?: number } // done/total = catalog parts in so far
+export type SrcState = { status: "idle" | "loading" | "ready" | "error"; msg: string; count: number; done?: number; total?: number; wait?: Kind[] } // done/total = catalog parts in so far; wait = kinds whose part has not arrived yet
 
 interface C {
   /** per-source state, by source id */
@@ -26,6 +26,8 @@ interface C {
   /** overall: loading until the first source is ready (then ready, keeps merging); error only when every source failed; idle = no sources */
   status: "idle" | "loading" | "ready" | "error"
   msg: string
+  /** a full merge is scheduled or running: data that arrived is not on screen yet */
+  merging: boolean
   items: Item[] // live (all) + primary movies/series
   byId: Map<string, Item> // EVERY item, alts included
   primaryOf: Map<string, Item> // alt id -> primary
@@ -91,7 +93,7 @@ function publish(m: Merged, sig: string) {
   matchIx = undefined
   logoMemo = undefined
   cur = withLogos(applyMatches(m, useApp.getState().settings.metaMatch, found(), { owned: true }), true)
-  useCatalog.setState(cur)
+  useCatalog.setState({ ...cur, merging: pendingFull })
 }
 /** Re-merge every loaded + enabled source in priority order, now. */
 function remerge() {
@@ -106,7 +108,7 @@ async function remergeAsync() {
   const gen = ++mergeGen, abort = (mergeAbort = { aborted: false })
   const sig = sigOf(), { parts, opts } = mergeInput()
   let m: Merged
-  try { m = await mergeSourcesAsync(parts, opts, 4000, abort) } catch (e) { if (abort.aborted) return; throw e }
+  try { m = await mergeSourcesAsync(parts, opts, 4000, abort) } catch (e) { if (abort.aborted) return; useCatalog.setState({ merging: pendingFull }); throw e }
   if (gen !== mergeGen) return
   mergeAbort = undefined
   publish(m, sig)
@@ -131,7 +133,7 @@ let mergeTimer: number | undefined
 let pendingFull = false
 let pendingKeys: Set<string> | "all" | undefined
 function scheduleMerge(full: boolean, keys: Iterable<string> | "all" = []) {
-  if (full) pendingFull = true
+  if (full) { pendingFull = true; if (!useCatalog.getState().merging) useCatalog.setState({ merging: true }) }
   else if (keys === "all" || pendingKeys === "all") pendingKeys = "all"
   else { pendingKeys ??= new Set(); for (const k of keys) pendingKeys.add(k) }
   if (mergeTimer !== undefined) return
@@ -225,6 +227,7 @@ type Part = XtreamKind | "all"
 const PARTS: Record<Source["type"], readonly Part[]> = { xtream: ["live", "movie", "series"], m3u: ["all"], plex: ["all"], jellyfin: ["all"] }
 type Cached = { at: number; v: number; items: Item[]; server?: string }
 const partKey = (id: string, part: Part) => `cat:${id}:${part}`
+const kindsOf = (p: Part): Kind[] => (p === "all" ? ["live", "movie", "series"] : [p])
 async function readPart(id: string, part: Part): Promise<Cached | undefined> {
   try { return await get<Cached>(partKey(id, part)) } catch (e) { logError(e, { kind: "storage", level: "warn", ctx: `Read catalog cache ${id}:${part}` }); return undefined } // private mode / no IndexedDB: just load it
 }
@@ -261,7 +264,7 @@ async function refreshPart(src: Source, part: Part, proxy: string, tk: number) {
 function unreachable(id: string, e: unknown) {
   const { sourceFilter, setSourceFilter } = useApp.getState()
   if (sourceFilter.includes(id)) setSourceFilter(sourceFilter.filter((x) => x !== id)) // a stale pick must not leave the grid empty
-  patch(id, { status: "error", msg: explain(e, useApp.getState().sources.find((s) => s.id === id)?.name) })
+  patch(id, { status: "error", msg: explain(e, useApp.getState().sources.find((s) => s.id === id)?.name), wait: [] })
   if (raw.delete(id)) remerge()
 }
 
@@ -278,17 +281,20 @@ async function loadOne(s0: Source, proxy: string, force?: boolean) {
   let got: Item[] = []
   // what we have so far goes into the merged catalog straight away (status ready: the rest keeps arriving in the background)
   let done = 0
-  patch(s0.id, { done, total: parts.length })
-  const push = (add: Item[], n = 1) => {
-    done += n
-    if (!add.length) return void patch(s0.id, { done })
+  let wait = parts.flatMap(kindsOf)
+  patch(s0.id, { done, total: parts.length, wait })
+  const push = (add: Item[], from: readonly Part[]) => {
+    done += from.length
+    const came = new Set(from.flatMap(kindsOf))
+    wait = wait.filter((k) => !came.has(k))
+    if (!add.length) return void patch(s0.id, { done, wait })
     got = got.concat(add) // a new array: raw lists are never mutated (and push(...add) overflows the stack past ~100k items)
     raw.set(s0.id, got)
     const st = useCatalog.getState()
     // the first data of the launch merges in the same tick as its status (no empty frame); the parts after it are coalesced
     if (!st.items.length && !st.byKind.live.length) remerge()
     else scheduleMerge(true)
-    patch(s0.id, { status: "ready", msg: "", count: got.length, done })
+    patch(s0.id, { status: "ready", msg: "", count: got.length, done, wait })
   }
   try {
     let src = s0
@@ -305,7 +311,7 @@ async function loadOne(s0: Source, proxy: string, force?: boolean) {
       if (multi) await ping(src)
       await rd
       if (!live()) return
-      push(parts.flatMap((_, i) => (hit(i) ? cache[i]!.items : [])), parts.filter((_, i) => hit(i)).length)
+      push(parts.flatMap((_, i) => (hit(i) ? cache[i]!.items : [])), parts.filter((_, i) => hit(i)))
       parts.forEach((part, i) => { if (hit(i) && Date.now() - cache[i]!.at >= TTL) void refreshPart(src, part, proxy, tk) })
     }
     for (const [i, part] of parts.entries()) {
@@ -314,7 +320,7 @@ async function loadOne(s0: Source, proxy: string, force?: boolean) {
       const items = await fetchPart(src, part, proxy, (m) => live() && patch(s0.id, { msg: m }))
       if (!live()) return
       writePart(s0.id, part, { at: Date.now(), v: CACHE_V, items, server: multi ? src.server : undefined })
-      push(items)
+      push(items, [part])
     }
     if (!got.length) throw new Error(t("errors.source.noChannels"))
     if (multi) pullHistory(src, proxy)
@@ -322,7 +328,7 @@ async function loadOne(s0: Source, proxy: string, force?: boolean) {
     if (!live()) return
     if (multi) return unreachable(s0.id, e)
     // a part may already be on screen (staged load): keep it and say why the rest is missing, Settings > Sources shows the reason
-    patch(s0.id, { status: got.length ? "ready" : "error", msg: explain(e, s0.name) })
+    patch(s0.id, { status: got.length ? "ready" : "error", msg: explain(e, s0.name), wait: [] })
   }
 }
 
@@ -368,6 +374,7 @@ export const useCatalog = create<C>(() => ({
   sources: {},
   status: "idle",
   msg: "",
+  merging: false,
   items: [],
   byId: new Map(),
   primaryOf: new Map(),
@@ -400,6 +407,12 @@ export const useCatalog = create<C>(() => ({
     })
   },
 }))
+
+/** Nothing of `kind` is in the catalog yet, but some is on its way: a source is still fetching that part, or a merge that brings it in has not landed.
+ *  Pages show their loading skeleton instead of an empty state ("Nothing here" while an Xtream panel is still sending its movies). */
+export const useKindPending = (kind: Kind) => useCatalog((s) => !s.byKind[kind].length && (s.merging || Object.values(s.sources).some((x) => x.status !== "error" && !!x.wait?.includes(kind))))
+/** The progress line of what is still loading: the overall message before anything is ready, then the message of a source still fetching parts. */
+export const useLoadMsg = () => useCatalog((s) => (s.status === "ready" ? Object.values(s.sources).find((x) => x.status !== "error" && x.wait?.length && x.msg)?.msg ?? "" : s.msg))
 
 /** Plex/Jellyfin watch history (watched + in progress, with the server's last-watched time) into the current profile; at most every 5 minutes per source and profile. */
 const pulled = new Map<string, number>()

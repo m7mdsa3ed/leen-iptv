@@ -1,9 +1,9 @@
 // node scripts/notify.check.ts - notifications: inbox de-dupe and caps, new-episode diff, match -> channel pick
 import assert from "node:assert/strict"
-import { addNote, channelFor, epDue, INBOX_MAX, newEpisodes, pruneInbox, watchingSeries, type Inbox, type Note } from "../src/lib/notify-pure.ts"
+import { addNote, epDue, INBOX_MAX, newEpisodes, pruneInbox, watchingSeries, type Inbox, type Note } from "../src/lib/notify-pure.ts"
 
 const DAY = 864e5, now = 1_800_000_000_000
-const note = (key: string, at = now): Note => ({ key, kind: "kickoff", title: key, at })
+const note = (key: string, at = now): Note => ({ key, kind: "episode", title: key, at })
 const empty: Inbox = { list: [], seen: {} }
 
 // inbox: a key fires once, survives Clear all (list emptied, seen kept), old marks expire
@@ -38,13 +38,5 @@ assert.deepEqual(watchingSeries(prog, now), ["b|series|3", "a|series|1"])
 assert.equal(epDue(undefined, now, false), true)
 assert.equal(epDue({ s: 1, e: 1, at: now - 40 * 60000 }, now, true), true)
 assert.equal(epDue({ s: 1, e: 1, at: now - 40 * 60000 }, now, false), false)
-
-// match -> live channel
-const live = [{ name: "AR| beIN Sports 1 HD" }, { name: "US: ESPN2" }, { name: "US: ESPN HD" }]
-assert.equal(channelFor(["ESPN"], live)?.name, "US: ESPN HD", "exact name beats a prefix")
-assert.equal(channelFor(["beIN SPORTS"], live)?.name, "AR| beIN Sports 1 HD")
-assert.equal(channelFor(["NBC", "beIN SPORTS"], live)?.name, "AR| beIN Sports 1 HD", "next broadcaster when one has no channel")
-assert.equal(channelFor(undefined, live), undefined)
-assert.equal(channelFor(["TV"], live), undefined, "too short to match")
 
 console.log("notify ok")

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { create } from "zustand"
-import { LeenMark } from "@/components/gtv"
+import { LeenWordmark } from "@/components/gtv"
 import { Clock } from "@/components/tv/ui"
 import { useTrailer } from "@/components/TrailerModal"
 import { useCatalog } from "@/lib/catalog"
@@ -99,7 +99,7 @@ function Slides() {
       {cur && <img key={`c${n}`} src={cur.backdrop} alt="" decoding="async" className="bg-drift absolute inset-0 size-full object-cover" />}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,.75))]" />
       <div key={corner} className={`m-rise absolute flex flex-col gap-1 drop-shadow-[0_2px_8px_rgba(0,0,0,.8)] ${pos}`}>
-        {!cur && !clockOnly && <LeenMark className="mb-4 size-16" />}
+        {!cur && !clockOnly && <LeenWordmark className="mb-4 h-12 text-white" />}
         <div className="text-6xl font-light tabular-nums"><Clock /></div>
         <div className="text-xl text-white/80">{fmt.date(new Date(), { weekday: "long", day: "numeric", month: "long" })}</div>
         {cur && <div className="mt-4 max-w-[40vw] truncate text-lg text-white/70" dir="auto">{cur.name}{cur.year ? ` (${cur.year})` : ""}</div>}

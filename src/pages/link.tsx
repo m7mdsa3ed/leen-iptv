@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Check } from "lucide-react"
-import { LeenMark, Pill } from "@/components/gtv"
+import { LeenWordmark, Pill } from "@/components/gtv"
 import { useT } from "@/lib/i18n"
 import { loadConfig, syncBackend as api, type Session } from "@/lib/api"
 import { approveLink, canLink, cleanCode, prettyCode } from "@/lib/sync/link"
@@ -26,7 +26,7 @@ export default function LinkPage({ id }: { id?: string }) {
   return (
     <div className="flex h-full flex-col items-center gap-6 overflow-y-auto bg-background p-4 pt-[max(1.5rem,var(--safe-t))] pb-[max(1.5rem,var(--safe-b))] md:[&>:first-child]:mt-auto md:[&>:last-child]:mb-auto">
       <div className="flex flex-col items-center gap-2 text-center">
-        <LeenMark className="size-14" />
+        <LeenWordmark className="mb-2 h-10 text-foreground" />
         <h1 className="text-3xl font-medium tracking-tight md:text-5xl">{t("sync.link.page.title")}</h1>
       </div>
       <div className="w-full max-w-[32rem]">

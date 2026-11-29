@@ -1,0 +1,38 @@
+import type { Dict } from "../../pure.ts"
+
+// Channel layout (src/layouts/channel); namespace `ch`
+const d: Dict = {
+  "ch.tab.live": "Live",
+  "ch.tab.guide": "Guide",
+  "ch.tab.movies": "Movies",
+  "ch.tab.shows": "Shows",
+  "ch.shell.onAir": "On air",
+  "ch.count.channels": { one: "{n} channel", other: "{n} channels" },
+  "ch.count.titles": { one: "{n} title", other: "{n} titles" },
+  "ch.live.channels": "Channels",
+  "ch.live.recent": "Recent channels",
+  "ch.live.favs": "Favorite channels",
+  "ch.live.onNow": "On now",
+  "ch.live.next": "Next",
+  "ch.live.noGuide": "No guide for this channel",
+  "ch.live.watch": "Watch",
+  "ch.live.pick": "Pick a channel to tune in",
+  "ch.live.hintTv": "OK watches · Red adds to favorites · Green adds to a list",
+  "ch.live.hintPtr": "Click a channel to watch it",
+  "ch.guide.now": "Now",
+  "ch.guide.started": "Since {time}",
+  "ch.guide.none": "No listings",
+  "ch.guide.loading": "Loading the guide...",
+  "ch.guide.focusToLoad": "Stop on a channel to load its listings",
+  "ch.guide.note": "Sources send now and next per channel: listings load for the channel you stop on.",
+  "ch.detail.extras": "Trailers & extras",
+  "ch.detail.info": "Information",
+  "ch.genre.kicker": "Genre",
+  "ch.person.kicker": "Cast & crew",
+  "ch.profiles.kicker": "Power on",
+  "ch.profiles.locked": "PIN locked",
+  "ch.settings.menu": "Menu",
+  "ch.settings.group": "Menu group",
+  "ch.settings.hint": "Pick a section from the list to change it.",
+}
+export default d

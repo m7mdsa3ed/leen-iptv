@@ -20,6 +20,10 @@ export function xtreamUrl(s: Source, kind: "live" | "movie" | "series", sid: str
   return `${base(s)}/${kind}/${encodeURIComponent(s.user!)}/${encodeURIComponent(s.pass!)}/${sid}.${ext}`
 }
 
+/** Catch-up of a channel (tv_archive): `start` = server-time stamp "YYYY-MM-DD:HH-MM", `minutes` long (features-pure shiftStamp). */
+export const xtreamShiftUrl = (s: Source, sid: string, start: string, minutes: number) =>
+  `${base(s)}/timeshift/${encodeURIComponent(s.user!)}/${encodeURIComponent(s.pass!)}/${minutes}/${start}/${sid}.ts`
+
 /** The three parts of an Xtream catalog, in the order they load: a TV shows channels while the movies and the series are still coming. */
 export const XTREAM_KINDS = [
   ["live", "get_live_categories", "get_live_streams", "errors.source.loadingChannels"],

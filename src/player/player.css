@@ -136,6 +136,22 @@ html[data-mode=tv] .pl-bar .pl-track { height: 6px; }
 html .pl-root .pl-bar:focus { outline: none; box-shadow: none; }
 .pl-bubble { position: absolute; bottom: 100%; margin-bottom: .75rem; padding: .25rem .625rem; border-radius: var(--pl-r-sm); background: var(--pl-osd); font-size: var(--pl-fs-s); white-space: nowrap; transform: translateX(-50%); }
 .pl-vol { width: 6.5rem; accent-color: #fff; }
+/* skip markers on the track (intro, credits...), the playhead before a pending seek, and the pending state itself */
+.pl-mark { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 999px; background: rgba(255, 214, 102, .75); pointer-events: none; }
+.pl-mark[data-kind=credits] { background: rgba(255, 255, 255, .5); }
+.pl-was { background: rgba(255, 255, 255, .35); }
+.pl-bar[data-pending] .pl-knob { opacity: 1; }
+/* scrubber thumbnail (Jellyfin trickplay tile / Plex BIF frame) with its time */
+.pl-thumbtip { position: absolute; bottom: 100%; display: flex; flex-direction: column; align-items: center; gap: .375rem; margin-bottom: 1rem; transform: translateX(-50%); pointer-events: none; }
+.pl-thumbtip-img { display: block; overflow: hidden; border-radius: var(--pl-r-sm); background-color: #000; background-repeat: no-repeat; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 10px 30px rgba(0, 0, 0, .6); }
+.pl-thumbtip-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pl-thumbtip-time { padding: .125rem .5rem; border-radius: var(--pl-r-sm); background: var(--pl-osd); font-size: var(--pl-fs-s); font-variant-numeric: tabular-nums; }
+/* the scrubber's track scales on hover/focus; its thumbnail and bubble must not */
+.pl-bar:hover .pl-track > .pl-thumbtip, .pl-bar:focus .pl-track > .pl-thumbtip, .pl-bar:active .pl-track > .pl-thumbtip { transform: translateX(-50%) scaleY(.588); transform-origin: bottom; }
+/* Skip intro / credits: a big pill above the dock, end side */
+.pl-skip { background: rgba(20, 21, 24, .82); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 0 0 1px rgba(255, 255, 255, .25); }
+/* touch: the video takes every gesture (no browser pinch-zoom / pull-to-refresh over it); sheets keep their own scrolling */
+html:not([data-mode=tv]) .pl-root > video { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 @media (max-width: 899px) { .pl-vol { display: none; } }
 
 /* ---- sheets (ui.tsx Sheet): the panel (bottom) and the channel list (start) ---- */

@@ -1,7 +1,7 @@
 import type { ComponentType } from "react"
 import { t, useT } from "@/lib/i18n"
 import { useRoute } from "@/lib/nav"
-import { Bell, Captions, Cloud, FileText, History, Info, Layers, LayoutGrid, MonitorSmartphone, Palette, Play, ScrollText, Trophy, UserRound, Wrench, type LucideIcon } from "lucide-react"
+import { Bell, Captions, Cloud, FileText, History, Info, Layers, LayoutGrid, MonitorSmartphone, Palette, Play, ScrollText, UserRound, Wrench, type LucideIcon } from "lucide-react"
 import AccountSection from "./sections/account"
 import ProfilesSection from "./sections/profiles"
 import SourcesSection from "./sections/sources"
@@ -12,13 +12,12 @@ import PlaybackSection from "./sections/playback"
 import SubtitlesSection from "./sections/subtitles"
 import MetadataSection from "./sections/metadata"
 import FixesSection from "./sections/fixes"
-import SportsSection from "./sections/sports"
 import NotificationsSection from "./sections/notifications"
 import HistorySection from "./sections/history"
 import AboutSection from "./sections/about"
 import LogsSection from "./sections/logs"
 
-export type SectionKey = "account" | "profiles" | "sources" | "appearance" | "browsing" | "playback" | "subtitles" | "device" | "metadata" | "fixes" | "sports" | "notifications" | "history" | "about" | "logs"
+export type SectionKey = "account" | "profiles" | "sources" | "appearance" | "browsing" | "playback" | "subtitles" | "device" | "metadata" | "fixes" | "notifications" | "history" | "about" | "logs"
 export type SectionGroup = "account" | "library" | "playback" | "display" | "system"
 export type SectionDef = { key: SectionKey; group: SectionGroup; parent?: SectionKey; children?: SectionDef[]; title: string; icon: LucideIcon; description: string; Component: ComponentType }
 /** Sidebar groups, top to bottom: who you are, what you watch, how it plays, how it looks, the device. Members come from each section's `group`, in SECTIONS order. */
@@ -43,7 +42,6 @@ export const SECTIONS: SectionDef[] = [
   def("sources", "library", Layers, SourcesSection),
   def("metadata", "library", FileText, MetadataSection),
   def("fixes", "library", Wrench, FixesSection),
-  def("sports", "library", Trophy, SportsSection),
   def("notifications", "library", Bell, NotificationsSection),
   def("playback", "playback", Play, PlaybackSection),
   def("subtitles", "playback", Captions, SubtitlesSection, "playback"),

@@ -14,6 +14,7 @@ export interface Item {
   codecs?: string // Plex: "<video>,<audio>" codecs of that file
   imax?: boolean // Plex: edition, label or file name identifies an IMAX version
   epgId?: string // source channel id (tvg-id / epg_channel_id): used to match channel logos by iptv-org id
+  archive?: number // live (Xtream tv_archive): days of catch-up the provider keeps; the player offers Start over
   num?: number
   rating?: string
   plot?: string

@@ -46,6 +46,3 @@ export interface SyncBackend {
   presenceRemove(c: SyncConfig, s: SyncSession, deviceId: string, itemId: string): Promise<unknown>
   presencePrune(c: SyncConfig, s: SyncSession, before: string): Promise<unknown>
 }
-
-// Sports ports live with the sports mappers (kept alias-free so the pure module stays node-runnable).
-export type { Follow, FormGame, GameStatus, H2HGame, LeagueRef, Lineup, LineupPlayer, MatchEvent, MatchRef, MatchSide, MatchStatRow, SportsCompetition, SportsConfig, SportsGame, SportsMatch, SportsProvider, SportsTeam, StandingGroup, StandingRow } from "../sports/types"

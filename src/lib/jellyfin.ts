@@ -212,6 +212,21 @@ export const jellyfinMarkUnplayed = (s: Source, item: Item) => send(s, "DELETE",
 /** Audio + subtitle streams to pick from. */
 export const jellyfinTracks = async (s: Source, item: Item) => mapStreams(await get<J>(s, proxy(), `/Users/${s.userId}/Items/${item.sid}`))
 
+/** The player's extras for one title: skip segments (10.10+; an older server answers 404 = none) and the item, whose `Trickplay`
+    lists the scrubber thumbnail sheets (10.9+). */
+export async function jellyfinExtras(s: Source, item: Item): Promise<{ segments: J | undefined; item: J | undefined }> {
+  const [segments, it] = await Promise.all([
+    get<J>(s, proxy(), `/MediaSegments/${item.sid}`).catch((e: unknown) => { if (!(e instanceof HttpError && e.status === 404)) logError(e, { level: "warn", ctx: "Jellyfin skip segments" }); return undefined }),
+    get<J>(s, proxy(), `/Users/${s.userId}/Items/${item.sid}`, { Fields: "Trickplay" }).catch(logQuiet("Jellyfin trickplay", "network")),
+  ])
+  return { segments, item: it ?? undefined }
+}
+/** URL of one trickplay sprite sheet (a JPEG grid of thumbnails). */
+export const jellyfinTrickplayUrl = (s: Source, item: Item, width: number, sheet: number) => {
+  const u = jfUrl(base(s), `/Videos/${item.sid}/Trickplay/${width}/${sheet}.jpg`, { MediaSourceId: item.sid }, s.token)
+  return mixed(u) ? px(u, proxy()) : u
+}
+
 /** WebVTT text of one subtitle stream (the server converts text subtitles on the fly; fetched, not linked, so no CORS setup on <video>). */
 export const jellyfinSubtitle = async (s: Source, item: Item, index: number) =>
   (await plexFetch(jfUrl(base(s), `/Videos/${item.sid}/${item.sid}/Subtitles/${index}/0/Stream.vtt`, {}, s.token), proxy(), undefined, 20000)).text()

@@ -1,6 +1,6 @@
 import { createPortal, flushSync } from "react-dom" // flushSync: a row that opens a page freezes this one (App Gate); the portalled panel must close first
 import { useState } from "react"
-import { Bell, CalendarDays, Check, Settings, Trash2, Trophy, Tv, X } from "lucide-react"
+import { Bell, Check, Settings, Trash2, Tv, X } from "lucide-react"
 import { Pill, RailItem } from "@/components/gtv"
 import { useMode } from "@/lib/device"
 import { fmt, useT } from "@/lib/i18n"
@@ -10,7 +10,7 @@ import { useBackStep } from "@/lib/nav"
 import { openSection } from "@/settings/open"
 import { cn } from "@/lib/utils"
 
-const ICON = { kickoff: Trophy, live: Trophy, final: Trophy, digest: CalendarDays, episode: Tv }
+const ICON = { episode: Tv }
 
 /** Top-bar bell (beside the metadata chip): unread count; pressing it lists the notifications fired on this device. Hidden while the inbox is empty. */
 export function InboxButton({ rail }: { rail?: boolean } = {}) {

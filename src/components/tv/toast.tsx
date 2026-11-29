@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n"
 const card = "m-pop flex w-[26rem] max-w-full items-start gap-3 rounded-2xl bg-surface-3 p-4 text-foreground shadow-2xl"
 const closeBtn = "grid size-8 shrink-0 place-items-center rounded-full bg-surface-2"
 
-/** In-app notifications (e.g. a followed team's kickoff) and the app update offer: small cards, bottom-end. No focus trap and
+/** In-app notifications (e.g. a new episode of a show you watch) and the app update offer: small cards, bottom-end. No focus trap and
  *  no data-nav, so they never take focus or keys (the player keeps them); a click / tap opens what it is about (the bell in the
  *  top bar lists it too). */
 export function Toasts() {

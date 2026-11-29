@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Captions, Clock, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from "lucide-react"
+import { Captions, Clock, FastForward, Lock, Pause, Play, RotateCcw, RotateCw, Sun, Volume2, VolumeX } from "lucide-react"
 
-export type FlashKind = "play" | "pause" | "back" | "fwd" | "vol" | "mute" | "clock" | "sub"
+export type FlashKind = "play" | "pause" | "back" | "fwd" | "vol" | "mute" | "clock" | "sub" | "bright" | "fast" | "lock"
 type FlashState = { k: number; kind: FlashKind; text?: string } | null
 
 /** Transient centre indicator (seek, volume, mute, play/pause). The element is removed by a timer, so it also disappears when animations are off. */
@@ -18,7 +18,7 @@ export function useFlash() {
   return [f, fire] as const
 }
 
-const ICON = { play: Play, pause: Pause, back: RotateCcw, fwd: RotateCw, mute: VolumeX, vol: Volume2, clock: Clock, sub: Captions } as const
+const ICON = { play: Play, pause: Pause, back: RotateCcw, fwd: RotateCw, mute: VolumeX, vol: Volume2, clock: Clock, sub: Captions, bright: Sun, fast: FastForward, lock: Lock } as const
 
 export function Flash({ f }: { f: FlashState }) {
   if (!f) return null

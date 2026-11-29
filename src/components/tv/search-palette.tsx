@@ -41,10 +41,10 @@ function Panel() {
   const one = !S.tooShort && kind !== "all" ? shown[0] : undefined // one kind picked: its whole list, virtualised
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16 // the grid minimums stay 10rem / 6.5rem like the 'all' tab
   return (
-    <div data-modal role="dialog" aria-modal="true" aria-label={t("common.search")} className="fixed inset-0 z-[55] flex justify-center bg-background/90 px-[var(--gx)] pb-[var(--safe-b)] pt-[max(4vh,var(--safe-t))] backdrop-blur-md" onClick={closePalette}>
+    <div data-modal data-palette role="dialog" aria-modal="true" aria-label={t("common.search")} className="fixed inset-0 z-[55] flex justify-center bg-background/90 px-[var(--gx)] pb-[var(--safe-b)] pt-[max(4vh,var(--safe-t))] backdrop-blur-md" onClick={closePalette}>
       <div className="flex h-full w-full max-w-[72rem] flex-col text-foreground" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2">
-          <div className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-full bg-surface-2 ps-5 pe-1 focus-within:ring-2 focus-within:ring-[var(--ring)]">
+          <div data-palette-field className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-full bg-surface-2 ps-5 pe-1 focus-within:ring-2 focus-within:ring-[var(--ring)]">
             <SearchIcon className="size-5 shrink-0 text-muted-foreground" />
             <TextInput unstyled autoEdit ref={ref} dir="auto" data-nav data-autofocus="" type="search" enterKeyHint="search" autoComplete="off" value={S.q} placeholder={t("search.hint")}
               onChange={(e) => S.setQ(e.target.value)}

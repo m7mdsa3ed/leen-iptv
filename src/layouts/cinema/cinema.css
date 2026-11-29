@@ -1,0 +1,365 @@
+/* ================= Cinema layout (src/layouts/cinema) =================
+   Cinema noir: warm projector blacks, ivory text, one gold accent; Fraunces (display serif) for titles, Archivo (sans, wide caps for labels) for UI,
+   Noto Kufi Arabic for Arabic in both. Light theme = "matinee": paper, ink and bronze. Named colour themes (lib/themes.ts) still win by specificity.
+   webOS rules hold: only transform / opacity move; no blur on TV (index.css strips it); no infinite animation. */
+
+/* ---------- tokens ---------- */
+html[data-layout=cinema] {
+  --cn-serif: "Fraunces Variable", "Noto Kufi Arabic Variable", Georgia, "Times New Roman", serif;
+  --cn-sans: "Archivo Variable", "Noto Kufi Arabic Variable", "Segoe UI", system-ui, sans-serif;
+  --cn-track: .18em; --cn-track-s: .12em; --cn-track-w: .26em; /* caps tracking: tabs, labels, the widest for small eyebrows */
+  --cn-tight: -.02em;
+  --cn-r: .3rem; /* the one corner: tiles, buttons, rows */
+  --radius: .5rem;
+  --bar-h: 4.5rem; --fade: 2.5rem;
+  --plex: #d9a441; --plex-fg: #1a1206;
+  /* matinee (light) */
+  --background: #f2ece1; --foreground: #1d1712;
+  --card: #fbf8f2; --card-foreground: #1d1712; --popover: #fbf8f2; --popover-foreground: #1d1712;
+  --surface: #fbf8f2; --surface-2: #e9e1d3; --surface-3: #ddd2c0;
+  --primary: #8f5c10; --primary-foreground: #ffffff; --secondary: #e9e1d3; --secondary-foreground: #1d1712;
+  --muted: #e9e1d3; --muted-foreground: rgba(29, 23, 18, .62); --accent: #ddd2c0; --accent-foreground: #1d1712;
+  --accent-blue: #8f5c10; --accent-blue-container: #f0dcb4;
+  --destructive: #b3361f; --border: rgba(29, 23, 18, .12); --input: rgba(29, 23, 18, .2); --ring: #8f5c10;
+  --fg-10: rgba(29, 23, 18, .1); --fg-30: rgba(29, 23, 18, .3); --fg-40: rgba(29, 23, 18, .4); --fg-70: rgba(29, 23, 18, .7); --fg-80: rgba(29, 23, 18, .8);
+  --float-bg: #fbf8f2c7; --fade-mid: #f2ece1b3; --fade-to: #f2ece100;
+  --focus-bg: #1d1712; --focus-fg: #f2ece1; --scroll-thumb: rgba(29, 23, 18, .25);
+  font-family: var(--cn-sans);
+}
+/* noir (dark); .dark inside = the always-dark player */
+html[data-layout=cinema].dark, html[data-layout=cinema] .dark {
+  --background: #0d0b09; --foreground: #f1e8d6;
+  --card: #17130f; --card-foreground: #f1e8d6; --popover: #221c16; --popover-foreground: #f1e8d6;
+  --surface: #17130f; --surface-2: #221c16; --surface-3: #2e261e;
+  --primary: #d9a441; --primary-foreground: #1a1206; --secondary: #221c16; --secondary-foreground: #f1e8d6;
+  --muted: #221c16; --muted-foreground: rgba(241, 232, 214, .58); --accent: #2e261e; --accent-foreground: #f1e8d6;
+  --accent-blue: #d9a441; --accent-blue-container: #4a3515;
+  --destructive: #e5674f; --border: rgba(241, 232, 214, .12); --input: rgba(241, 232, 214, .18); --ring: #d9a441;
+  --fg-10: rgba(241, 232, 214, .1); --fg-30: rgba(241, 232, 214, .3); --fg-40: rgba(241, 232, 214, .4); --fg-70: rgba(241, 232, 214, .7); --fg-80: rgba(241, 232, 214, .8);
+  --float-bg: #221c16c7; --fade-mid: #0d0b09b3; --fade-to: #0d0b0900;
+  --focus-bg: #e8b04b; --focus-fg: #140f08; --scroll-thumb: rgba(241, 232, 214, .2); --shimmer: rgba(241, 232, 214, .06);
+}
+html[data-layout=cinema][data-mode] { --rail-w: 0px; } /* no side rail (beats the touch-tablet rail width): panels and the category rail start at the edge */
+html[data-layout=cinema][data-mode=tv] { --bar-h: 5.5rem; --fade: 3rem; }
+html[data-layout=cinema][data-mode=mobile] { --bar-h: 3.5rem; --fade: .75rem; --pill-h: 3.75rem; --nav-h: calc(var(--pill-h) + var(--safe-b)); }
+@media (max-height: 500px) { html[data-layout=cinema][data-mode=mobile] { --pill-h: 2.75rem; } }
+/* Arabic: tracking breaks the joined script, and Kufi has no italic */
+html[data-layout=cinema][data-lang=ar] { --cn-track: 0; --cn-track-s: 0; --cn-track-w: 0; --cn-tight: 0; }
+html[data-layout=cinema][data-lang=ar] :is(.cn-kicker, .cn-stub-n, .cn-reel-n, .cn-row-n) { font-style: normal; }
+
+/* ---------- type and shape, every page of the layout ---------- */
+html[data-layout=cinema] :is(h1, h2) { font-family: var(--cn-serif); letter-spacing: var(--cn-tight); }
+html[data-layout=cinema] [data-pill]:not([data-round]) { border-radius: var(--cn-r); }
+html[data-layout=cinema] :is([data-tilewrap], .skel) { border-radius: var(--cn-r); }
+html[data-layout=cinema] .card-info > :first-child { font-size: .9375rem; font-weight: 500; }
+html[data-layout=cinema] :is(.gtv-set-item, .gtv-set-account) { border-radius: var(--cn-r); }
+html[data-layout=cinema] .gtv-set-item[aria-current=true] { box-shadow: inset 2px 0 0 var(--accent-blue); }
+html[dir=rtl][data-layout=cinema] .gtv-set-item[aria-current=true] { box-shadow: inset -2px 0 0 var(--accent-blue); }
+/* the house: a warm projector glow from the top over the black (static: costs a TV nothing) */
+:where(html[data-layout=cinema]) .cn-shell{ background: radial-gradient(120% 60% at 50% -12%, var(--surface-2) 0, var(--background) 62%) var(--background); }
+
+/* ---------- Marquee bar (desktop, tablet, TV; phones: mark + title + search + profile) ---------- */
+:where(html[data-layout=cinema]) .cn-bar{ gap: 1.5rem; }
+:where(html[data-layout=cinema]) .cn-brand{ display: flex; flex: none; align-items: center; gap: .75rem; }
+:where(html[data-layout=cinema]) .cn-wordmark{ font-family: var(--cn-serif); font-size: 1.5rem; font-weight: 600; letter-spacing: -.01em; line-height: 1; }
+:where(html[data-layout=cinema]) .cn-wordmark sup{ margin-inline-start: .2rem; font-family: var(--cn-sans); font-size: .55rem; font-weight: 700; letter-spacing: .24em; vertical-align: .9em; color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-bar-title{ min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.25rem; font-weight: 600; }
+/* tabs centred in the free space (auto margins, so a narrow window scrolls them instead of clipping the first) */
+:where(html[data-layout=cinema]) .cn-tabs{ display: flex; flex: 1 1 0; min-width: 0; align-items: center; gap: .25rem; overflow-x: auto; padding-block: .25rem; }
+:where(html[data-layout=cinema]) .cn-tabs > :first-child{ margin-inline-start: auto; }
+:where(html[data-layout=cinema]) .cn-tabs > :last-child{ margin-inline-end: auto; }
+:where(html[data-layout=cinema]) .cn-tab{ position: relative; flex: none; min-height: 2.75rem; padding: .5rem .9rem; font-size: .8125rem; font-weight: 600; font-stretch: 115%; letter-spacing: var(--cn-track); text-transform: uppercase; white-space: nowrap; color: var(--muted-foreground); background: transparent; transition: color var(--dur-fast) var(--ease); }
+:where(html[data-layout=cinema]) .cn-tab::after{ content: ""; position: absolute; inset-inline: .9rem; bottom: .3rem; height: 2px; background: var(--accent-blue); transform: scaleX(0); transition: transform var(--dur) var(--ease); }
+:where(html[data-layout=cinema]) .cn-tab[aria-current=page]{ color: var(--foreground); }
+:where(html[data-layout=cinema]) .cn-tab[aria-current=page]::after{ transform: scaleX(1); }
+html:where([data-layout=cinema])[data-mode=tv] .cn-tab:is(:focus, [data-focused="true"])::after{ transform: scaleX(0); } /* the gold fill is the focus */
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-tab:hover{ color: var(--foreground); } }
+:where(html[data-layout=cinema]) .cn-bar-end{ display: flex; flex: none; align-items: center; gap: .5rem; margin-inline-start: auto; }
+:where(html[data-layout=cinema]) .cn-clock{ display: flex; align-items: center; gap: .3rem; padding-inline: .5rem; font-size: .875rem; font-variant-numeric: tabular-nums; letter-spacing: .06em; color: var(--muted-foreground); white-space: nowrap; }
+:where(html[data-layout=cinema]) .cn-icon-btn{ width: 2.75rem; height: 2.75rem; background: transparent; box-shadow: inset 0 0 0 1px var(--fg-10); }
+:where(html[data-layout=cinema]) .cn-icon-btn[aria-pressed=true]{ background: var(--fg-10); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-icon-btn:hover{ background: var(--fg-10); } }
+:where(html[data-layout=cinema]) .cn-avatar-btn{ display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 9999px; }
+html:where([data-layout=cinema])[data-mode=tv] .cn-bar{ gap: 2rem; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-bar{ gap: .75rem; }
+html:where([data-layout=cinema])[data-mode=tv] :is(.cn-icon-btn, .cn-avatar-btn){ width: 3rem; height: 3rem; }
+
+/* ---------- Dock (phones): the tabs on the bottom edge, captions in wide caps, a gold rule over the current one ---------- */
+:where(html[data-layout=cinema]) .cn-dock{ position: absolute; z-index: 29; /* under the bar (30): a status panel the bar opens in place must cover the dock */ inset-inline: 0; bottom: 0; height: var(--nav-h); display: flex; padding-bottom: var(--safe-b); padding-inline: max(.25rem, var(--safe-l)) max(.25rem, var(--safe-r)); border-top: 1px solid var(--fg-10); background: var(--float-bg); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+:where(html[data-layout=cinema]) .cn-dock-tab{ position: relative; display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; font-size: 10.5px; font-weight: 600; font-stretch: 112%; letter-spacing: var(--cn-track-s); text-transform: uppercase; color: var(--muted-foreground); }
+:where(html[data-layout=cinema]) .cn-dock-tab::before{ content: ""; position: absolute; top: -1px; inset-inline: 28%; height: 2px; background: var(--accent-blue); transform: scaleX(0); transition: transform var(--dur) var(--ease); }
+:where(html[data-layout=cinema]) .cn-dock-tab[aria-current=page]{ color: var(--foreground); }
+:where(html[data-layout=cinema]) .cn-dock-tab[aria-current=page]::before{ transform: scaleX(1); }
+:where(html[data-layout=cinema]) .cn-dock-tab[aria-current=page] svg{ color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-dock-tab:active{ background: var(--fg-10); }
+html:where([data-layout=cinema])[data-lang=ar] .cn-dock-tab{ font-size: 11.5px; }
+@media (max-height: 500px) { :where(html[data-layout=cinema]) .cn-dock-tab{ flex-direction: row; gap: .4rem; } }
+
+/* ---------- Premiere (Home) ---------- */
+:where(html[data-layout=cinema]) .cn-premiere{ min-height: min(calc(100vh - 4rem), 56rem); padding-bottom: .5rem; isolation: isolate; }
+html:where([data-layout=cinema])[data-mode=tv] .cn-premiere{ min-height: max(30rem, calc(100vh - 8rem)); }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-premiere{ min-height: min(80vh, 42rem); }
+:where(html[data-layout=cinema]) .cn-premiere-art{ position: absolute; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(70% 70% at 75% 15%, var(--accent-blue-container), transparent 70%), var(--surface); }
+/* grain + the vignette that carries the text: bottom and the reading side */
+:where(html[data-layout=cinema]) .cn-premiere-art::after{ content: ""; position: absolute; inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(to top, var(--background) 0, var(--fade-mid) 32%, var(--fade-to) 68%),
+    linear-gradient(to right, var(--background) 0, var(--fade-mid) 34%, var(--fade-to) 72%); }
+html:where([data-layout=cinema])[dir=rtl] .cn-premiere-art::after{ background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(to top, var(--background) 0, var(--fade-mid) 32%, var(--fade-to) 68%),
+    linear-gradient(to left, var(--background) 0, var(--fade-mid) 34%, var(--fade-to) 72%); }
+html:where([data-layout=cinema])[data-mode=tv] .cn-premiere-art::after{ background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 32%, var(--fade-to) 68%), linear-gradient(to right, var(--background) 0, var(--fade-mid) 34%, var(--fade-to) 72%); } /* no grain on TV */
+html:where([data-layout=cinema])[dir=rtl][data-mode=tv] .cn-premiere-art::after{ background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 32%, var(--fade-to) 68%), linear-gradient(to left, var(--background) 0, var(--fade-mid) 34%, var(--fade-to) 72%); }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-premiere-art::after{ background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 40%, var(--fade-to) 75%); }
+/* the eyebrow: a short gold rule, then the line in serif italic */
+:where(html[data-layout=cinema]) .cn-kicker{ display: inline-flex; align-items: center; gap: .65rem; font-family: var(--cn-serif); font-size: 1.0625rem; font-style: italic; font-weight: 400; color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-kicker::before{ content: ""; width: 1.75rem; height: 1px; background: currentColor; }
+:where(html[data-layout=cinema]) .cn-premiere-title{ margin-top: .6rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-family: var(--cn-serif); font-size: clamp(2.25rem, 5vw, 4.5rem); font-weight: 600; line-height: 1.02; letter-spacing: var(--cn-tight); }
+html:where([data-layout=cinema])[data-mode=tv] .cn-premiere-title{ font-size: 3.75rem; }
+html:where([data-layout=cinema])[data-lang=ar] .cn-premiere-title{ line-height: 1.3; }
+:where(html[data-layout=cinema]) .cn-facts{ display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 0; margin-top: 1.1rem; font-size: .8125rem; font-weight: 600; font-stretch: 112%; letter-spacing: var(--cn-track-s); text-transform: uppercase; color: var(--fg-80); }
+:where(html[data-layout=cinema]) .cn-facts > span + span::before{ content: ""; display: inline-block; width: .3rem; height: .3rem; margin-inline: .9rem; border-radius: 50%; background: var(--accent-blue); vertical-align: middle; }
+:where(html[data-layout=cinema]) .cn-premiere-plot{ margin-top: 1rem; max-width: 40rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 1.0625rem; line-height: 1.6; color: var(--fg-80); }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-premiere-plot{ -webkit-line-clamp: 2; font-size: 1rem; }
+:where(html[data-layout=cinema]) .cn-cta{ min-height: 3.25rem; padding-inline: 1.75rem; font-size: .875rem; font-weight: 700; font-stretch: 112%; letter-spacing: var(--cn-track-s); text-transform: uppercase; }
+:where(html[data-layout=cinema]) .cn-cta-ghost{ background: transparent; box-shadow: inset 0 0 0 1px var(--fg-30); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-cta-ghost:hover{ background: var(--fg-10); } }
+/* full motion: the premiere's lines rise one after another */
+html:where([data-layout=cinema])[data-motion=full] .cn-premiere .m-rise > *{ animation: m-rise-k var(--dur-slow) var(--ease) backwards; }
+html:where([data-layout=cinema])[data-motion=full] .cn-premiere .m-rise > :nth-child(2){ animation-delay: 60ms; }
+html:where([data-layout=cinema])[data-motion=full] .cn-premiere .m-rise > :nth-child(3){ animation-delay: 120ms; }
+html:where([data-layout=cinema])[data-motion=full] .cn-premiere .m-rise > :nth-child(4){ animation-delay: 180ms; }
+html:where([data-layout=cinema])[data-motion=full] .cn-premiere .m-rise > :nth-child(n+5){ animation-delay: 240ms; }
+
+/* tonight's programme: numbered stubs under the premiere */
+:where(html[data-layout=cinema]) .cn-programme-label{ display: flex; align-items: center; gap: .75rem; font-size: .6875rem; font-weight: 700; font-stretch: 115%; letter-spacing: var(--cn-track-w); text-transform: uppercase; color: var(--muted-foreground); }
+:where(html[data-layout=cinema]) .cn-programme-label::after{ content: ""; flex: 1; height: 1px; background: var(--fg-10); }
+:where(html[data-layout=cinema]) .cn-programme{ gap: 0 !important; padding-top: .25rem; }
+:where(html[data-layout=cinema]) .cn-stub{ position: relative; display: flex; flex: none; align-items: flex-start; gap: .8rem; width: 15rem; padding: .9rem 1rem 1rem; text-align: start; border-inline-start: 1px solid var(--fg-10); color: var(--muted-foreground); transition: color var(--dur-fast) var(--ease); }
+:where(html[data-layout=cinema]) .cn-stub:first-child{ border-inline-start-color: transparent; }
+:where(html[data-layout=cinema]) .cn-stub[aria-selected=true]{ color: var(--foreground); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-stub:hover{ color: var(--foreground); } }
+:where(html[data-layout=cinema]) .cn-stub-tick{ position: absolute; inset-inline: 0; top: 0; height: 2px; background: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-stub-n{ flex: none; font-family: var(--cn-serif); font-size: 1.75rem; font-style: italic; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
+:where(html[data-layout=cinema]) .cn-stub[aria-selected=true] .cn-stub-n{ color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-stub-t, :where(html[data-layout=cinema]) .cn-stub-k{ display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(html[data-layout=cinema]) .cn-stub-t{ font-size: .9375rem; font-weight: 600; }
+:where(html[data-layout=cinema]) .cn-stub-k{ margin-top: .2rem; font-size: .75rem; color: var(--muted-foreground); }
+html:where([data-layout=cinema])[data-mode=tv] .cn-stub:is(:focus, [data-focused="true"]) :is(.cn-stub-n, .cn-stub-k){ color: inherit; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-stub{ width: 12.5rem; padding: .75rem .85rem .85rem; }
+
+/* ---------- Reels (Home rails) ---------- */
+:where(html[data-layout=cinema]) .cn-reel{ margin-top: 1.5rem; }
+:where(html[data-layout=cinema]) .cn-reel-head{ display: inline-flex; align-items: baseline; gap: .85rem; min-height: 2.75rem; margin-inline-start: -.5rem; padding: .25rem .5rem; color: var(--foreground); }
+:where(html[data-layout=cinema]) .cn-reel-n{ font-family: var(--cn-serif); font-size: 1rem; font-style: italic; font-variant-numeric: lining-nums tabular-nums; color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-reel-t{ font-family: var(--cn-serif); font-size: 1.625rem; font-weight: 500; letter-spacing: var(--cn-tight); }
+:where(html[data-layout=cinema]) .cn-reel-all{ display: inline-flex; align-items: center; gap: .35rem; align-self: center; margin-inline-start: .35rem; font-size: .6875rem; font-weight: 700; font-stretch: 115%; letter-spacing: var(--cn-track); text-transform: uppercase; color: var(--muted-foreground); transition: color var(--dur-fast) var(--ease); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-reel-link:hover .cn-reel-all{ color: var(--accent-blue); } }
+html:where([data-layout=cinema])[data-mode=tv] .cn-reel-link:is(:focus, [data-focused="true"]) :is(.cn-reel-n, .cn-reel-all){ color: inherit; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-reel-t{ font-size: 1.25rem; }
+
+/* ---------- page heads (Films, Series, Guide) ---------- */
+:where(html[data-layout=cinema]) .cn-page-head{ display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; padding-block: .25rem 1rem; }
+:where(html[data-layout=cinema]) .cn-page-title{ font-size: clamp(2rem, 4vw, 3.25rem); font-weight: 600; line-height: 1.05; }
+html:where([data-layout=cinema])[data-mode=tv] .cn-page-title{ font-size: 2.75rem; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-page-title{ display: none; } /* the bar already says it */
+
+/* ---------- Guide (Live): rows beside the preview pane ---------- */
+:where(html[data-layout=cinema]) .cn-row{ position: relative; display: flex; width: 100%; height: 100%; align-items: center; gap: 1rem; padding-inline: .5rem 1rem; text-align: start; font-size: 1rem; border-bottom: 1px solid var(--fg-10); border-radius: 0 !important; transition: background-color var(--dur-fast) var(--ease); }
+:where(html[data-layout=cinema]) .cn-row[aria-current=true]{ background: var(--fg-10); }
+:where(html[data-layout=cinema]) .cn-row[aria-current=true]::before{ content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 2px; background: var(--accent-blue); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-row:hover{ background: var(--fg-10); } }
+:where(html[data-layout=cinema]) .cn-row-n{ width: 2.75rem; flex: none; text-align: end; font-family: var(--cn-serif); font-style: italic; font-variant-numeric: lining-nums tabular-nums; color: var(--muted-foreground); }
+:where(html[data-layout=cinema]) .cn-row-logo{ height: 70%; flex: none; aspect-ratio: 16 / 9; border-radius: .2rem; background: var(--surface-2); }
+html:where([data-layout=cinema])[data-mode=tv] .cn-row:is(:focus, [data-focused="true"]) .cn-row-n{ color: inherit; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-row-n{ width: 2rem; font-size: .875rem; }
+:where(html[data-layout=cinema]) .cn-preview{ display: flex; width: min(40%, 34rem); flex: none; flex-direction: column; min-height: 0; overflow: hidden; padding-block: 1rem 1.5rem; padding-inline-start: var(--gx); border-inline-start: 1px solid var(--fg-10); }
+:where(html[data-layout=cinema]) .cn-preview-art{ width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--cn-r); background: radial-gradient(80% 80% at 30% 20%, var(--surface-3), var(--surface) 75%); box-shadow: inset 0 0 0 1px var(--fg-10); }
+:where(html[data-layout=cinema]) .cn-preview-title{ margin-top: .4rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 2.25rem; font-weight: 600; line-height: 1.05; }
+:where(html[data-layout=cinema]) .cn-rule{ height: 1px; margin-block: 1.25rem; opacity: .6; background: linear-gradient(to right, var(--accent-blue), var(--fade-to)); }
+html:where([data-layout=cinema])[dir=rtl] .cn-rule{ background: linear-gradient(to left, var(--accent-blue), var(--fade-to)); }
+:where(html[data-layout=cinema]) .cn-label{ margin-bottom: .4rem; font-size: .6875rem; font-weight: 700; font-stretch: 115%; letter-spacing: var(--cn-track-w); text-transform: uppercase; color: var(--accent-blue); }
+/* Details: the slim sticky bar (Back, title, Play) sits under the marquee bar, not behind it */
+html[data-layout=cinema] .gtv-dbar { top: var(--hdr); }
+html[data-layout=cinema] .gtv-dbar > div { padding-top: .5rem; }
+:where(html[data-layout=cinema]) .cn-prog-title{ font-family: var(--cn-serif); font-size: 1.5rem; line-height: 1.2; }
+
+/* ---------- Premiere: own crossfade layers + the programme tick (Classic's .gtv-* rules are scoped to Classic) ---------- */
+:where(html[data-layout=cinema]) .cn-premiere-layers{ transform: translateZ(0); }
+@keyframes cn-tick-k { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+:where(html[data-layout=cinema]) .cn-stub-tick{ transform-origin: left; animation: cn-tick-k 9s linear forwards; } /* = ROTATE in home.tsx; runs once per pick */
+html:where([data-layout=cinema])[dir=rtl] .cn-stub-tick{ transform-origin: right; }
+html:where([data-layout=cinema])[data-motion=off] .cn-stub-tick{ display: none; }
+
+/* ---------- shared bits of every page ---------- */
+:where(html[data-layout=cinema]) .cn-meta{ font-size: .8125rem; font-weight: 500; font-stretch: 108%; letter-spacing: .04em; color: var(--muted-foreground); }
+:where(html[data-layout=cinema]) .cn-tag{ padding: .1rem .45rem; font-size: .6875rem; font-weight: 700; letter-spacing: var(--cn-track-s); border: 1px solid var(--fg-30); border-radius: .15rem; }
+:where(html[data-layout=cinema]) .cn-link{ display: inline-flex; align-items: center; min-height: 2.25rem; padding: .25rem .5rem; font-size: .9375rem; font-family: var(--cn-serif); font-style: italic; color: var(--fg-80); text-decoration: underline; text-decoration-color: var(--fg-30); text-underline-offset: .3em; }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-link:hover{ color: var(--foreground); text-decoration-color: var(--accent-blue); } }
+html:where([data-layout=cinema])[data-lang=ar] .cn-link{ font-style: normal; }
+:where(html[data-layout=cinema]) .cn-chip{ flex: none; min-height: 2.5rem; padding: .4rem 1rem; font-size: .75rem; font-weight: 700; font-stretch: 112%; letter-spacing: var(--cn-track-s); text-transform: uppercase; white-space: nowrap; color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--fg-10); }
+:where(html[data-layout=cinema]) .cn-chip[aria-pressed=true]{ color: var(--foreground); box-shadow: inset 0 0 0 1px var(--accent-blue), inset 0 -2px 0 var(--accent-blue); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-chip:hover{ color: var(--foreground); background: var(--fg-10); } }
+:where(html[data-layout=cinema]) .cn-note{ max-width: 40rem; padding: 1rem 1.25rem; border-inline-start: 2px solid var(--accent-blue); background: var(--fg-10); }
+/* page heads with a Back button beside them (Category, Genre); the title stays on phones there (the bar only has room for it truncated) */
+:where(html[data-layout=cinema]) .cn-page-head-row{ flex-direction: row; align-items: flex-end; gap: 1rem; }
+:where(html[data-layout=cinema]) .cn-page-title-show{ overflow-wrap: anywhere; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-page-title.cn-page-title-show{ display: block; font-size: 1.875rem; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-page-head-row{ align-items: flex-start; flex-direction: column; }
+
+/* toolbar (Category, Genre): a filter field ruled underneath, a Sort picker */
+:where(html[data-layout=cinema]) .cn-toolbar{ display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding-bottom: 1rem; }
+:where(html[data-layout=cinema]) .cn-search{ display: flex; flex: 1 1 18rem; max-width: 30rem; min-height: 2.75rem; align-items: center; gap: .6rem; padding-inline: .25rem; border-bottom: 1px solid var(--fg-30); transition: border-color var(--dur-fast) var(--ease); }
+:where(html[data-layout=cinema]) .cn-search:focus-within{ border-bottom-color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-pick{ display: inline-flex; flex: none; max-width: 100%; min-height: 2.75rem; align-items: center; gap: .6rem; padding: 0 .9rem; font-size: .9375rem; font-weight: 600; box-shadow: inset 0 0 0 1px var(--fg-10); }
+:where(html[data-layout=cinema]) .cn-pick[aria-expanded=true]{ box-shadow: inset 0 0 0 1px var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-pick-k{ font-size: .6875rem; font-weight: 700; font-stretch: 115%; letter-spacing: var(--cn-track-s); text-transform: uppercase; color: var(--muted-foreground); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-pick:hover{ background: var(--fg-10); } }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-search{ max-width: none; }
+
+/* ---------- Details ---------- */
+:where(html[data-layout=cinema]) .cn-dhero{ position: relative; isolation: isolate; min-height: min(calc(100vh - 2rem), 60rem); display: flex; align-items: flex-end; padding: calc(var(--content-t) + 1.5rem) var(--gx) 2.5rem var(--gs); }
+html:where([data-layout=cinema])[dir=rtl] .cn-dhero{ padding: calc(var(--content-t) + 1.5rem) var(--gs) 2.5rem var(--gx); }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-dhero{ min-height: 0; padding-top: calc(var(--content-t) + 30vh); padding-bottom: 1.5rem; }
+:where(html[data-layout=cinema]) .cn-dhero-art{ position: absolute; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(70% 70% at 75% 15%, var(--accent-blue-container), transparent 70%), var(--surface); }
+:where(html[data-layout=cinema]) .cn-dhero-art::after{ content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 35%, var(--fade-to) 75%), linear-gradient(to right, var(--background) 0, var(--fade-mid) 40%, var(--fade-to) 80%); }
+html:where([data-layout=cinema])[dir=rtl] .cn-dhero-art::after{ background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 35%, var(--fade-to) 75%), linear-gradient(to left, var(--background) 0, var(--fade-mid) 40%, var(--fade-to) 80%); }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-dhero-art{ bottom: auto; height: 60vh; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-dhero-art::after{ background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 30%, var(--fade-to) 70%); }
+:where(html[data-layout=cinema]) .cn-dhero-inner{ display: flex; width: 100%; align-items: flex-end; gap: 3rem; }
+:where(html[data-layout=cinema]) .cn-dposter{ flex: none; width: clamp(11rem, 18vw, 17rem); border-radius: var(--cn-r); overflow: hidden; box-shadow: 0 0 0 1px var(--fg-10), 0 30px 60px -30px rgba(0, 0, 0, .7); transform: rotate(1.25deg); }
+html:where([data-layout=cinema])[dir=rtl] .cn-dposter{ transform: rotate(-1.25deg); }
+:where(html[data-layout=cinema]) .cn-dtitle{ margin-top: .5rem; max-width: min(100%, 52rem); font-family: var(--cn-serif); font-size: clamp(2.5rem, 6vw, 5.5rem); font-weight: 600; line-height: 1; letter-spacing: var(--cn-tight); }
+:where(html[data-layout=cinema]) .cn-dtitle img{ max-height: 9rem; max-width: min(100%, 32rem); object-fit: contain; object-position: left bottom; }
+html:where([data-layout=cinema])[dir=rtl] .cn-dtitle img{ object-position: right bottom; }
+html:where([data-layout=cinema])[data-mode=tv] .cn-dtitle{ font-size: 4.25rem; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-dtitle{ font-size: 2.5rem; }
+html:where([data-layout=cinema])[data-lang=ar] .cn-dtitle{ line-height: 1.3; }
+:where(html[data-layout=cinema]) .cn-scores{ display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .9rem; }
+:where(html[data-layout=cinema]) .cn-dplot{ margin-top: 1rem; max-width: 42rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 1.0625rem; line-height: 1.6; color: var(--fg-80); }
+:where(html[data-layout=cinema]) .cn-actions{ display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.5rem; margin-inline-start: -.25rem; padding: .25rem; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-actions > :first-child{ flex: 1 1 100%; }
+/* billing block: the stars set big and wide, the run of credits condensed under a rule (film poster) */
+:where(html[data-layout=cinema]) .cn-bill{ max-width: 46rem; margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--fg-10); text-transform: uppercase; }
+:where(html[data-layout=cinema]) .cn-bill-stars{ display: flex; flex-wrap: wrap; gap: 0 .25rem; margin-inline-start: -.4rem; font-size: 1.0625rem; font-weight: 700; font-stretch: 118%; letter-spacing: var(--cn-track); }
+:where(html[data-layout=cinema]) .cn-bill-stars > .cn-bill-name{ font-size: inherit; padding-inline: .4rem; }
+:where(html[data-layout=cinema]) .cn-bill-run{ margin-top: .35rem; font-size: .75rem; line-height: 2; font-stretch: 75%; letter-spacing: .06em; color: var(--fg-70); }
+:where(html[data-layout=cinema]) .cn-bill-name{ display: inline; padding: .15rem .3rem; font-weight: 700; color: var(--foreground); text-transform: uppercase; }
+:where(html[data-layout=cinema]) .cn-bill-plain{ padding-inline: 0; }
+:where(html[data-layout=cinema]) .cn-bill-role{ font-weight: 400; color: var(--muted-foreground); }
+:where(html[data-layout=cinema]) .cn-bill-sep{ display: inline-block; width: .3rem; height: .3rem; margin-inline: .7rem; border-radius: 50%; background: var(--accent-blue); vertical-align: middle; }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-bill-name:not(.cn-bill-plain):hover{ color: var(--accent-blue); } }
+html:where([data-layout=cinema])[data-lang=ar] .cn-bill-run{ font-stretch: 100%; letter-spacing: 0; }
+/* numbered sections under the hero */
+:where(html[data-layout=cinema]) .cn-dsec{ padding-top: 2.5rem; }
+:where(html[data-layout=cinema]) .cn-dsec-head{ display: flex; align-items: baseline; gap: .85rem; padding-bottom: .6rem; border-bottom: 1px solid var(--fg-10); }
+/* episodes: a running order */
+:where(html[data-layout=cinema]) .cn-eps{ margin-top: .75rem; }
+:where(html[data-layout=cinema]) .cn-ep{ display: flex; align-items: center; gap: .5rem; border-bottom: 1px solid var(--fg-10); }
+:where(html[data-layout=cinema]) .cn-ep-main{ display: flex; min-width: 0; flex: 1; align-items: flex-start; gap: 1.25rem; padding: 1rem .75rem; text-align: start; border-radius: 0 !important; transition: background-color var(--dur-fast) var(--ease); }
+:where(html[data-layout=cinema]) .cn-ep-main[aria-current=true]{ box-shadow: inset 2px 0 0 var(--accent-blue); }
+html:where([data-layout=cinema])[dir=rtl] .cn-ep-main[aria-current=true]{ box-shadow: inset -2px 0 0 var(--accent-blue); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-ep-main:hover{ background: var(--fg-10); } }
+:where(html[data-layout=cinema]) .cn-ep-n{ flex: none; width: 3rem; font-family: var(--cn-serif); font-size: 2rem; font-style: italic; line-height: 1; font-variant-numeric: lining-nums tabular-nums; color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-ep-t{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--cn-serif); font-size: 1.25rem; font-weight: 500; }
+:where(html[data-layout=cinema]) .cn-ep-now{ flex: none; font-size: .625rem; font-weight: 700; font-stretch: 115%; letter-spacing: var(--cn-track-s); text-transform: uppercase; color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-ep-plot{ margin-top: .35rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 48rem; font-size: .9375rem; line-height: 1.55; color: var(--fg-70); }
+:where(html[data-layout=cinema]) .cn-ep-still{ flex: none; width: 11rem; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--cn-r); background: var(--surface-2); }
+html:where([data-layout=cinema])[data-mode=tv] .cn-ep-main:is(:focus, [data-focused="true"]) :is(.cn-ep-n, .cn-ep-now, .cn-ep-plot, .cn-meta){ color: inherit; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-ep-still{ display: none; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-ep-main{ gap: .85rem; padding-inline: .25rem; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-ep-n{ width: 2.25rem; font-size: 1.5rem; }
+html:where([data-layout=cinema])[data-lang=ar] :is(.cn-ep-n, .cn-set-n, .cn-toc-n, .cn-who-n){ font-style: normal; }
+:where(html[data-layout=cinema]) .cn-tagline{ font-family: var(--cn-serif); font-size: 1.5rem; font-style: italic; line-height: 1.3; }
+html:where([data-layout=cinema])[data-lang=ar] .cn-tagline{ font-style: normal; }
+:where(html[data-layout=cinema]) .cn-facts-table{ align-self: start; padding-top: .25rem; }
+:where(html[data-layout=cinema]) .cn-facts-table dt{ font-size: .6875rem; font-weight: 700; font-stretch: 115%; letter-spacing: var(--cn-track-s); text-transform: uppercase; padding-top: .2rem; }
+
+/* ---------- Person ---------- */
+:where(html[data-layout=cinema]) .cn-person{ display: flex; align-items: flex-end; gap: 2.5rem; padding-bottom: 1rem; }
+:where(html[data-layout=cinema]) .cn-person-photo{ flex: none; width: clamp(9rem, 16vw, 14rem); aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--cn-r); background: var(--surface-2); box-shadow: 0 0 0 1px var(--fg-10), 0 24px 48px -24px rgba(0, 0, 0, .6); filter: grayscale(.35) contrast(1.05); }
+:where(html[data-layout=cinema]) .cn-person-initial{ display: grid; place-items: center; font-family: var(--cn-serif); font-size: 4rem; color: var(--accent-blue); filter: none; }
+:where(html[data-layout=cinema]) .cn-bio{ margin-top: 1rem; max-width: 46rem; white-space: pre-line; font-size: 1rem; line-height: 1.7; color: var(--fg-80); }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-person{ flex-direction: column; align-items: flex-start; gap: 1.25rem; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-person-photo{ width: 8rem; }
+
+/* ---------- Profiles: the cast list ---------- */
+:where(html[data-layout=cinema]) .cn-who{ display: flex; height: 100%; flex-direction: column; overflow-y: auto; padding: max(1.5rem, var(--safe-t)) var(--gx) max(1.5rem, var(--safe-b)); }
+:where(html[data-layout=cinema]) .cn-who-top{ display: flex; align-items: center; justify-content: space-between; padding-bottom: 1rem; border-bottom: 1px solid var(--fg-10); }
+:where(html[data-layout=cinema]) .cn-who-main{ display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; padding-block: 2rem; text-align: center; }
+:where(html[data-layout=cinema]) .cn-who-title{ font-family: var(--cn-serif); font-size: clamp(2.25rem, 5vw, 4rem); font-weight: 600; line-height: 1.05; }
+:where(html[data-layout=cinema]) .cn-who-row{ display: flex; max-width: 100%; gap: 1.75rem; overflow-x: auto; margin-top: 2rem; padding: 1rem 1rem 1.5rem; }
+:where(html[data-layout=cinema]) .cn-who-card{ display: flex; flex: none; width: clamp(8rem, 12vw, 11rem); flex-direction: column; align-items: stretch; gap: .85rem; border-radius: var(--cn-r); transition: transform var(--dur) var(--ease); }
+:where(html[data-layout=cinema]) .cn-who-card [data-tilewrap]{ border-radius: var(--cn-r); }
+:where(html[data-layout=cinema]) .cn-who-card:is(:focus-visible, [data-focused="true"]){ transform: translate3d(0, -.5rem, 0); }
+html:where([data-layout=cinema])[data-mode=tv] .cn-who-card:focus{ transform: translate3d(0, -.5rem, 0); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-who-card:hover{ transform: translate3d(0, -.5rem, 0); } }
+:where(html[data-layout=cinema]) .cn-who-avatar{ display: grid !important; width: 100% !important; height: auto !important; aspect-ratio: 3 / 4; place-items: center; border-radius: 0 !important; font-family: var(--cn-serif); font-size: 3rem !important; }
+:where(html[data-layout=cinema]) .cn-who-add{ border-radius: var(--cn-r); background: transparent; box-shadow: inset 0 0 0 1px var(--fg-30); color: var(--muted-foreground); }
+:where(html[data-layout=cinema]) .cn-who-add svg{ width: 2rem; height: 2rem; }
+:where(html[data-layout=cinema]) .cn-who-cap{ display: flex; align-items: baseline; justify-content: center; gap: .5rem; min-width: 0; }
+:where(html[data-layout=cinema]) .cn-who-n{ font-family: var(--cn-serif); font-style: italic; color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-who-name{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 700; font-stretch: 112%; letter-spacing: var(--cn-track-s); text-transform: uppercase; }
+:where(html[data-layout=cinema]) .cn-who-form{ display: flex; width: min(100%, 26rem); flex-direction: column; gap: 1rem; margin-top: 1rem; padding: 1.5rem; text-align: start; border: 1px solid var(--fg-10); border-radius: var(--cn-r); background: var(--surface); }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-who-row{ gap: 1rem; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-who-card{ width: 6.5rem; }
+
+/* ---------- Settings: a table of contents, then chapter pages ---------- */
+:where(html[data-layout=cinema]) .cn-toc{ max-width: 72rem; padding-bottom: 2rem; }
+:where(html[data-layout=cinema]) .cn-toc-me{ display: flex; width: min(100%, 32rem); align-items: center; gap: 1rem; margin-block: .5rem 1.5rem; padding: 1rem 1.25rem; text-align: start; border: 1px solid var(--fg-10); background: var(--surface); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-toc-me:hover{ border-color: var(--fg-30); } }
+:where(html[data-layout=cinema]) .cn-toc-cols{ columns: 2 26rem; column-gap: 4rem; }
+:where(html[data-layout=cinema]) .cn-toc-group{ break-inside: avoid; padding-bottom: 2rem; }
+:where(html[data-layout=cinema]) .cn-toc-chapter{ display: flex; flex-direction: column; gap: .2rem; padding-bottom: .6rem; border-bottom: 1px solid var(--fg-30); font-family: var(--cn-serif); font-size: 1.5rem; font-weight: 500; }
+:where(html[data-layout=cinema]) .cn-toc-roman{ font-family: var(--cn-sans); font-size: .6875rem; font-weight: 700; font-stretch: 115%; letter-spacing: var(--cn-track-w); text-transform: uppercase; color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-toc-list{ display: flex; flex-direction: column; }
+:where(html[data-layout=cinema]) .cn-toc-item{ display: flex; width: 100%; align-items: flex-start; gap: 1rem; padding: .85rem .5rem; text-align: start; border-bottom: 1px solid var(--fg-10); border-radius: 0 !important; transition: background-color var(--dur-fast) var(--ease); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-toc-item:hover{ background: var(--fg-10); } }
+:where(html[data-layout=cinema]) .cn-toc-n{ flex: none; width: 2rem; padding-top: .1rem; font-family: var(--cn-serif); font-size: 1.125rem; font-style: italic; font-variant-numeric: lining-nums tabular-nums; color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-toc-line{ display: flex; align-items: baseline; gap: .6rem; }
+:where(html[data-layout=cinema]) .cn-toc-t{ flex: none; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.0625rem; font-weight: 600; }
+:where(html[data-layout=cinema]) .cn-toc-dots{ flex: 1; min-width: 1rem; border-bottom: 1px dotted var(--fg-30); transform: translateY(-.25rem); }
+:where(html[data-layout=cinema]) .cn-toc-desc{ display: block; margin-top: .15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; color: var(--muted-foreground); }
+html:where([data-layout=cinema])[data-mode=tv] .cn-toc-item:is(:focus, [data-focused="true"]) :is(.cn-toc-n, .cn-toc-desc){ color: inherit; }
+html:where([data-layout=cinema])[data-mode=tv] .cn-toc-item:is(:focus, [data-focused="true"]) .cn-toc-dots{ border-color: currentColor; }
+:where(html[data-layout=cinema]) .cn-set-page{ max-width: 60rem; padding-bottom: 2rem; }
+:where(html[data-layout=cinema]) .cn-set-crumbs{ display: flex; min-height: 2.75rem; align-items: center; gap: 1rem; }
+:where(html[data-layout=cinema]) .cn-set-back{ display: inline-flex; min-height: 2.5rem; align-items: center; gap: .5rem; margin-inline-start: -.6rem; padding: .25rem .6rem; font-size: .75rem; font-weight: 700; font-stretch: 112%; letter-spacing: var(--cn-track-s); text-transform: uppercase; color: var(--muted-foreground); }
+@media (hover: hover) { :where(html[data-layout=cinema]) .cn-set-back:hover{ color: var(--foreground); } }
+:where(html[data-layout=cinema]) .cn-set-head{ display: flex; align-items: flex-end; gap: 1.25rem; padding-block: .75rem 1.25rem; }
+:where(html[data-layout=cinema]) .cn-set-n{ flex: none; font-family: var(--cn-serif); font-size: clamp(3rem, 6vw, 5rem); font-style: italic; font-weight: 300; line-height: .85; font-variant-numeric: lining-nums tabular-nums; color: var(--accent-blue); }
+:where(html[data-layout=cinema]) .cn-set-strip{ gap: 0 !important; margin-bottom: 1rem; border-bottom: 1px solid var(--fg-10); padding-bottom: .25rem !important; }
+:where(html[data-layout=cinema]) .cn-set-strip .cn-tab{ min-height: 2.5rem; font-size: .75rem; }
+:where(html[data-layout=cinema]) .cn-set-body{ display: flex; flex-direction: column; gap: 1.5rem; }
+html:where([data-layout=cinema])[data-mode=mobile] .cn-set-n{ font-size: 2.75rem; }
+
+/* shared settings controls, re-dressed (data-set-* from settings/controls.tsx): ruled ledger lists, no rounded panels */
+html[data-layout=cinema] [data-set-card] { gap: 0; padding: 0; border-radius: 0; background: transparent; border-top: 1px solid var(--fg-30); }
+html[data-layout=cinema] [data-set-card] > header { padding: 1rem 0 .5rem; }
+html[data-layout=cinema] [data-set-card] > header h3 { font-family: var(--cn-serif); font-size: 1.375rem; font-weight: 500; }
+html[data-layout=cinema] [data-set-card] > :not(header) { padding-block: .9rem; }
+html[data-layout=cinema] [data-set-card] > :not(header) + :not(header) { border-top: 1px solid var(--fg-10); }
+html[data-layout=cinema] [data-set-card] > p { color: var(--muted-foreground); }
+html[data-layout=cinema] [data-set-row] > :first-child > :first-child { font-weight: 600; }
+html[data-layout=cinema] [data-set-toggle] { min-height: 3.5rem; border-radius: 0 !important; padding-inline: .5rem !important; margin-inline: -.5rem; width: calc(100% + 1rem); background: transparent; }
+@media (hover: hover) { html[data-layout=cinema] [data-set-toggle]:hover { background: var(--fg-10); } }
+html[data-layout=cinema] [data-set-toggle]:focus-visible { outline: 1px solid var(--ring); outline-offset: -1px; }
+html[data-layout=cinema] [data-set-toggle] [data-track] { height: 1.5rem; width: 2.75rem; }
+html[data-mode=tv][data-layout=cinema] [data-set-toggle]:is(:focus, [data-focused="true"]) [data-track] { box-shadow: 0 0 0 2px var(--focus-fg); }
+html[data-layout=cinema] [data-set-card] [role=radiogroup] [role=radio][data-pill] { font-size: .8125rem; font-weight: 700; font-stretch: 110%; letter-spacing: .06em; }
+html[data-layout=cinema] [data-set-card] [role=radiogroup] [role=radio][aria-checked=false][data-pill] { background: transparent; box-shadow: inset 0 0 0 1px var(--fg-10); }
+html[data-layout=cinema] [data-set-card] input:not([type=checkbox]):not([type=radio]) { border-radius: var(--cn-r); }
+
+/* ---------- filter dock (Browse) and search palette ---------- */
+html[data-layout=cinema] [data-filter-dock] { margin-bottom: 1rem; padding: .25rem 0 .75rem; border: 0; border-bottom: 1px solid var(--fg-10); border-radius: 0; background: transparent; box-shadow: none; }
+html[data-layout=cinema] [data-filter-dock] [role=toolbar] > label { border-radius: 0; background: transparent; box-shadow: inset 0 -1px 0 var(--fg-30); }
+html[data-layout=cinema] [data-filter-dock] [role=toolbar] > label:focus-within { box-shadow: inset 0 -1px 0 var(--accent-blue); }
+html[data-layout=cinema] [data-filter-dock] [role=toolbar] [data-pill] { box-shadow: inset 0 0 0 1px var(--fg-10); }
+html[data-layout=cinema] [data-filter-tray] { border-color: var(--fg-10); }
+html[data-layout=cinema] [data-palette] { background: radial-gradient(90% 50% at 50% 0, var(--surface-2), var(--fade-to) 70%), var(--fade-mid); }
+html[data-mode=tv][data-layout=cinema] [data-palette] { background: var(--background); }
+html[data-layout=cinema] [data-palette-field] { height: 4rem; border-radius: 0; background: transparent; box-shadow: inset 0 -1px 0 var(--fg-30); }
+html[data-layout=cinema] [data-palette-field]:focus-within { box-shadow: inset 0 -2px 0 var(--accent-blue); --tw-ring-shadow: 0 0 #0000; }
+html[data-layout=cinema] [data-palette-field] input { font-family: var(--cn-serif); font-size: 1.75rem; font-style: italic; }
+html[data-lang=ar][data-layout=cinema] [data-palette-field] input { font-style: normal; }
+html[data-layout=cinema] [data-palette] h2 { font-family: var(--cn-serif); font-weight: 500; }

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Lock, Plus } from "lucide-react"
 import { TextInput } from "@/components/tv/text-input"
-import { Avatar, LeenMark, Pill } from "@/components/gtv"
+import { Avatar, LeenWordmark, Pill } from "@/components/gtv"
 import { askPin } from "@/components/tv/ui"
 import { useT } from "@/lib/i18n"
 import { useApp } from "@/lib/store"
@@ -24,7 +24,7 @@ export default function Profiles() {
 
   return (
     <div className="flex h-full flex-col items-center gap-8 overflow-y-auto bg-background p-4 pt-[max(1rem,var(--safe-t))] pb-[max(1rem,var(--safe-b))] md:justify-center md:gap-12">
-      <div className="flex flex-col items-center gap-3"><LeenMark className="size-16" /><div className="text-muted-foreground"><span className="wordmark text-3xl text-foreground">Leen</span> TV</div></div>
+      <LeenWordmark className="h-12 text-foreground" />
       <h1 className="text-3xl font-medium tracking-tight md:text-5xl">{t("pages.profiles.who")}</h1>
       <div className="flex flex-wrap justify-center gap-4 md:gap-8">
         {profiles.map((p, i) => (

@@ -7,10 +7,12 @@ import type { StreamQ } from "@/lib/quality"
 import { plexDirectUrl, plexStreamUrl, plexSubtitle, plexTracks } from "@/lib/plex"
 import { jellyfinStreamUrl, jellyfinSubtitle, jellyfinTracks } from "@/lib/jellyfin"
 import type { SrvTrack } from "@/lib/plex-pure"
-import { xtreamUrl } from "@/lib/xtream"
+import { xtreamShiftUrl, xtreamUrl } from "@/lib/xtream"
 
 /** Audio / subtitle picked on a media server (its own track ids). */
 export type Picked = { audio?: number; sub?: number }
+/** Live catch-up (Xtream tv_archive): play the channel from `start` (server-time stamp) for `minutes`, instead of live. */
+export type Shift = { id: string; start: string; minutes: number }
 const NONE = { audio: [] as SrvTrack[], subs: [] as SrvTrack[] }
 
 /**
@@ -20,7 +22,7 @@ const NONE = { audio: [] as SrvTrack[], subs: [] as SrvTrack[] }
  * this device can't decode it (`fallback`). Media servers also list their audio / subtitle tracks; a text subtitle is fetched as WebVTT
  * (`sidecar`), anything else is burned into a new stream.
  */
-export function useSource(item: Item, q: StreamQ, picked: Picked) {
+export function useSource(item: Item, q: StreamQ, picked: Picked, shift?: Shift | null) {
   const settings = useApp((s) => s.settings)
   const live = item.kind === "live"
   const src = useSourceOf(item)
@@ -53,13 +55,15 @@ export function useSource(item: Item, q: StreamQ, picked: Picked) {
   const burn = { audio: picked.audio, sub: text ? undefined : picked.sub } // a text subtitle is a sidecar, never burned in
   const [noFile, setNoFile] = useState("") // item whose Plex file the <video> refused
   const file = plex && noFile !== item.id ? plexDirectUrl(plex, item, q, burn) : undefined
-  const raw = item.url ?? file ?? (plex ? plexStreamUrl(plex, item, q, burn) : jf ? jellyfinStreamUrl(jf, item, q, burn) : xtreamUrl(src!, live ? "live" : "movie", item.sid!, live ? settings.liveExt : item.ext || "mp4"))
+  const shifted = live && shift?.id === item.id && src?.type === "xtream" && item.sid ? shift : null
+  const raw = shifted ? xtreamShiftUrl(src!, item.sid!, shifted.start, shifted.minutes)
+    : item.url ?? file ?? (plex ? plexStreamUrl(plex, item, q, burn) : jf ? jellyfinStreamUrl(jf, item, q, burn) : xtreamUrl(src!, live ? "live" : "movie", item.sid!, live ? settings.liveExt : item.ext || "mp4"))
   const [proxied, setProxied] = useState("") // raw URL whose direct manifest failed
   const direct = mediaServer && !mixed(raw) && !settings.proxyStreams && proxied !== raw
   const url = direct ? raw : mediaServer && mixed(raw) ? px(raw, settings.proxy) : pxStream(raw, settings)
 
   return {
-    live, src, plex, jf, mediaServer, raw, url, direct, tracks, tracksReady: srv.id === item.id, sidecar,
+    live, src, plex, jf, mediaServer, raw, url, direct, tracks, tracksReady: srv.id === item.id, sidecar, shifted: !!shifted,
     toProxy: () => setProxied(raw),
     fallback: file ? () => setNoFile(item.id) : undefined,
   }

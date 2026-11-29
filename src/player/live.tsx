@@ -44,6 +44,13 @@ export function LiveHead({ item }: { item: Item }) {
   )
 }
 
+/** The programme on now on a channel row (only the focused one asks the guide). */
+function NowOn({ item }: { item: Item }) {
+  const { current, next } = useProgramme(item)
+  if (!current) return null
+  return <span dir="auto">{current.title}{next ? <span className="opacity-70">{`  \u00b7  ${fmt.time(next.start)} ${next.title}`}</span> : null}</span>
+}
+
 /**
  * Live channel list, a side sheet: categories (Favorites first) beside the channels of the picked one. On TV moving onto a category
  * shows its channels; moving through channels never tunes, OK does (then the list closes). The playing channel has focus when it opens.
@@ -64,6 +71,7 @@ export const Channels = memo(function Channels({ item, onTune, onClose }: { item
     return list.slice(a, a + CAP)
   }, [list, item.id])
   const ref = useRef<HTMLElement>(null)
+  const [focus, setFocus] = useState(item.id) // the row under focus shows what is on (one guide request, for that row only)
   const idle = useRef(0)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
@@ -96,8 +104,9 @@ export const Channels = memo(function Channels({ item, onTune, onClose }: { item
             const cur = c.id === item.id
             return (
               <Row key={c.id} data-ch="" data-cur={cur ? "" : undefined} aria-current={cur ? "true" : undefined} on={cur} onClick={() => (cur ? onClose() : onTune(c, list))}
+                onFocus={() => setFocus(c.id)} onPointerEnter={() => setFocus(c.id)}
                 lead={<><span className="pl-logo" data-size="sm"><Logo item={c} className="size-full p-1" /></span>{c.num ? <bdi className="pl-num w-10 shrink-0 opacity-60">{fmt.number(c.num)}</bdi> : null}</>}
-                label={c.name} trail={cur ? <Tag>{t("player.more.playing")}</Tag> : null} />
+                label={c.name} detail={focus === c.id ? <NowOn item={c} /> : undefined} trail={cur ? <Tag>{t("player.more.playing")}</Tag> : c.archive ? <Tag>{t("player.catchup")}</Tag> : null} />
             )
           })}
           {!shown.length && <p className="pl-note p-4">{t("player.noChannels")}</p>}

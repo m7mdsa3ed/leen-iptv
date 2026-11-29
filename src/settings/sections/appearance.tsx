@@ -6,6 +6,7 @@ import { useApp } from "@/lib/store"
 import { swatches, THEMES } from "@/lib/themes"
 import { useIsDark } from "@/lib/theme"
 import { saverMinutes, startSaver } from "@/components/tv/screensaver"
+import { LAYOUTS_META } from "@/lib/layouts"
 
 /** Colour theme picker: one D-pad focusable chip per theme with its background / surface / accent swatches. */
 function ThemeChips() {
@@ -40,6 +41,9 @@ export default function AppearanceSection() {
       </Row>
       <Row label={t("settings.display.theme")} description={t("settings.display.theme.desc")} stack>
         <Segmented label={t("settings.display.theme")} value={settings.theme} options={[{ value: "system", label: t("settings.display.theme.system") }, { value: "dark", label: t("settings.display.theme.dark") }, { value: "light", label: t("settings.display.theme.light") }]} onChange={(v) => setSettings({ theme: v })} />
+      </Row>
+      <Row label={t("settings.display.layout")} description={t(`nav.layout.${settings.layout}.desc`)} stack>
+        <Segmented label={t("settings.display.layout")} value={settings.layout} options={LAYOUTS_META.map((l) => ({ value: l.id, label: l.name }))} onChange={(v) => setSettings({ layout: v })} />
       </Row>
       <Row label={t("settings.theme.colors")} description={t("settings.theme.colors.desc")} stack>
         <ThemeChips />

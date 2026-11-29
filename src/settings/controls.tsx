@@ -1,5 +1,7 @@
 import { useState, type ComponentProps, type ReactNode } from "react"
-import { Check } from "lucide-react"
+import { Check, ChevronsUpDown } from "lucide-react"
+import { ActionsMenu } from "@/components/tv/actions-menu"
+import { useLayoutId } from "@/layouts"
 import { TextInput } from "@/components/tv/text-input"
 import { Pill, RoundButton } from "@/components/gtv"
 import { Toggle } from "@/components/gtv/toggle"
@@ -12,7 +14,7 @@ export { Pill, RoundButton, Toggle }
 /** Rounded surface block. Optional title/description header. Sections stack several of these. */
 export function SectionCard({ title, description, children, className }: { title?: ReactNode; description?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("flex flex-col gap-3 rounded-[28px] bg-surface p-5 text-foreground md:p-6", className)}>
+    <section data-set-card className={cn("flex flex-col gap-3 rounded-[28px] bg-surface p-5 text-foreground md:p-6", className)}>
       {(title || description) && (
         <header className="flex flex-col gap-1">
           {title && <h3 className="text-xl font-medium">{title}</h3>}
@@ -29,7 +31,7 @@ export function SectionCard({ title, description, children, className }: { title
 export function Row({ label, description, children, stack, className }: { label: ReactNode; description?: ReactNode; children?: ReactNode; stack?: boolean; className?: string }) {
   return (
     // a group: Up/Down treat a row's control as lying under the whole row, so a switch / button at its far end is never skipped by a later row's left-aligned control
-    <div data-nav-group className={cn("flex gap-x-6 gap-y-3", stack ? "flex-col" : "flex-wrap items-center justify-between", className)}>
+    <div data-nav-group data-set-row={stack ? "stack" : ""} className={cn("flex gap-x-6 gap-y-3", stack ? "flex-col" : "flex-wrap items-center justify-between", className)}>
       <div className={cn("min-w-0", !stack && "shrink grow-[9999] basis-56")}>
         <div className="text-base font-medium">{label}</div>
         {description && <div className="text-sm text-muted-foreground">{description}</div>}
@@ -41,7 +43,7 @@ export function Row({ label, description, children, stack, className }: { label:
 
 /** A whole-row switch: label and description left, the track right, ONE full-width control (a lone 70px switch at the far end is skipped by Up/Down and is a small target). */
 export function ToggleRow({ label, description, checked, onChange, disabled }: { label: string; description?: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return <Toggle label={label} description={description} checked={checked} onChange={onChange} disabled={disabled} className="rounded-2xl py-3" />
+  return <Toggle label={label} description={description} checked={checked} onChange={onChange} disabled={disabled} className="rounded-2xl py-3" data-set-toggle />
 }
 
 /** Labelled text input with an inline validation message (shown when `error` is set). */
@@ -55,8 +57,19 @@ export function Field({ label, value, onChange, error, hint, className, ...p }: 
   )
 }
 
-/** 2-5 mutually exclusive options as pills. */
+/** 2-5 mutually exclusive options as pills. Spotlight: ONE value chip that opens a pick list (tvOS / Android TV style: a row stays one line, the choices live in a menu). */
 export function Segmented<T extends string | number>({ value, options, onChange, label }: { value: T; options: readonly { value: T; label: string }[]; onChange: (v: T) => void; label?: string }) {
+  const spot = useLayoutId() === "spotlight"
+  if (spot) {
+    const cur = options.find((o) => o.value === value)?.label ?? String(value)
+    return (
+      <ActionsMenu items={options.map((o) => ({ label: o.label, checked: o.value === value, run: () => o.value !== value && onChange(o.value) }))} trigger={(m) => (
+        <button type="button" data-nav data-pill aria-haspopup="menu" aria-expanded={m.open} aria-label={label ? `${label}: ${cur}` : cur} onClick={m.toggle} className="sp-pick">
+          <span dir="auto" className="min-w-0 truncate">{cur}</span><ChevronsUpDown aria-hidden className="size-4 shrink-0 opacity-60" />
+        </button>
+      )} />
+    )
+  }
   return (
     <div role="radiogroup" aria-label={label} data-nav-group className="m-fill flex flex-wrap gap-2">
       {options.map((o) => (
