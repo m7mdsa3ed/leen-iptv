@@ -158,5 +158,7 @@ export const api = {
   },
   presenceRemove: (c: Config, s: Session, deviceId: string, itemId: string) => req(c, `/rest/v1/playback_presence?user_id=eq.${s.id}&device_id=eq.${encodeURIComponent(deviceId)}&item_id=eq.${encodeURIComponent(itemId)}`, { method: "DELETE", token: s.access }),
   presencePrune: (c: Config, s: Session, before: string) => req(c, `/rest/v1/playback_presence?user_id=eq.${s.id}&updated_at=lt.${encodeURIComponent(before)}`, { method: "DELETE", token: s.access }),
+  errorsPut: (c: Config, s: Session, rows: import("@/lib/api/ports").ErrorReport[]) => req(c, "/rest/v1/error_reports?on_conflict=user_id,device_id,entry_id", { method: "POST", token: s.access, headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: rows.map((r) => ({ user_id: s.id, ...r })) }),
+  errorsPrune: (c: Config, s: Session, before: string) => req(c, `/rest/v1/error_reports?user_id=eq.${s.id}&last_at=lt.${encodeURIComponent(before)}`, { method: "DELETE", token: s.access }),
   del: (c: Config, s: Session) => req(c, `/rest/v1/user_data?user_id=eq.${s.id}`, { method: "DELETE", token: s.access }),
 }

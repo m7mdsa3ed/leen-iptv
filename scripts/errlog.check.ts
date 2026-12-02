@@ -87,4 +87,20 @@ assert.match(txt, /\n {4}status: 404\n/)
 assert.match(txt, /\n {4}times: /)
 assert.match(txt, /\n {4} {2}at Foo/)
 
+// upload: only new or repeated entries, oldest first; a cleared row is forgotten; rows carry ISO times and nulls
+{
+  const { pendingReports, keepSent, toReport } = await import("../src/lib/sync/errors-pure.ts")
+  let u = addError([], { kind: "network", msg: "A" }, now)!
+  u = addError(u, { kind: "error", msg: "B", ctx: "x" }, now + 1)!
+  assert.deepEqual(pendingReports(u, {}).map((e) => e.msg), ["A", "B"])
+  const sent = Object.fromEntries(u.map((e) => [e.id, e.last]))
+  assert.equal(pendingReports(u, sent).length, 0)
+  u = addError(u, { kind: "network", msg: "A" }, now + 5)!
+  assert.deepEqual(pendingReports(u, sent).map((e) => e.msg), ["A"], "a repeat is re-sent")
+  assert.deepEqual(Object.keys(keepSent({ ...sent, gone: 1 }, u)).sort(), Object.keys(sent).sort())
+  const r = toReport(u[0], { device: "d1", version: "1.2.3", mode: "tv", ua: "UA" }, now + 6)
+  assert.equal(r.entry_id, u[0].id); assert.equal(r.n, 2); assert.equal(r.detail, null)
+  assert.equal(r.last_at, new Date(now + 5).toISOString()); assert.equal(r.times.length, 2)
+}
+
 console.log("errlog.check ok")

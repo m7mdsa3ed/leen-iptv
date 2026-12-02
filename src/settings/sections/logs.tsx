@@ -1,12 +1,15 @@
 import { useState } from "react"
 import { ChevronRight } from "lucide-react"
-import { ConfirmButton, Field, Pill, Row, SectionCard, Segmented } from "../controls"
+import { ConfirmButton, Field, Pill, Row, SectionCard, Segmented, ToggleRow } from "../controls"
 import pkg from "../../../package.json"
 import { isTv, useMode } from "@/lib/device"
 import { clearErrors, useErrors } from "@/lib/errlog"
 import { ERR_KINDS, errorsText, type ErrEntry, type ErrKind } from "@/lib/errlog-pure"
 import { fmt, useT } from "@/lib/i18n"
 import { useRoute } from "@/lib/nav"
+import { useApp } from "@/lib/store"
+import { useSync } from "@/lib/sync"
+import { uploadErrorsNow } from "@/lib/sync/errors"
 
 const PAGE = 40
 type Kind = "all" | ErrKind
@@ -18,6 +21,9 @@ export default function LogsSection() {
   const mode = useMode()
   const go = useRoute((s) => s.go)
   const list = useErrors((s) => s.list)
+  const upload = useApp((s) => s.settings.errorUpload !== false)
+  const setSettings = useApp((s) => s.setSettings)
+  const sync = useSync()
   const [kind, setKind] = useState<Kind>("all")
   const [level, setLevel] = useState<Level>("all")
   const [q, setQ] = useState("")
@@ -55,6 +61,7 @@ export default function LogsSection() {
           {!isTv && <Pill disabled={!rows.length} onClick={download}>{t("diag.download")}</Pill>}
           <ConfirmButton disabled={!list.length} onConfirm={() => { clearErrors(); setText(""); setNote("") }}>{t("settings.logs.clear")}</ConfirmButton>
         </Row>
+        {sync.configured && <ToggleRow label={t("settings.logs.upload")} description={t(sync.session ? "settings.logs.upload.desc" : "settings.logs.upload.signedOut")} checked={upload} onChange={(v) => { setSettings({ errorUpload: v }); if (v) void uploadErrorsNow() }} />}
         {text && <textarea data-nav readOnly dir="ltr" value={text} onFocus={(e) => e.currentTarget.select()} aria-label={t("settings.logs.title")} className="h-56 w-full rounded-2xl bg-surface-2 p-3 font-mono text-xs text-foreground" />}
       </SectionCard>
 

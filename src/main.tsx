@@ -7,6 +7,7 @@ import { initSync } from './lib/sync'
 import { registerPwa } from './lib/pwa'
 import { isTv } from './lib/device'
 import { installErrorLog } from './lib/errlog'
+import { startErrorUpload } from './lib/sync/errors'
 
 installErrorLog() // before anything else runs: uncaught errors and rejections land in Settings > Logs
 
@@ -39,6 +40,7 @@ void probeProxy().finally(() => {
     </StrictMode>,
   )
   initSync()
+  startErrorUpload()
   registerPwa()
   window.setTimeout(() => {
     splash?.classList.add('hide')

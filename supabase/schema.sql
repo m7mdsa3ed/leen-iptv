@@ -46,6 +46,40 @@ create policy "playback_presence_update_own" on public.playback_presence for upd
 create policy "playback_presence_delete_own" on public.playback_presence for delete to authenticated using (auth.uid() = user_id);
 
 
+-- Error reports: each signed-in device uploads its error log (Settings > Logs; already redacted on the device).
+-- One row per log entry per device; a repeat of the same entry updates its row (count, last time, latest facts). Own rows only.
+create table if not exists public.error_reports (
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  device_id text not null check (length(device_id) between 1 and 100),
+  entry_id text not null check (length(entry_id) between 1 and 60),
+  kind text not null check (kind in ('crash', 'uncaught', 'network', 'playback', 'storage', 'console', 'error')),
+  level text not null check (level in ('error', 'warn')),
+  msg text not null check (length(msg) <= 1000),
+  detail text check (length(detail) <= 10000),
+  ctx text check (length(ctx) <= 300),
+  route text check (length(route) <= 500),
+  data jsonb check (data is null or (jsonb_typeof(data) = 'object' and pg_column_size(data) <= 50000)),
+  n int not null default 1 check (n >= 1),
+  first_at timestamptz not null,
+  last_at timestamptz not null,
+  times jsonb not null default '[]'::jsonb check (jsonb_typeof(times) = 'array' and jsonb_array_length(times) <= 50),
+  app_version text check (length(app_version) <= 40),
+  mode text check (length(mode) <= 20),
+  user_agent text check (length(user_agent) <= 500),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, device_id, entry_id)
+);
+create index if not exists error_reports_last_idx on public.error_reports (user_id, last_at desc);
+alter table public.error_reports enable row level security;
+drop policy if exists "error_reports_select_own" on public.error_reports;
+drop policy if exists "error_reports_insert_own" on public.error_reports;
+drop policy if exists "error_reports_update_own" on public.error_reports;
+drop policy if exists "error_reports_delete_own" on public.error_reports;
+create policy "error_reports_select_own" on public.error_reports for select to authenticated using (auth.uid() = user_id);
+create policy "error_reports_insert_own" on public.error_reports for insert to authenticated with check (auth.uid() = user_id);
+create policy "error_reports_update_own" on public.error_reports for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "error_reports_delete_own" on public.error_reports for delete to authenticated using (auth.uid() = user_id);
+
 -- Auth > Providers > Email: keep "Enable Email provider" on. For the 6-digit code flow, edit
 -- Auth > Email Templates > Magic Link and put {{ .Token }} in the body (otherwise only a link is sent).
 

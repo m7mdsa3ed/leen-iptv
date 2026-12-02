@@ -45,4 +45,12 @@ export interface SyncBackend {
   presenceGet(c: SyncConfig, s: SyncSession): Promise<PlaybackPresence[]>
   presenceRemove(c: SyncConfig, s: SyncSession, deviceId: string, itemId: string): Promise<unknown>
   presencePrune(c: SyncConfig, s: SyncSession, before: string): Promise<unknown>
+  /** error log upload (server table error_reports): upsert this device's rows, drop own rows last seen before `before` */
+  errorsPut(c: SyncConfig, s: SyncSession, rows: ErrorReport[]): Promise<unknown>
+  errorsPrune(c: SyncConfig, s: SyncSession, before: string): Promise<unknown>
+}
+/** One error-log entry as stored in error_reports (see src/lib/sync/errors-pure.ts). */
+export type ErrorReport = {
+  device_id: string; entry_id: string; kind: string; level: string; msg: string; detail: string | null; ctx: string | null; route: string | null
+  data: Record<string, string> | null; n: number; first_at: string; last_at: string; times: string[]; app_version: string; mode: string; user_agent: string; updated_at: string
 }

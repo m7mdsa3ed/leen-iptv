@@ -3,7 +3,8 @@ import { del, get, set } from "idb-keyval"
 import pkg from "../../package.json"
 import { addError, consoleMessage, describeError, errorFacts, mergeErrors, type ErrEntry, type ErrKind, type ErrLevel, type FactsIn } from "./errlog-pure"
 
-/* The error log: every error and swallowed failure in the app, device-local (IndexedDB `leen-errors`, never synced), newest first,
+/* The error log: every error and swallowed failure in the app, kept on the device (IndexedDB `leen-errors`; signed-in devices also copy it
+   to the Supabase table error_reports, sync/errors.ts, Settings > Logs switch), newest first,
    500 rows / 30 days, repeats counted on one row (with their last 20 times), secrets redacted before they are kept (errlog-pure.ts).
    Settings > Logs lists it, `#/log/<id>` shows one entry. */
 const KEY = "leen-errors"
