@@ -65,6 +65,39 @@ export type Merged = {
   groups: Record<Kind, string[]>
 }
 
+/** A Map<string, Item> that reads through to `base` and stores only its own writes: a re-apply of a few titles no longer clones the
+ *  whole catalog's byId (115k entries = ~20 ms here, ~150 ms on a TV per poster batch). It is a real Map subclass (instanceof, get, has,
+ *  set, delete, size and iteration all work), so callers need no change. Layering onto another ItemMap folds its writes into this one
+ *  (the parent's own map holds only what changed), so the read-through chain never grows. */
+export class ItemMap extends Map<string, Item> {
+  private src: Map<string, Item>
+  private own: Map<string, Item | null> // null = deleted here (tombstone)
+  constructor(src: Map<string, Item>) {
+    super()
+    if (src instanceof ItemMap) {
+      this.src = src.src
+      this.own = new Map(src.own)
+      return
+    }
+    this.src = src
+    this.own = new Map()
+  }
+  override get(k: string): Item | undefined { const v = this.own.get(k); return v === undefined ? this.src.get(k) : v ?? undefined }
+  override has(k: string): boolean { const v = this.own.get(k); return v === undefined ? this.src.has(k) : v !== null }
+  override set(k: string, v: Item): this { this.own.set(k, v); return this }
+  override delete(k: string): boolean { const had = this.has(k); if (had) this.own.set(k, null); return had }
+  override clear(): void { this.own = new Map(); for (const k of this.src.keys()) this.own.set(k, null) }
+  override get size(): number { let n = this.src.size; for (const [k, v] of this.own) { const inSrc = this.src.has(k); if (v === null) { if (inSrc) n-- } else if (!inSrc) n++ } return n }
+  override *entries(): MapIterator<[string, Item]> {
+    for (const [k, v] of this.src) { const o = this.own.get(k); if (o === undefined) yield [k, v]; else if (o !== null) yield [k, o] }
+    for (const [k, v] of this.own) if (v !== undefined && v !== null && !this.src.has(k)) yield [k, v]
+  }
+  override *[Symbol.iterator](): MapIterator<[string, Item]> { yield* this.entries() }
+  override *values(): MapIterator<Item> { for (const [, v] of this.entries()) yield v }
+  override *keys(): MapIterator<string> { for (const [k] of this.entries()) yield k }
+  override forEach(cb: (v: Item, k: string, m: Map<string, Item>) => void, thisArg?: unknown): void { for (const [k, v] of this.entries()) cb.call(thisArg, v, k, this) }
+}
+
 const keyCache = new WeakMap<Item, string | null>() // raw cached items are never mutated, so the key is stable
 const keyOf = (raw: Item) => { let k = keyCache.get(raw); if (k === undefined) keyCache.set(raw, (k = dedupeKey(raw))); return k }
 
@@ -95,7 +128,8 @@ function* mergeCore(parts: MergePart[], opts: GroupOpts, every: number): Generat
   const primaryOf = new Map<string, Item>()
   const names: Record<Kind, Map<string, string>> = { live: new Map(), movie: new Map(), series: new Map() }
   const seen = new Map<string, number[]>() // key -> every primary with it, index order
-  const byYear = new Map<string, number[]>() // key \0 year -> primaries whose years include it, index order
+  // key -> year -> primaries whose years include it (one Map per key: no "key\0year" string hashed on every lookup)
+  const byYear = new Map<string, Map<string, number[]>>()
   const noYear = new Map<string, number[]>() // key -> primaries with no year yet, index order
   let count = 0
   for (const part of parts) {
@@ -121,7 +155,7 @@ function* mergeCore(parts: MergePart[], opts: GroupOpts, every: number): Generat
         if (live) at = all[0] // variants live side by side in one source
         else if (!year) at = pick(all)
         else {
-          const a = pick(byYear.get(k + "\0" + year)), b = pick(noYear.get(k))
+          const a = pick(byYear.get(k)?.get(year)), b = pick(noYear.get(k))
           at = a === undefined ? b : b === undefined ? a : Math.min(a, b)
         }
       }
@@ -134,9 +168,10 @@ function* mergeCore(parts: MergePart[], opts: GroupOpts, every: number): Generat
           if (!s.has(year)) {
             if (!s.size) { const l = noYear.get(k)!; l.splice(l.indexOf(at), 1) }
             s.add(year)
-            const yk = k + "\0" + year, l = byYear.get(yk)
+            const m = byYear.get(k), l = m?.get(year)
             if (l) insertSorted(l, at)
-            else byYear.set(yk, [at])
+            else if (m) m.set(year, [at])
+            else byYear.set(k, new Map([[year, [at]]]))
           }
         }
         if (!live && src[at] === pid && !catsOf(np).includes(it.group)) np.cats = [...catsOf(np), it.group]
@@ -148,9 +183,16 @@ function* mergeCore(parts: MergePart[], opts: GroupOpts, every: number): Generat
       if (all) all.push(n)
       else seen.set(k, [n])
       if (!live) {
-        const yk = year ? k + "\0" + year : k, map = year ? byYear : noYear, l = map.get(yk)
-        if (l) l.push(n)
-        else map.set(yk, [n])
+        if (year) {
+          const m = byYear.get(k), l = m?.get(year)
+          if (l) l.push(n)
+          else if (m) m.set(year, [n])
+          else byYear.set(k, new Map([[year, [n]]]))
+        } else {
+          const l = noYear.get(k)
+          if (l) l.push(n)
+          else noYear.set(k, [n])
+        }
       }
       items.push(it); src.push(pid); py.push(year || undefined)
     }
@@ -170,12 +212,14 @@ export function mergeSources(parts: MergePart[], opts: GroupOpts = {}): Merged {
 }
 
 /** mergeSources in slices: gives the main thread back every `yieldEvery` items (setTimeout, Chrome 94 has no scheduler.yield).
+    `yieldNow` (optional) is polled between slices: while it is true the merge waits another turn (a D-pad key arrived: let it be handled first).
     Rejects with an Error named "AbortError" once `abort.aborted` is true (checked at each slice). Same result as mergeSources. */
-export async function mergeSourcesAsync(parts: MergePart[], opts: GroupOpts = {}, yieldEvery = 4000, abort?: { readonly aborted: boolean }): Promise<Merged> {
+export async function mergeSourcesAsync(parts: MergePart[], opts: GroupOpts = {}, yieldEvery = 4000, abort?: { readonly aborted: boolean }, yieldNow?: () => boolean): Promise<Merged> {
   const run = mergeCore(parts, opts, Math.max(1, yieldEvery))
   for (let r = run.next(); ; r = run.next()) {
     if (r.done) return r.value
     await new Promise((res) => setTimeout(res, 0))
+    while (yieldNow?.() && !abort?.aborted) await new Promise((res) => setTimeout(res, 0)) // a key is being handled: give way until it is done
     if (abort?.aborted) { const e = new Error("merge aborted"); e.name = "AbortError"; throw e }
   }
 }
@@ -263,8 +307,8 @@ export function applyMatches(m: Merged, matches: Record<string, MetaMatch> | und
   const items = opts?.owned ? m.items : new Array<Item>(m.items.length)
   m.items.forEach((i, n) => { const f = fix(i); if (f !== i) changed = true; items[n] = f })
   if (!changed) return m
-  const byId = opts?.owned ? m.byId : new Map(m.byId)
-  const primaryOf = opts?.owned ? m.primaryOf : new Map(m.primaryOf)
+  const byId = opts?.owned ? m.byId : new ItemMap(m.byId)
+  const primaryOf = opts?.owned ? m.primaryOf : new ItemMap(m.primaryOf)
   const byKind: Record<Kind, Item[]> = { live: m.byKind.live, movie: [], series: [] } // live is never matched
   for (const i of items) {
     if (i.kind === "live") continue
@@ -280,19 +324,20 @@ function applySome(m: Merged, matches: Record<string, MetaMatch> | undefined, fo
   const at = new Set<number>()
   for (const k of keys) for (const n of index.get(k) ?? []) at.add(n)
   let items = m.items, byId = m.byId, primaryOf = m.primaryOf
-  const kinds = new Set<Kind>()
+  const replaced = new Map<Item, Item>() // old item -> its new version: byKind follows by identity, no full rescan
   for (const n of at) {
     const f = fix(from[n])
     if (f === items[n]) continue
-    if (!kinds.size && !owned) { items = items.slice(); byId = new Map(byId); primaryOf = new Map(primaryOf) }
-    kinds.add(f.kind)
+    if (!replaced.size && !owned) { items = items.slice(); byId = new ItemMap(byId); primaryOf = new ItemMap(primaryOf) }
+    replaced.set(items[n], f)
     items[n] = f
     byId.set(f.id, f)
     for (const a of f.alts ?? []) { byId.set(a.id, a); primaryOf.set(a.id, f) }
   }
-  if (!kinds.size) return m
+  if (!replaced.size) return m
   const byKind = { ...m.byKind }
-  for (const k of kinds) byKind[k] = []
-  for (const i of items) if (kinds.has(i.kind)) byKind[i.kind].push(i)
+  const kinds = new Set<Kind>()
+  for (const f of replaced.values()) kinds.add(f.kind)
+  for (const k of kinds) byKind[k] = m.byKind[k].map((i) => replaced.get(i) ?? i)
   return { ...m, items, byId, primaryOf, byKind }
 }

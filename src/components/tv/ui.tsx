@@ -164,6 +164,21 @@ const tileSize = (u?: string, w?: number) => {
 
 /** 200px margin: a tile starts loading shortly before it scrolls in, so it is never seen empty, but a rail 3 screens down costs nothing. */
 const LAZY_ROOT = { rootMargin: "200px" }
+/** One observer for every tile (a Home paints 150+ cards, and one IntersectionObserver each costs the TV a lot on mount): the element
+ *  carries its callback as `data-lazy`, the observer fires it once when the tile comes near the viewport, then stops watching it. */
+type LazyCb = () => void
+const lazyCbs = new WeakMap<Element, LazyCb>()
+let lazyIO: IntersectionObserver | null = null
+const lazyFor = () => lazyIO ??= new IntersectionObserver((es) => {
+  for (const e of es) { if (!e.isIntersecting) continue; const cb = lazyCbs.get(e.target); if (cb) { lazyCbs.delete(e.target); lazyIO!.unobserve(e.target); cb() } }
+}, LAZY_ROOT)
+function watchLazy(el: Element, cb: LazyCb) {
+  if (typeof IntersectionObserver === "undefined") return cb(), () => {} // Chromium 94 has it; a host without it just loads eagerly
+  lazyCbs.set(el, cb)
+  const io = lazyFor()
+  io.observe(el)
+  return () => { lazyCbs.delete(el); io.unobserve(el) }
+}
 
 /** Channel logo / poster: `logo`, then `logoAlt` when that link is dead, then a name tile.
     The <img> is always rendered (it holds the frame the caller sized), but it gets no `src` until it is near the viewport: an <img>
@@ -173,16 +188,13 @@ export function Logo({ item, className, w }: { item: Item; className?: string; w
   const [seen, setSeen] = useState(false)
   const box = useRef<HTMLImageElement>(null)
   useEffect(() => { setN(0) }, [item.logo, item.logoAlt])
+  // a card asks for a card-sized copy through the local proxy (server/image.mjs); the full-size link stays as the fallback
+  const src = [tileSize(item.logo, w), item.logo, item.logoAlt].filter((u, i, a) => u && a.indexOf(u) === i)[n]
   useEffect(() => {
     const el = box.current
     if (seen || !el) return
-    if (typeof IntersectionObserver === "undefined") { setSeen(true); return } // Chromium 94 has it; a host without it just loads eagerly
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect() } }, LAZY_ROOT)
-    io.observe(el)
-    return () => io.disconnect()
-  }, [seen])
-  // a card asks for a card-sized copy through the local proxy (server/image.mjs); the full-size link stays as the fallback
-  const src = [tileSize(item.logo, w), item.logo, item.logoAlt].filter((u, i, a) => u && a.indexOf(u) === i)[n]
+    return watchLazy(el, () => setSeen(true))
+  }, [seen, src]) // src: the <img> is keyed by src, so a fallback link mounts a new element to watch
   if (!src) return <NameTile item={item} className={className} />
   return <img ref={box} key={src} src={seen ? src : undefined} alt="" loading="lazy" decoding="async" onError={() => setN(n + 1)} className={cn("object-contain", className)} />
 }

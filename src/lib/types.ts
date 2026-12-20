@@ -60,6 +60,7 @@ export interface Source {
   localServer?: string // Jellyfin: address on the home network (`server` stays the ACTIVE one)
   remoteServer?: string // Jellyfin / Plex: address reachable over the internet (public domain, Tailscale...); Plex also mirrors it into conns
   enabled?: boolean // default true
+  vodExt?: "mp4" | "mkv" | "ts" // Xtream: movies/episodes asked for in this format instead of the one the panel lists (unset = listed)
   color?: string // hex; default per type
   label?: string // short chip text; default per type
 }

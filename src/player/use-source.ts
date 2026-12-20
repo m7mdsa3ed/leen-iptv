@@ -7,7 +7,8 @@ import type { StreamQ } from "@/lib/quality"
 import { plexDirectUrl, plexStreamUrl, plexSubtitle, plexTracks } from "@/lib/plex"
 import { jellyfinStreamUrl, jellyfinSubtitle, jellyfinTracks } from "@/lib/jellyfin"
 import type { SrvTrack } from "@/lib/plex-pure"
-import { xtreamShiftUrl, xtreamUrl } from "@/lib/xtream"
+import { vodExt, withVodExt, xtreamShiftUrl, xtreamUrl } from "@/lib/xtream"
+import { fileUrl } from "./engine-pure"
 
 /** Audio / subtitle picked on a media server (its own track ids). */
 export type Picked = { audio?: number; sub?: number }
@@ -54,17 +55,22 @@ export function useSource(item: Item, q: StreamQ, picked: Picked, shift?: Shift 
 
   const burn = { audio: picked.audio, sub: text ? undefined : picked.sub } // a text subtitle is a sidecar, never burned in
   const [noFile, setNoFile] = useState("") // item whose Plex file the <video> refused
+  const [asFile, setAsFile] = useState("") // Xtream VOD whose playlist hls.js gave up on: played as <id>.mp4
   const file = plex && noFile !== item.id ? plexDirectUrl(plex, item, q, burn) : undefined
   const shifted = live && shift?.id === item.id && src?.type === "xtream" && item.sid ? shift : null
-  const raw = shifted ? xtreamShiftUrl(src!, item.sid!, shifted.start, shifted.minutes)
-    : item.url ?? file ?? (plex ? plexStreamUrl(plex, item, q, burn) : jf ? jellyfinStreamUrl(jf, item, q, burn) : xtreamUrl(src!, live ? "live" : "movie", item.sid!, live ? settings.liveExt : item.ext || "mp4"))
+  const xvod = src?.type === "xtream" && !live
+  const raw0 = shifted ? xtreamShiftUrl(src!, item.sid!, shifted.start, shifted.minutes)
+    : (xvod && item.url ? withVodExt(src!, item.url) : item.url) ?? file ?? (plex ? plexStreamUrl(plex, item, q, burn) : jf ? jellyfinStreamUrl(jf, item, q, burn) : xtreamUrl(src!, live ? "live" : "movie", item.sid!, live ? settings.liveExt : vodExt(src!, item.ext)))
+  const asMp4 = xvod ? fileUrl(raw0) : null
+  const raw = asMp4 && asFile === item.id ? asMp4 : raw0
   const [proxied, setProxied] = useState("") // raw URL whose direct manifest failed
   const direct = mediaServer && !mixed(raw) && !settings.proxyStreams && proxied !== raw
   const url = direct ? raw : mediaServer && mixed(raw) ? px(raw, settings.proxy) : pxStream(raw, settings)
 
   return {
-    live, src, plex, jf, mediaServer, raw, url, direct, tracks, tracksReady: srv.id === item.id, sidecar, shifted: !!shifted,
+    live, src, plex, jf, mediaServer, raw, url, direct, filed: raw !== raw0, tracks, tracksReady: srv.id === item.id, sidecar, shifted: !!shifted,
     toProxy: () => setProxied(raw),
     fallback: file ? () => setNoFile(item.id) : undefined,
+    toFile: asMp4 && asFile !== item.id ? () => setAsFile(item.id) : undefined,
   }
 }

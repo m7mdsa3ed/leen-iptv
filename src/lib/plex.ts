@@ -71,7 +71,7 @@ export async function plexServers(token: string): Promise<PlexServer[]> {
 }
 
 const reach = async (uri: string, token: string, ms = 5000) => {
-  await plexFetch(plexUrl(uri, "/identity", {}, token), proxy(), { headers: JSON_H }, ms)
+  await plexFetch(plexUrl(uri, "/identity", {}, token), proxy(), { headers: JSON_H }, ms, { probe: true }) // callers log a miss once, with the server's name
   return uri.replace(/\/+$/, "")
 }
 const noRoute = (name: string, mode: ConnMode) => t(mode === "local" ? "errors.plex.noRouteLocal" : mode === "norelay" ? "errors.plex.noRouteNoRelay" : "errors.plex.noRouteAny", { name })
@@ -84,8 +84,9 @@ export async function pickConnection(s: PlexServer, mode: ConnMode = "auto"): Pr
   throw new Error(noRoute(s.name, mode))
 }
 
-/** Make sure the source's address works: saved one first, then the other addresses the mode allows; the winner is saved. Returns the source to use. */
-export async function ensureConnection(s: Source, force = false): Promise<Source> {
+/** Make sure the source's address works: saved one first, then the other addresses the mode allows; the winner is saved. Returns the source to use.
+    `quiet`: no warning per address that misses (the background re-check of a server already known to be down). */
+export async function ensureConnection(s: Source, force = false, quiet = false): Promise<Source> {
   const mode = plexMode(s.connMode)
   const conns = s.conns ?? []
   const cur = (s.server ?? "").replace(/\/+$/, "")
@@ -97,7 +98,7 @@ export async function ensureConnection(s: Source, force = false): Promise<Source
       const uri = await reach(c.uri, s.token ?? "")
       if (uri !== cur) useApp.getState().updateSource(s.id, { server: uri })
       return { ...s, server: uri }
-    } catch (e) { logError(e, { level: "warn", ctx: `Plex ${s.name}: ${c.uri} did not answer` }) } // next
+    } catch (e) { if (!quiet) logError(e, { level: "warn", ctx: `Plex ${s.name}: ${c.uri} did not answer` }) } // next
   }
   throw new Error(noRoute(s.name, mode))
 }

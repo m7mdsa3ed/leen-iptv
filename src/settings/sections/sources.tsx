@@ -17,6 +17,9 @@ import { accountInfo } from "@/lib/xtream"
 import { SOURCE_SWATCHES, withMeta } from "@/lib/sources"
 import { SourceMark } from "@/components/source/SourceMark"
 
+type VodFormat = "listed" | NonNullable<Source["vodExt"]>
+const VOD_FORMATS: VodFormat[] = ["listed", "mp4", "mkv", "ts"]
+
 /** Xtream only: account status, expiry date and connections in use, read live from the panel each time the card shows. */
 function XtreamAccount({ id }: { id: string }) {
   const t = useT()
@@ -266,6 +269,12 @@ export default function SourcesSection() {
             {s.type === "plex" && <PlexConnection id={s.id} />}
             {s.type === "jellyfin" && <JellyfinConnection id={s.id} />}
             {s.type === "xtream" && s.enabled && <XtreamAccount id={s.id} />}
+            {s.type === "xtream" && (
+              <Row label={t("settings.sources.vodFormat")} description={t("settings.sources.vodFormat.desc")} stack>
+                <Segmented<VodFormat> label={t("settings.sources.vodFormat")} value={s.vodExt ?? "listed"} onChange={(v) => updateSource(s.id, { vodExt: v === "listed" ? undefined : v })}
+                  options={VOD_FORMATS.map((v) => ({ value: v, label: v === "listed" ? t("settings.sources.vodFormat.listed") : v }))} />
+              </Row>
+            )}
             <EditConnection id={s.id} />
             <Field label={t("settings.sources.name")} value={s.name} onChange={(v) => v.trim() && updateSource(s.id, { name: v })} error={s.name.trim() ? undefined : t("settings.sources.nameEmpty")} />
             <Row label={t("settings.sources.color")} stack><Swatches label={t("settings.sources.color")} value={s.color} colors={SOURCE_SWATCHES} onChange={(c) => updateSource(s.id, { color: c })} /></Row>

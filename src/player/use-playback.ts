@@ -10,7 +10,7 @@ import { rate } from "@/lib/quality"
 import { t as tn } from "@/lib/i18n"
 import type { Item, Source } from "@/lib/types"
 import { attach, release, type Stream, type Track } from "./engine"
-import { engineToLoad, failAction, HANDOFF_MS, MAX_AUTO, mpegtsAction, nativeAction, watchdogMs, ZAP_DELAY, type Fail } from "./engine-pure"
+import { bustUrl, engineToLoad, failAction, fileAction, HANDOFF_MS, MAX_AUTO, mpegtsAction, nativeAction, watchdogMs, ZAP_DELAY, type Fail } from "./engine-pure"
 import { audioLabel, type Stats } from "./stats"
 
 export type { Track }
@@ -30,7 +30,7 @@ const say = (f: Fail) => (f.why === "http" ? statusMsg(f.code) : f.why === "cors
  * Playback of one item in `vref`: attaches the engine for the current URL and keeps it alive (watchdog, retries, back online / app in front),
  * reports buffering / errors / tracks, and samples connection quality every 2 s. Used by the player and by every Multiview tile.
  */
-export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item: Item; live: boolean; raw: string; url: string; direct: boolean; toProxy: () => void; src?: Source | null; fallback?: () => void }) {
+export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item: Item; live: boolean; raw: string; url: string; direct: boolean; toProxy: () => void; src?: Source | null; fallback?: () => void; toFile?: () => void; filed?: boolean }) {
   const { vref, item, live, raw, url, direct, src } = o
   const proxy = useApp((s) => s.settings.proxy)
   const [eng, setEng] = useState(loadedEngines) // hls.js / mpegts.js each arrive on the first playback that needs them (spinner meanwhile)
@@ -52,6 +52,7 @@ export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item:
   const stalls = useRef<number[]>([]) // rebuffer times in the last minute
   const aud = useRef<{ codec?: string; ch?: number }>({})
   const meas = useRef({ stallTotal: 0, errTotal: 0, attachAt: 0, startupMs: undefined as number | undefined }) // read by the watch history
+  const logAs = useRef<{ shown: string; msg: string; conns?: string } | null>(null) // the next err as the log stores it: one message per kind of failure, the connection count as a fact
   const cb = useRef(o) // latest callbacks for the engine events
   cb.current = o
 
@@ -62,23 +63,35 @@ export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item:
   useEffect(() => {
     if (!err) return
     meas.current.errTotal++
-    const v = vref.current
-    logError(err, { kind: "playback", ctx: item.name, data: { item: item.id, kind: item.kind, live, engine: engineName(), url: raw, played: url !== raw ? url : undefined, mediaError: v?.error ? `${v.error.code} ${v.error.message || ""}`.trim() : undefined, retries: auto.current, position: v && isFinite(v.currentTime) ? Math.round(v.currentTime) + " s" : undefined } })
+    const v = vref.current, l = logAs.current?.shown === err ? logAs.current : null
+    logAs.current = null
+    logError(l?.msg ?? err, { kind: "playback", ctx: item.name, data: { conns: l?.conns, item: item.id, kind: item.kind, live, engine: engineName(), url: raw, played: url !== raw ? url : undefined, mediaError: v?.error ? `${v.error.code} ${v.error.message || ""}`.trim() : undefined, retries: auto.current, position: v && isFinite(v.currentTime) ? Math.round(v.currentTime) + " s" : undefined } })
   }, [err]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Final error, after the automatic retries (failAction). A refused stream on an Xtream account at its connection limit gets the real reason. */
-  const fail = (f: Fail) => {
+  const fail = (f: Fail, fromHls = false) => {
     const a = failAction(f, auto.current)
     if (a.do === "retry") { auto.current++; return later(a.ms) }
+    if (fromHls && fileAction(f, { live, canFile: !!cb.current.toFile })) {
+      logError(`hls.js gave up (${f.why}): trying the file`, { kind: "playback", level: "warn", ctx: item.name, data: { engine: "hls.js", url: raw } })
+      return cb.current.toFile!()
+    }
     const g = gen.current, msg = say(f)
     if (!f.account || src?.type !== "xtream") return setErr(msg)
-    // asked fresh (maxAge 0): the count right after the refusal is the message
-    void connInfo(src, proxy, 0).then((c) => { if (g === gen.current) setErr(c && c.act >= c.max ? tn("errors.maxConn", { act: c.act, max: c.max }) : msg) })
+    // asked fresh (maxAge 0): the count right after the refusal is the message; a live 403 / no start shows it even below the limit
+    const count = live && ((f.why === "http" && f.code === 403) || f.why === "stuck")
+    void connInfo(src, proxy, 0).then((c) => {
+      if (g !== gen.current) return
+      const shown = c && c.act >= c.max ? tn("errors.maxConn", { act: c.act, max: c.max }) : c && count ? `${msg} ${tn("errors.connsInUse", { act: c.act, max: c.max })}` : msg
+      logAs.current = { shown, msg, conns: c ? `${c.act}/${c.max}` : undefined }
+      setErr(shown)
+    })
   }
   const later = (ms: number) => { timers.current.push(window.setTimeout(() => setRetryN((n) => n + 1), ms)) }
   const engineName = () => (hls.current ? "hls.js" : stream.current?.mp ? "mpegts.js" : "native")
 
   const first = useRef(true)
+  const lastUrl = useRef("") // the URL attached last: attaching it again is a retry
   useEffect(() => {
     if (need) return
     const v = vref.current!
@@ -87,11 +100,14 @@ export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item:
     aud.current = {}; stalls.current = []; played.current = false
     meas.current.attachAt = Date.now(); meas.current.startupMs = undefined
     const live_ = () => g === gen.current
+    const again = lastUrl.current === url
+    lastUrl.current = url
+    const at = again && src?.type === "xtream" ? bustUrl(url, raw, Date.now()) : url // a retry never follows a cached redirect to an expired session (502 until the app restarts)
     const start = () => {
-      const s = attach(v, eng, { url, raw, live, direct, viaHls: viaHls === url, name: item.name }, {
+      const s = attach(v, eng, { url: at, raw, live, direct, viaHls: viaHls === url, name: item.name }, {
         tracks: (t) => { if (!live_()) return; if (t.audio) setAudio(t.audio); if (t.subs) setSubs(t.subs) },
         codec: (c) => { aud.current = c },
-        fatal: (f) => live_() && fail(f),
+        fatal: (f) => live_() && fail(f, true),
         proxy: () => live_() && cb.current.toProxy(),
         mpegtsError: (code) => {
           if (!live_()) return
@@ -161,13 +177,13 @@ export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item:
       const g = gen.current, code = vref.current?.error?.code, usedHls = !!hls.current
       const decide = (hlsOk: boolean) => {
         if (g !== gen.current) return
-        const a = nativeAction({ fallback: !!cb.current.fallback, live, usedHls, triedHls: viaHls === url, hlsOk, code })
+        const a = nativeAction({ fallback: !!cb.current.fallback, live, usedHls, triedHls: viaHls === url || !!cb.current.filed, hlsOk, code }) // the file fallback came from a failed playlist: no hls.js try back
         if (a.do === "fallback") cb.current.fallback!()
         else if (a.do === "hls") setViaHls(url)
         else fail(a.fail)
       }
       // a native VOD may never have needed hls.js: load it now to know whether the hls.js retry is possible
-      if (eng.Hls || cb.current.fallback || live || usedHls || viaHls === url) decide(!!eng.Hls?.isSupported())
+      if (eng.Hls || cb.current.fallback || live || usedHls || viaHls === url || cb.current.filed) decide(!!eng.Hls?.isSupported())
       else void loadHls().then((H) => decide(H.isSupported()), () => decide(false))
     },
   }

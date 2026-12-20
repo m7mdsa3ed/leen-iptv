@@ -4,13 +4,14 @@ import { useApp } from "@/lib/store"
 import { useCatalog } from "@/lib/catalog"
 import type { Item } from "@/lib/types"
 import { DEFAULT_CFG, forceTmdb, PROVIDERS, tmdbSearch } from "./providers"
-import { cleanTitle, matchId, norm } from "./title"
+import { cleanTitle, matchId, norm, tmdbId } from "./title"
 import { cached, forget, META_TTL, scheduleCachePrune } from "./cache"
 import type { EpisodeMeta, Ids, Meta, PersonInfo, PersonRef, Provider, ProviderCfg, Query, SimilarRef } from "./types"
 import { matchKeyCached } from "@/lib/merge-pure"
 import { applyPart, emptyMeta, isEmptyMeta, personKey, seasonKey } from "./vault-pure"
 import { forgetVault, personGet, personPut, seasonGet, seasonPut, vaultGet, vaultPut } from "./vault"
 import { logError, logQuiet } from "../errlog"
+import { HttpError } from "../net"
 
 
 /** Saved config merged with the registry: unknown ids dropped, new providers appended (disabled). */
@@ -181,7 +182,8 @@ export function useMeta(item: Item | undefined, xtream: Record<string, unknown> 
 }
 
 /** Provider episodes of one season (by TMDB id), cached for META_TTL (30 days); `rev` changes = load again (after a refresh). null until loaded, or when no provider can tell. */
-export function useSeasonMeta(tmdb: string | undefined, season: number | null, rev = 0) {
+export function useSeasonMeta(tmdbRaw: string | undefined, season: number | null, rev = 0) {
+  const tmdb = tmdbId(tmdbRaw) // panels send tmdb_id "0" for unknown titles
   const saved = useApp((s) => s.settings.meta)
   const cfgs = useMemo(() => normalizeCfg(saved), [saved])
   const cfg = useMemo(() => cfgs.find((c) => c.enabled && c.key && PROVIDERS.find((p) => p.id === c.id)?.season), [cfgs])
@@ -201,7 +203,10 @@ export function useSeasonMeta(tmdb: string | undefined, season: number | null, r
       const shared = rev ? null : await seasonGet(vk) // the merged season every device shares
       if (shared) return shared.eps
       if (!p || !cfg) return [] // no provider on this device: show the panel's own episodes
-      const r = (await p.season!(tmdb, season, cfg)) ?? []
+      // a season TMDB does not have (numbering differs): cached as empty (re-checked daily), never shared
+      const got = await p.season!(tmdb, season, cfg).catch((e: unknown) => { if (e instanceof HttpError && e.status === 404) return undefined; throw e })
+      if (got === undefined) return []
+      const r = got ?? []
       seasonPut(vk, r, airing(r)) // a season still airing replaces its row now, so everyone sees the new episodes
       return r
     }

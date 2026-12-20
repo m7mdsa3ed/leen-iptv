@@ -42,7 +42,10 @@ function Row({ title, onSeeAll, children }: { title: string; onSeeAll?: () => vo
 
 type Flags = ReturnType<typeof useCardFlags>
 function CardRow({ r, open, flags, left }: { r: HomeRail; open: (i: Item, from?: Item[]) => void; flags: Flags; left: (i: Item) => string | undefined }) {
-  const onOpen = useCallback((i: Item) => open(i, r.items), [open, r.items])
+  // a stable callback (r.items read through a ref): a catalog re-apply rebuilds the rails, and every Card is memoised on its props
+  const items = useRef(r.items)
+  items.current = r.items
+  const onOpen = useCallback((i: Item) => open(i, items.current), [open])
   return (
     <Row title={r.title} onSeeAll={r.seeAll}>
       {r.items.map((i) => <Card key={i.id} item={i} variant={r.card ?? r.kind} pct={r.pct?.(i)} sub={r.pct ? left(i) : r.sub?.(i)} onOpen={onOpen} fav={flags.fav(i)} locked={flags.locked(i)} badge={flags.badge} />)}

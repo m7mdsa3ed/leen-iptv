@@ -47,8 +47,11 @@ export type HlsAct = { do: "proxy" } | { do: "restart" } | { do: "recover" } | {
     `parsed` = a manifest was read. 4xx never fixes itself, so it fails at once; a direct manifest that could not be fetched at all goes through the proxy once. */
 export function hlsAction(e: HlsErr, o: { tries: number; direct: boolean; parsed: boolean }): HlsAct {
   const http = !!e.code && e.code >= 400
+  // 502/503/504 = the gateway, not the title: retried like a network error once a manifest was read (startLoad refetches levels and fragments);
+  // a manifest that never loaded fails here and failAction re-attaches it (with a cache-busting query, use-playback)
+  const gateway = e.code === 502 || e.code === 503 || e.code === 504
   if (o.direct && e.type === "network" && !http && !o.parsed) return { do: "proxy" }
-  if (e.type === "network" && !http && o.tries < MAX_TRIES) return { do: "restart" }
+  if (e.type === "network" && (!http || (gateway && o.parsed)) && o.tries < MAX_TRIES) return { do: "restart" }
   if (e.type === "media" && o.tries < MAX_TRIES) return { do: "recover" }
   if (e.code === 403 && e.blocked) return { do: "fail", fail: { why: "blocked", host: e.blocked, account: false } } // Cloudflare, not the account
   if (http) return { do: "fail", fail: { why: "http", code: e.code!, account: true } }
@@ -60,6 +63,24 @@ export function mpegtsAction(code: number | undefined, tries: number): { do: "re
   if (code && code >= 400) return { do: "fail", fail: { why: "http", code, account: true } }
   if (tries < MAX_TRIES) return { do: "retry", ms: 1000 * (tries + 1) }
   return { do: "fail", fail: { why: "offline", account: true } }
+}
+
+/** `url` (the raw URL, or the proxy URL wrapping it) with a throwaway `_=<n>` on the raw URL: a retry never reuses a cached redirect to an expired session. */
+export function bustUrl(url: string, raw: string, n: number | string): string {
+  const busted = `${raw}${raw.includes("?") ? "&" : "?"}_=${n}`
+  if (url === raw) return busted
+  const enc = encodeURIComponent(raw)
+  return url.includes(enc) ? url.replace(enc, encodeURIComponent(busted)) : url.includes(raw) ? url.replace(raw, busted) : url
+}
+
+/** An Xtream VOD playlist (`/movie|series/<user>/<pass>/<id>.m3u8`) as the same id's file, or null for any other URL. */
+export const fileUrl = (raw: string): string | null => (/\/(movie|series)\/[^/]+\/[^/]+\/[^/?]+\.m3u8(\?|$)/i.test(raw) ? raw.replace(/\.m3u8(\?|$)/i, ".mp4$1") : null)
+
+/** hls.js gave up on an Xtream VOD playlist (after the automatic retries): try the same id as a file through the <video> once, the reverse of
+    `nativeAction`'s hls.js try (the panel's HLS remux can be broken while the file plays). Not for a refusal the file would get too (4xx) or a Cloudflare block. */
+export function fileAction(f: Fail, o: { live: boolean; canFile: boolean }): boolean {
+  if (!o.canFile || o.live || f.why === "blocked") return false
+  return !(f.why === "http" && f.code < 500)
 }
 
 /** The <video> failed natively: a media server's direct file falls back to its transcoder; a VOD URL gets one try through hls.js

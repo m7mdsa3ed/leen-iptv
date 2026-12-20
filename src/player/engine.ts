@@ -2,7 +2,7 @@ import type Hls from "hls.js"
 import type mpegts from "mpegts.js"
 import type { Engines } from "@/lib/engines"
 import { t as tn } from "@/lib/i18n"
-import { hlsAction, pickEngine, type EngineKind, type Fail } from "./engine-pure"
+import { hlsAction, isHlsUrl, pickEngine, type EngineKind, type Fail } from "./engine-pure"
 import { logError } from "@/lib/errlog"
 
 /** play() refused: autoplay policy (NotAllowedError, the viewer presses Play) or a newer load (AbortError, nothing wrong). Only the first is worth a line. */
@@ -37,7 +37,18 @@ export function attach(v: HTMLVideoElement, eng: Partial<Engines>, s: Spec, on: 
 
   if (kind === "hls" && Hls) {
     // bounded buffers: the back buffer defaults to Infinity, which an old TV runs out of memory on during a long live session
-    const h = new Hls({ maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: s.live ? 10 : 30, maxBufferSize: 30 * 1000 * 1000, enableWorker: true })
+    // playlists asked with no-cache headers, only through the proxy: it answers the CORS preflight a custom header needs, most panels do not
+    // (direct requests rely on the retry's cache-busting query instead)
+    const proxied = s.url !== s.raw && !s.url.startsWith(s.raw)
+    const xhrSetup = (xhr: XMLHttpRequest, u: string) => {
+      let plain = u
+      try { plain = decodeURIComponent(u) } catch { /* not encoded */ }
+      if (!isHlsUrl(plain)) return
+      if (!xhr.readyState) xhr.open("GET", u, true)
+      xhr.setRequestHeader("Cache-Control", "no-cache")
+      xhr.setRequestHeader("Pragma", "no-cache")
+    }
+    const h = new Hls({ maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: s.live ? 10 : 30, maxBufferSize: 30 * 1000 * 1000, enableWorker: true, ...(proxied ? { xhrSetup } : {}) })
     let tries = 0 // per outage: a buffered fragment resets it
     h.loadSource(s.url)
     h.attachMedia(v)

@@ -16,6 +16,13 @@ async function call<T>(s: Source, proxy: string, action = "", extra = ""): Promi
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
 type R = Record<string, string | number | undefined>
 
+/** The extension a movie/episode is asked for: the source's VOD format (Settings > Sources), else the one the panel listed. */
+export const vodExt = (s: Source, listed?: unknown) => s.vodExt ?? (String(listed ?? "") || "mp4")
+/** An Xtream VOD URL (`/movie|series/<user>/<pass>/<id>.<ext>`) in the source's VOD format; anything else (live, M3U links) unchanged.
+    Episode lists are cached with their URLs, so the player applies it again at play time. */
+export const withVodExt = (s: Source, url: string) =>
+  s.vodExt ? url.replace(/(\/(?:movie|series)\/[^/]+\/[^/]+\/[^/?.]+)\.[a-z0-9]+(\?|$)/i, `$1.${s.vodExt}$2`) : url
+
 export function xtreamUrl(s: Source, kind: "live" | "movie" | "series", sid: string, ext: string) {
   return `${base(s)}/${kind}/${encodeURIComponent(s.user!)}/${encodeURIComponent(s.pass!)}/${sid}.${ext}`
 }
@@ -116,7 +123,10 @@ export async function vodInfo(s: Source, proxy: string, sid: string) {
 /** Current and upcoming programme data, when the Xtream panel exposes its short EPG. */
 export async function xtreamShortEpg(s: Source, proxy: string, sid: string): Promise<R[]> {
   // the banner, the paused dock and the Info tab all ask for the playing channel: one request, kept 4 min (each refreshes every 5)
-  const r = await shared(`epg|${srcKey(s, proxy)}|${sid}`, 4 * 60_000, () => call<{ epg_listings?: R[] }>(s, proxy, "get_short_epg", `&stream_id=${encodeURIComponent(sid)}&limit=6`))
+  const r = await shared(`epg|${srcKey(s, proxy)}|${sid}`, 4 * 60_000, async () => {
+    const body = await (await fetchT(px(api(s, "get_short_epg", `&stream_id=${encodeURIComponent(sid)}&limit=6`), proxy))).text()
+    return (body.trim() ? JSON.parse(body) : {}) as { epg_listings?: R[] } // some panels answer an empty body for a channel without guide
+  })
   return arr<R>(r.epg_listings)
 }
 
@@ -126,7 +136,7 @@ export async function seriesInfo(s: Source, proxy: string, series: Item) {
   const bySeason = Array.isArray(r.episodes) ? { "1": r.episodes as R[] } : (r.episodes ?? {})
   for (const [season, list] of Object.entries(bySeason)) {
     for (const e of arr<R>(list)) {
-      const ext = String(e.container_extension || "mp4")
+      const ext = vodExt(s, e.container_extension)
       const info = (e.info ?? {}) as R
       const num = Number(e.episode_num) || 0
       eps.push({

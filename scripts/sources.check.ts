@@ -1,6 +1,6 @@
 // node scripts/sources.check.ts
 import assert from "node:assert/strict"
-import { applyMatches, buildMatchIndex, catsOf, dedupeKey, groupKey, liveKey, mergeSources, mergeSourcesAsync, versionTags, onlySource, srcOfId, type GroupOpts, type Merged } from "../src/lib/merge-pure.ts"
+import { applyMatches, buildMatchIndex, catsOf, dedupeKey, groupKey, ItemMap, liveKey, mergeSources, mergeSourcesAsync, versionTags, onlySource, srcOfId, type GroupOpts, type Merged } from "../src/lib/merge-pure.ts"
 import { cleanTitle, matchKeyOf } from "../src/lib/meta/title.ts"
 import type { Kind } from "../src/lib/types.ts"
 import { byAdded } from "../src/lib/browse-pure.ts"
@@ -212,5 +212,34 @@ const shape = (m: Merged) => ({
   const r = applyMatches(own, undefined, f2, { owned: true })
   assert.equal(r.items, own.items)
   assert.deepEqual(shape(r), shape(applyMatches(base, undefined, f2)))
+}
+// ItemMap: the copy-on-write map a re-apply puts in byId / primaryOf (no full clone of a 115k-entry map per poster batch)
+{
+  const mk = (id: string): Item => ({ id, kind: "movie", name: id, group: "g" })
+  const src = new Map([["a", mk("a")], ["b", mk("b")]])
+  const m = new ItemMap(src)
+  assert.ok(m instanceof Map, "a real Map subclass")
+  assert.equal(m.size, 2)
+  m.set("c", mk("c")); m.set("a", mk("a2")); m.delete("b")
+  assert.deepEqual([...m.keys()].sort(), ["a", "c"])
+  assert.equal(m.get("a")!.id, "a2")
+  assert.equal(m.get("b"), undefined); assert.equal(m.has("b"), false); assert.equal(m.has("a"), true)
+  assert.equal(m.size, 2)
+  assert.deepEqual([...m.values()].map((v) => v.id).sort(), ["a2", "c"])
+  assert.deepEqual([...m.entries()].map(([k, v]) => [k, v.id]).sort(), [["a", "a2"], ["c", "c"]])
+  let n = 0; m.forEach(() => n++); assert.equal(n, 2)
+  assert.equal(src.get("a")!.id, "a"); assert.equal(src.has("b"), true); assert.equal(src.has("c"), false, "the read-through base is never written")
+  // layering folds the parent's own writes into the child (the chain never grows)
+  const m2 = new ItemMap(m); m2.set("d", mk("d")); m2.delete("c")
+  assert.deepEqual([...m2.keys()].sort(), ["a", "d"]); assert.equal(m2.size, 2); assert.equal(m2.get("a")!.id, "a2")
+  assert.equal(m.get("c")!.id, "c", "a layer never changes its parent")
+  m2.clear(); assert.equal(m2.size, 0); assert.deepEqual([...m2.keys()], [])
+  // a re-applied catalogue still finds every untouched id and the changed one
+  const parts = [{ id: "a", items: [{ ...mk("a|movie|1"), name: "Dune (2021)" }, { ...mk("a|movie|2"), name: "Heat (1995)" }] }]
+  const merged = mergeSources(parts)
+  const re = applyMatches(merged, undefined, { "movie:dune:2021": { poster: "https://p/x.jpg" } })
+  assert.equal(re.byId.get("a|movie|2")!.name, "Heat (1995)")
+  assert.equal(re.byId.get("a|movie|1")!.logo, "https://p/x.jpg")
+  assert.equal(merged.byId.get("a|movie|1")!.logo, undefined, "the published catalogue is never mutated")
 }
 console.log("sources.check ok")

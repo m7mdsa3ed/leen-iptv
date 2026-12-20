@@ -1,6 +1,6 @@
 // node scripts/engine.check.ts - player engine decisions (src/player/engine-pure.ts)
 import assert from "node:assert/strict"
-import { engineToLoad, failAction, hlsAction, isHlsUrl, mpegtsAction, nativeAction, pickEngine } from "../src/player/engine-pure.ts"
+import { bustUrl, engineToLoad, failAction, fileAction, fileUrl, hlsAction, isHlsUrl, mpegtsAction, nativeAction, pickEngine } from "../src/player/engine-pure.ts"
 
 // engine choice: playlists -> hls.js, live TS -> mpegts.js, files -> native; a failed native URL retried through hls.js
 assert.equal(isHlsUrl("http://x/live/a/b/1.m3u8"), true)
@@ -43,6 +43,21 @@ assert.deepEqual(hlsAction({ type: "media" }, { tries: 3, direct: false, parsed:
 assert.deepEqual(hlsAction({ type: "network", code: 404 }, { tries: 0, direct: true, parsed: false }), { do: "fail", fail: { why: "http", code: 404, account: true } })
 assert.deepEqual(hlsAction({ type: "network", code: 403, blocked: "cdn.example" }, { tries: 0, direct: false, parsed: true }), { do: "fail", fail: { why: "blocked", host: "cdn.example", account: false } })
 
+// 502/503/504 = the gateway: restarted like a network error once a manifest was read; an unread manifest fails here and failAction re-attaches it
+const read = { direct: false, parsed: true }
+assert.deepEqual(hlsAction({ type: "network", code: 502 }, { ...read, tries: 0 }), { do: "restart" })
+assert.deepEqual(hlsAction({ type: "network", code: 503 }, { ...read, tries: 2 }), { do: "restart" })
+assert.deepEqual(hlsAction({ type: "network", code: 504 }, { ...read, tries: 3 }), { do: "fail", fail: { why: "http", code: 504, account: true } })
+assert.deepEqual(hlsAction({ type: "network", code: 502 }, { tries: 0, direct: true, parsed: false }), { do: "fail", fail: { why: "http", code: 502, account: true } }) // not "proxy": the server answered
+assert.deepEqual(failAction({ why: "http", code: 502, account: true }, 0), { do: "retry", ms: 2000 })
+assert.deepEqual(hlsAction({ type: "network", code: 500 }, { ...read, tries: 0 }), { do: "fail", fail: { why: "http", code: 500, account: true } })
+
+// a retry busts the raw URL, also inside a proxy URL
+assert.equal(bustUrl("http://x/series/u/p/1.m3u8", "http://x/series/u/p/1.m3u8", 7), "http://x/series/u/p/1.m3u8?_=7")
+assert.equal(bustUrl("http://x/play?id=1", "http://x/play?id=1", 7), "http://x/play?id=1&_=7")
+assert.equal(bustUrl(`/p?url=${encodeURIComponent("http://x/1.m3u8")}`, "http://x/1.m3u8", 7), `/p?url=${encodeURIComponent("http://x/1.m3u8?_=7")}`)
+assert.equal(bustUrl("https://px.example/?u=http://x/1.ts", "http://x/1.ts", 7), "https://px.example/?u=http://x/1.ts?_=7")
+
 // mpegts.js: growing retries, HTTP errors final
 assert.deepEqual(mpegtsAction(undefined, 0), { do: "retry", ms: 1000 })
 assert.deepEqual(mpegtsAction(undefined, 2), { do: "retry", ms: 3000 })
@@ -56,6 +71,23 @@ assert.deepEqual(nativeAction(base), { do: "hls" })
 assert.deepEqual(nativeAction({ ...base, triedHls: true, code: 4 }), { do: "fail", fail: { why: "format", account: true } })
 assert.deepEqual(nativeAction({ ...base, live: true, code: 3 }), { do: "fail", fail: { why: "corrupt", account: true } })
 assert.deepEqual(nativeAction({ ...base, usedHls: true }), { do: "fail", fail: { why: "cannot", account: true } })
+
+// hls.js gave up on an Xtream VOD playlist: the same id as .mp4 through the <video>, once; not live, not a 4xx refusal, not a Cloudflare block
+assert.equal(fileUrl("http://x/series/u/p/866009.m3u8"), "http://x/series/u/p/866009.mp4")
+assert.equal(fileUrl("http://x/movie/u/p/12.m3u8?t=1"), "http://x/movie/u/p/12.mp4?t=1")
+assert.equal(fileUrl("http://x/live/u/p/1.m3u8"), null)
+assert.equal(fileUrl("http://x/series/u/p/1.mp4"), null)
+assert.equal(fileUrl("http://plex/video/:/transcode/universal/start.m3u8"), null)
+const vod = { live: false, canFile: true }
+assert.equal(fileAction({ why: "decode", account: true }, vod), true)
+assert.equal(fileAction({ why: "cors", account: true }, vod), true)
+assert.equal(fileAction({ why: "http", code: 502, account: true }, vod), true)
+assert.equal(fileAction({ why: "http", code: 403, account: true }, vod), false)
+assert.equal(fileAction({ why: "http", code: 404, account: true }, vod), false)
+assert.equal(fileAction({ why: "blocked", host: "x", account: false }, vod), false)
+assert.equal(fileAction({ why: "decode", account: true }, { live: true, canFile: true }), false)
+assert.equal(fileAction({ why: "decode", account: true }, { live: false, canFile: false }), false) // already on the file
+assert.deepEqual(nativeAction({ ...base, triedHls: true, code: 4 }), { do: "fail", fail: { why: "format", account: true } }) // the file failed too: no hls.js round trip
 
 // a refused stream right after a switch is retried (the provider still counts the old connection); a missing title or a Cloudflare block is not
 assert.deepEqual(failAction({ why: "http", code: 403, account: true }, 0), { do: "retry", ms: 2000 })

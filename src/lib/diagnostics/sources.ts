@@ -11,7 +11,7 @@ import { allowedConns, connKind, plexMode, sortConns } from "@/lib/plex-pure"
 import { srcOfId } from "@/lib/merge-pure"
 import { useApp } from "@/lib/store"
 import type { Item, Source } from "@/lib/types"
-import { xtreamUrl } from "@/lib/xtream"
+import { vodExt, withVodExt, xtreamUrl } from "@/lib/xtream"
 import { hasProxy } from "./basic"
 import { httpSay, probe, say, type Probe } from "./probe"
 import { res, type Check, type Env, type GroupId, type Result, type Status } from "./types"
@@ -224,10 +224,10 @@ const isHlsUrl = (u: string) => /\.m3u8(\?|$)/i.test(u) || /[?&]output=m3u8/i.te
 const firstUri = (text: string) => text.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith("#"))
 
 function rawUrl(src: Source, item: Item, live: boolean): string {
-  if (item.url) return item.url
+  if (item.url) return src.type === "xtream" && !live ? withVodExt(src, item.url) : item.url
   if (src.type === "plex") return plexStreamUrl(src, item)
   if (src.type === "jellyfin") return jellyfinStreamUrl(src, item)
-  return xtreamUrl(src, live ? "live" : "movie", item.sid!, live ? settings().liveExt : item.ext || "mp4")
+  return xtreamUrl(src, live ? "live" : "movie", item.sid!, live ? settings().liveExt : vodExt(src, item.ext))
 }
 
 /** First manifest -> (variant) -> first segment. Reports manifest sanity, segment reachability, CORS and a rough bandwidth. */

@@ -10,7 +10,7 @@ import { ensureConnection, loadPlex, pingPlex, plexHistory } from "./plex"
 import { ensureJellyfinConnection, jellyfinHistory, loadJellyfin, pingJellyfin } from "./jellyfin"
 import { isTv } from "./device"
 import { useApp } from "./store"
-import { applyMatches, buildMatchIndex, mergeSources, mergeSourcesAsync, type Found, type Merged } from "./merge-pure"
+import { applyMatches, buildMatchIndex, ItemMap, mergeSources, mergeSourcesAsync, type Found, type Merged } from "./merge-pure"
 import { applyLogos, type LogoIndex } from "./logos-pure"
 import { loadLogoIndex } from "./logos"
 
@@ -58,7 +58,14 @@ const enabled = () => useApp.getState().sources.filter((s) => s.enabled !== fals
 function patch(id: string, p: Partial<SrcState>) {
   useCatalog.setState((st) => {
     const sources = { ...st.sources, [id]: { ...(st.sources[id] ?? { status: "idle", msg: "", count: 0 }), ...p } }
-    return { sources, ...summary(sources) }
+    const sum = summary(sources)
+    // a TV merges the first catalog in slices: a source is ready before its titles are published. Keep the page on its loading
+    // state (not the empty "Welcome" one) until publish lands.
+    if (sum.status === "ready" && !st.items.length && !st.byKind.live.length) {
+      const msg = useCatalog.getState().msg || t("errors.source.loading")
+      return { sources, status: "loading" as const, msg }
+    }
+    return { sources, ...sum }
   })
 }
 
@@ -93,7 +100,8 @@ function publish(m: Merged, sig: string) {
   matchIx = undefined
   logoMemo = undefined
   cur = withLogos(applyMatches(m, useApp.getState().settings.metaMatch, found(), { owned: true }), true)
-  useCatalog.setState({ ...cur, merging: pendingFull })
+  // a first merge that ran in slices (TV): the sources were ready before it landed, so the status returns to ready here
+  useCatalog.setState((st) => ({ ...cur, merging: pendingFull, ...summary(st.sources) }))
 }
 /** Re-merge every loaded + enabled source in priority order, now. */
 function remerge() {
@@ -102,13 +110,19 @@ function remerge() {
   const { parts, opts } = mergeInput()
   publish(mergeSources(parts, opts), sigOf())
 }
+/** Merge in slices small enough that a TV's main thread never stalls for long (4000 items = ~45 ms gap on desktop, a quarter second on a TV);
+ *  a key press cuts in too (the slice loop also checks `abort` when a key arrives), so D-pad navigation stays fluid while a big catalog merges. */
+const MERGE_SLICE = isTv ? 800 : 4000
 /** The same, in slices that give the D-pad its turn; published once at the end, unless a newer merge started meanwhile. */
 async function remergeAsync() {
   if (mergeAbort) mergeAbort.aborted = true
   const gen = ++mergeGen, abort = (mergeAbort = { aborted: false })
   const sig = sigOf(), { parts, opts } = mergeInput()
   let m: Merged
-  try { m = await mergeSourcesAsync(parts, opts, 4000, abort) } catch (e) { if (abort.aborted) return; useCatalog.setState({ merging: pendingFull }); throw e }
+  // a recent key press pauses the merge between slices until the D-pad has been still for a moment — only once something is on
+  // screen: during the first merge of a launch a held key must not delay the first paint
+  const onScreen = () => useCatalog.getState().items.length > 0 || useCatalog.getState().byKind.live.length > 0
+  try { m = await mergeSourcesAsync(parts, opts, MERGE_SLICE, abort, () => busyFor() > 0 && onScreen()) } catch (e) { if (abort.aborted) return; useCatalog.setState({ merging: pendingFull }); throw e }
   if (gen !== mergeGen) return
   mergeAbort = undefined
   publish(m, sig)
@@ -139,7 +153,8 @@ function scheduleMerge(full: boolean, keys: Iterable<string> | "all" = []) {
   if (mergeTimer !== undefined) return
   const fire = () => {
     const wait = busyFor()
-    if (wait > 0) { mergeTimer = window.setTimeout(fire, wait); return }
+    // nothing on screen yet (first merge of a launch): no list to hold still, so a key press must not delay the first paint
+    if (wait > 0 && (useCatalog.getState().items.length || useCatalog.getState().byKind.live.length)) { mergeTimer = window.setTimeout(fire, wait); return }
     mergeTimer = undefined
     const f = pendingFull, k = pendingKeys
     pendingFull = false; pendingKeys = undefined
@@ -206,15 +221,16 @@ function withLogos(m: Merged, owned: boolean): Merged {
   if (!logoMemo || logoMemo.ix !== logoIx || logoMemo.lm !== lm) logoMemo = { ix: logoIx, lm, out: applyLogos(liveRaw, logoIx, lm) }
   const live = logoMemo.out
   if (live === m.byKind.live) return m
-  const byId = owned ? m.byId : new Map(m.byId)
+  // copy-on-write like applySome: only the channels (and the byId entries they replace) are written, not the whole catalog
+  const byId = owned ? m.byId : new ItemMap(m.byId)
   const items = owned ? m.items : m.items.slice()
   for (const i of live) byId.set(i.id, i)
   for (let n = 0; n < items.length; n++) if (items[n].kind === "live") items[n] = byId.get(items[n].id)!
   return { ...m, byId, items, byKind: { ...m.byKind, live } }
 }
 /** Plex / Jellyfin: pick the address that answers now (home Wi-Fi vs away); the winner is saved into `server`. */
-const ensure = (s: Source, force = false): Promise<Source> =>
-  s.type === "plex" ? ensureConnection(s, force) : s.type === "jellyfin" ? ensureJellyfinConnection(s, force) : Promise.resolve(s)
+const ensure = (s: Source, force = false, quiet = false): Promise<Source> =>
+  s.type === "plex" ? ensureConnection(s, force, quiet) : s.type === "jellyfin" ? ensureJellyfinConnection(s, force) : Promise.resolve(s)
 /** Does the active address answer right now? `ensure` does not probe a single address, and a cached catalog proves nothing. */
 const ping = (s: Source) => (s.type === "plex" ? pingPlex(s) : pingJellyfin(s))
 
@@ -291,10 +307,11 @@ async function loadOne(s0: Source, proxy: string, force?: boolean) {
     got = got.concat(add) // a new array: raw lists are never mutated (and push(...add) overflows the stack past ~100k items)
     raw.set(s0.id, got)
     const st = useCatalog.getState()
-    // the first data of the launch merges in the same tick as its status (no empty frame); the parts after it are coalesced
-    if (!st.items.length && !st.byKind.live.length) remerge()
-    else scheduleMerge(true)
-    patch(s0.id, { status: "ready", msg: "", count: got.length, done, wait })
+    // the first data of the launch merges in the same tick as its status (no empty frame); the parts after it are coalesced.
+    // On a TV a big catalog merges in slices instead, since a synchronous pass there freezes the screen for seconds: the source is
+    // marked ready and the overall status stays "loading" (see patch) until publish lands.
+    if (!st.items.length && !st.byKind.live.length && !isTv) { patch(s0.id, { status: "ready", msg: "", count: got.length, done, wait }); remerge() }
+    else { patch(s0.id, { status: "ready", msg: "", count: got.length, done, wait }); scheduleMerge(true) }
   }
   try {
     let src = s0
@@ -349,7 +366,7 @@ async function recheck(onlyDown = false) {
     const down = () => useCatalog.getState().sources[s.id]?.status === "error"
     if (onlyDown && !down()) continue
     try {
-      const r = await ensure(s, true)
+      const r = await ensure(s, true, onlyDown) // the minute timer stays quiet: it would log every address of a down server each minute
       await ping(r)
       if (r.server !== s.server || down()) void loadOne(r, useApp.getState().settings.proxy, true)
     } catch (e) { if (!onlyDown) unreachable(s.id, e) }

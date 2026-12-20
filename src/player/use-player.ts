@@ -71,7 +71,7 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   const [shift, setShift] = useState<Shift | null>(null) // live catch-up of the playing channel
   const S = useSource(item, q, picked, shift)
   const resume = useRef(0)
-  const E = usePlayback({ vref, item, live: S.live, raw: S.raw, url: S.url, direct: S.direct, toProxy: S.toProxy, src: S.src, fallback: S.fallback && (() => { const v = vref.current; if (v && v.currentTime > 0) resume.current = v.currentTime; S.fallback!() }) })
+  const E = usePlayback({ vref, item, live: S.live, raw: S.raw, url: S.url, direct: S.direct, toProxy: S.toProxy, src: S.src, fallback: S.fallback && (() => { const v = vref.current; if (v && v.currentTime > 0) resume.current = v.currentTime; S.fallback!() }), toFile: S.toFile && (() => { const v = vref.current; if (v && v.currentTime > 0) resume.current = v.currentTime; S.toFile!() }), filed: S.filed })
   const fromStart = useRef(o.start ? item.id : "")
   useTracking({ vref, item, live: S.live, more: idx < queue.length - 1, src: S.src, plex: S.plex, jf: S.jf, resume, fromStart, meas: E.meas, statsRef: E.statsRef })
   const [flash, fire] = useFlash()
