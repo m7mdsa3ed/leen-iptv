@@ -1,4 +1,4 @@
-import { useLayoutEffect, type RefObject } from "react"
+import { useLayoutEffect, useRef, type RefObject } from "react"
 import { FLIGHT, asTransform, spring, type Rect } from "@/lib/glide-pure"
 import { moving } from "@/lib/motion"
 
@@ -59,11 +59,14 @@ function fly(src: string, from: Rect, to: Rect, landed?: () => void) {
 
 /** On the title page's poster. `on` = the poster is on the page. */
 export function useHero(ref: RefObject<HTMLElement | null>, on: boolean) {
+  const card = useRef<Taken | null>(null) // the card this page came from: kept while a page over it (the player) hides this one, which runs the effect again
   useLayoutEffect(() => {
     const el = ref.current
     if (!on || !el || !moving()) return
-    const from = taken && performance.now() - taken.t < 1200 ? taken : null
-    if (from) {
+    const fresh = !card.current && taken && performance.now() - taken.t < 1200 ? taken : null
+    if (fresh) {
+      card.current = fresh
+      taken = null // one card, one page: the page under this one must not take it for its own when it comes back
       el.dataset.flies = "" // left out of the page's leaving copy (index.css)
       // where it will be once the page has risen in, not where the entrance starts it
       const page = el.closest<HTMLElement>("[data-page-content]")
@@ -72,17 +75,17 @@ export function useHero(ref: RefObject<HTMLElement | null>, on: boolean) {
       if (page) page.style.animation = ""
       if (onScreen(to)) {
         el.style.visibility = "hidden"
-        fly(from.src, from.from, to, () => { el.style.visibility = "" })
+        fly(fresh.src, fresh.from, to, () => { el.style.visibility = "" })
       }
     }
     return () => {
-      const at = rectOf(el)
+      const at = rectOf(el), from = card.current
       if (!from || !onScreen(at)) return
       requestAnimationFrame(() => {
         if (el.isConnected) return
         // the page under it is back: the same card, if it is still on screen
-        const card = [...document.querySelectorAll<HTMLElement>("[data-card][data-id]")].find((c) => c.dataset.id === from.id && c.getClientRects().length > 0 && !c.closest(".leaving"))
-        const p = card && posterOf(card)
+        const home = [...document.querySelectorAll<HTMLElement>("[data-card][data-id]")].find((c) => c.dataset.id === from.id && c.getClientRects().length > 0 && !c.closest(".leaving"))
+        const p = home && posterOf(home)
         if (p) fly(from.src, at, p.rect)
       })
     }

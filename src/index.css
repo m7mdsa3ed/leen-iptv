@@ -348,6 +348,8 @@ html[data-mode=tv] [data-glide] [data-pill]:is(:focus, [data-focused="true"]) { 
 .leaving, .leaving * { animation: none !important; transition: none !important; pointer-events: none !important; }
 .leaving { animation: leave-k var(--dur) var(--ease) forwards !important; }
 .leaving-page { z-index: 28; animation-name: leave-drop-k !important; }
+.leaving.m-pop { animation-name: leave-pop-k !important; }
+.leaving.m-rise { animation-name: leave-drop-k !important; }
 .leaving > .m-pop { animation: leave-pop-k var(--dur) var(--ease) forwards !important; }
 .leaving > .m-rise { animation: leave-drop-k var(--dur) var(--ease) forwards !important; }
 .leaving [data-flies] { visibility: hidden !important; }

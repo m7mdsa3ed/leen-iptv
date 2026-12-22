@@ -12,6 +12,7 @@ import { cleanTitle, matchId } from "@/lib/meta/title"
 import { cn } from "@/lib/utils"
 import { closeMatch, useMatch } from "./match"
 import { isSubmit } from "./keyboard"
+import { Leaves } from "@/components/tv/leaves"
 
 /** "Match metadata" on Detail: search TMDB and pin the right movie/show for this title (Settings `metaMatch`), or go back to automatic. */
 export function MatchModal() {
@@ -56,8 +57,9 @@ export function MatchModal() {
     closeMatch()
   }
   return (
-    <div data-modal role="dialog" aria-modal="true" aria-label={t("nav.match.title")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={(e) => e.target === e.currentTarget && closeMatch()}>
-      <div data-dialog className="flex max-h-full w-full max-w-[36rem] flex-col gap-4 rounded-[28px] bg-surface p-6 shadow-2xl">
+    <div data-modal role="dialog" aria-modal="true" aria-label={t("nav.match.title")} className="m-fade fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={(e) => e.target === e.currentTarget && closeMatch()}>
+      <Leaves />
+      <div data-dialog className="m-pop flex max-h-full w-full max-w-[36rem] flex-col gap-4 rounded-[28px] bg-surface p-6 shadow-2xl">
         <div className="text-center text-2xl font-semibold">{t("nav.match.title")}</div>
         <div dir="auto" className="truncate text-center text-base text-muted-foreground">{item.srcName ?? item.name}</div>
         <div className="flex items-center gap-2">

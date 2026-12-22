@@ -7,6 +7,7 @@ import { explain } from "@/lib/net"
 import { logError } from "@/lib/errlog"
 import { fmt, t as tn, useT } from "@/lib/i18n"
 import { ConfirmButton, Field, Pill, Row, SectionCard, Segmented, Toggle } from "./controls"
+import { Leaves } from "@/components/tv/leaves"
 
 const when = (t: number) => (t ? fmt.date(t, { dateStyle: "medium", timeStyle: "short" }) : tn("sync.never"))
 
@@ -164,8 +165,9 @@ export function RecoveryGate() {
   useEffect(() => { if (s.recovering) requestAnimationFrame(focusFirst) }, [s.recovering])
   if (!s.recovering) return null
   return (
-    <div data-modal role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
-      <div className="w-full max-w-[34rem]"><SetNewPassword /></div>
+    <div data-modal role="dialog" aria-modal="true" className="m-fade fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+      <Leaves />
+      <div className="m-pop w-full max-w-[34rem]"><SetNewPassword /></div>
     </div>
   )
 }

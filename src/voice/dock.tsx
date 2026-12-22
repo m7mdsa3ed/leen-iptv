@@ -13,6 +13,7 @@ import { canAsk, closeAsk, openAsk, pressOrb, sendAsk, stopMic } from "./ask"
 import { levels, useAsk, type AskState } from "./store"
 import { AskView } from "./view"
 import "./ask.css"
+import { Leaves } from "@/components/tv/leaves"
 
 /**
  * Ask Leen on screen (tv/crates/leen/src/voice/dock.rs): a glass dock at the bottom with a live orb, what was asked, the answer appearing as it
@@ -74,6 +75,7 @@ function Dock() {
   const label = state === "listening" && !mic ? "ask.title" : `ask.state.${state}`
   return (
     <div ref={root} data-modal data-ask role="dialog" aria-label={t("ask.title")} data-covered={view ? "" : undefined} className="ask">
+      <Leaves />
       {view && <div className="ask-view no-scrollbar"><div className="ask-view-in"><AskView blocks={view} /></div></div>}
       <section className="ask-dock sp-glass m-rise" data-state={state}>
         <Orb state={state} mic={mic} />

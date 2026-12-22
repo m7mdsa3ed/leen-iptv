@@ -5,6 +5,7 @@ import { isTv } from "@/lib/device"
 import { useT } from "@/lib/i18n"
 import { focusFirst } from "@/lib/nav"
 import { Pill } from "@/components/gtv"
+import { Leaves } from "@/components/tv/leaves"
 
 /** Trailer dialog. Mounted once in App.tsx; Back (App's installNav handler) calls closeTrailer. */
 export const useTrailer = create<{ cur: { key: string; name: string } | null }>(() => ({ cur: null }))
@@ -26,7 +27,8 @@ export function TrailerModal() {
   }, [cur])
   if (!cur) return null
   return (
-    <div data-modal role="dialog" aria-modal="true" aria-label={t("trailer.title", { name: cur.name })} className="dark fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 overflow-y-auto bg-black/90 p-4 pb-[max(1rem,var(--safe-b))]">
+    <div data-modal role="dialog" aria-modal="true" aria-label={t("trailer.title", { name: cur.name })} className="dark m-fade fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 overflow-y-auto bg-black/90 p-4 pb-[max(1rem,var(--safe-b))]">
+      <Leaves />
       <div className="relative aspect-video w-full max-w-[min(100%,calc((100vh-9rem)*16/9))] overflow-hidden rounded-2xl bg-black" dir="ltr">
         {state !== "error" && (
           <iframe

@@ -22,10 +22,10 @@ html[data-mode=mobile] .sp-grid { grid-template-columns: repeat(auto-fill, minma
 html[data-layout=spotlight] .sp-page-head .sp-eyebrow.w-full { margin-bottom: -.125rem; }
 
 /* ---------- pick lists and menus (actions-menu.tsx), in the layout's look ---------- */
-html[data-layout=spotlight] [role=menu][data-modal] { min-width: 15rem; padding: .5rem; border: 1px solid var(--edge); border-radius: 1.3rem; background: var(--float-bg); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: var(--lift-2); }
-html[data-mode=tv][data-layout=spotlight] [role=menu][data-modal] { background: var(--popover); }
-html[data-layout=spotlight] [role=menu][data-modal] > button { min-height: 2.75rem; border-radius: .75rem; font-size: 1rem; }
-html[data-layout=spotlight] [role=menu][data-modal] > [aria-checked=true] { color: var(--accent-blue); font-weight: 600; }
+html[data-layout=spotlight] [role=menu]:is([data-modal], .leaving) { min-width: 15rem; padding: .5rem; border: 1px solid var(--edge); border-radius: 1.3rem; background: var(--float-bg); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: var(--lift-2); }
+html[data-mode=tv][data-layout=spotlight] [role=menu]:is([data-modal], .leaving) { background: var(--popover); }
+html[data-layout=spotlight] [role=menu]:is([data-modal], .leaving) > button { min-height: 2.75rem; border-radius: .75rem; font-size: 1rem; }
+html[data-layout=spotlight] [role=menu]:is([data-modal], .leaving) > [aria-checked=true] { color: var(--accent-blue); font-weight: 600; }
 
 /* ---------- Settings hub ---------- */
 .sp-set-hub { padding-bottom: 2rem; }

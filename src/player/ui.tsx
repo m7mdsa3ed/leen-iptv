@@ -4,6 +4,7 @@ import { isTv } from "@/lib/device"
 import { useT } from "@/lib/i18n"
 import { useApp } from "@/lib/store"
 import { cn } from "@/lib/utils"
+import { Leaves } from "@/components/tv/leaves"
 
 /* The player's five primitives (look in player.css). Every control in src/player is one of these, so sizes, fills, the picked
    state and TV focus (data-pill: the app turns it white; data-primary: + the accent ring) are the same everywhere. */
@@ -69,8 +70,9 @@ export function Sheet({ side, label, head, onClose, sref, children, ...rest }: H
   const y = useRef<number | null>(null)
   return (
     <>
-      <div aria-hidden className="pl-scrim m-fade" onClick={onClose} />
+      <div aria-hidden className="pl-scrim m-fade" onClick={onClose}><Leaves /></div>
       <section ref={sref} data-modal role="dialog" aria-label={label} data-side={side} className={side === "bottom" ? "pl-sheet m-rise" : "pl-sheet m-fade"} {...rest}>
+        <Leaves />
         <header className="pl-sheet-head"
           onTouchStart={(e) => (y.current = e.touches[0].clientY)}
           onTouchEnd={(e) => { if (side === "bottom" && y.current !== null && e.changedTouches[0].clientY - y.current > 70) onClose(); y.current = null }}>

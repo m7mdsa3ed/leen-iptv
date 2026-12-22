@@ -8,6 +8,7 @@ import { loadLogoIndex } from "@/lib/logos"
 import { logoKey, searchLogos, type LogoIndex } from "@/lib/logos-pure"
 import { cn } from "@/lib/utils"
 import { closeLogoMatch, useLogoMatch } from "./match"
+import { Leaves } from "@/components/tv/leaves"
 
 /** "Match logo" on a live channel: pick a logo from the bundled index or paste an image link (Settings `logoMatch`), or go back to automatic. */
 export function LogoModal() {
@@ -44,8 +45,9 @@ export function LogoModal() {
     </button>
   )
   return (
-    <div data-modal role="dialog" aria-modal="true" aria-label={t("nav.logo.title")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={(e) => e.target === e.currentTarget && closeLogoMatch()}>
-      <div data-dialog className="flex max-h-full w-full max-w-[40rem] flex-col gap-4 rounded-[28px] bg-surface p-6 shadow-2xl">
+    <div data-modal role="dialog" aria-modal="true" aria-label={t("nav.logo.title")} className="m-fade fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={(e) => e.target === e.currentTarget && closeLogoMatch()}>
+      <Leaves />
+      <div data-dialog className="m-pop flex max-h-full w-full max-w-[40rem] flex-col gap-4 rounded-[28px] bg-surface p-6 shadow-2xl">
         <div className="text-center text-2xl font-semibold">{t("nav.logo.title")}</div>
         <div dir="auto" className="truncate text-center text-base text-muted-foreground">{item.name}</div>
         <TextInput unstyled data-nav data-autofocus="" value={q} onChange={(e) => setQ(e.target.value)} type="search" enterKeyHint="search" autoComplete="off"

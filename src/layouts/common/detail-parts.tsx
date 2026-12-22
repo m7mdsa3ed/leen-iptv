@@ -11,6 +11,7 @@ import { openTrailer } from "@/components/TrailerModal"
 import type { useDetail, DetailRating } from "@/layouts/hooks/use-detail"
 import type { Episode } from "@/lib/types"
 import type { Person, Trailer } from "@/lib/meta/types"
+import { Leaves } from "@/components/tv/leaves"
 
 /* Details parts every layout's Detail page uses (look: common/shared.css "Details"). */
 type D = ReturnType<typeof useDetail>
@@ -27,6 +28,7 @@ export function EpisodeDialog({ D, e, onPick, onClose }: { D: D; e: Episode; onP
   return (
     <div data-modal role="dialog" aria-modal="true" aria-label={`${E.code} ${e.title}`} onClick={(ev) => ev.target === ev.currentTarget && onClose()}
       className={cn("fixed inset-0 z-50 flex m-fade bg-black/70", mobile ? "items-end" : "items-center justify-center p-4")}>
+      <Leaves />
       <div className={cn("flex w-full flex-col overflow-hidden bg-surface text-foreground shadow-2xl", mobile ? "m-rise max-h-[92vh] rounded-t-[28px] pb-[var(--safe-b)]" : "m-pop max-h-[min(48rem,calc(100vh-2rem))] max-w-3xl rounded-[28px]")}>
         <div className="relative aspect-video max-h-[42vh] w-full shrink-0 overflow-hidden bg-surface-2">
           {(E.still || D.backdrops[0]) && <img src={E.still || D.backdrops[0]} alt="" decoding="async" className="size-full object-cover" />}

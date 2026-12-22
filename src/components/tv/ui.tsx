@@ -18,6 +18,7 @@ import { fmt, useT, type TFn } from "@/lib/i18n"
 import type { Item } from "@/lib/types"
 import { tileName } from "@/lib/logos-pure"
 import { useBadges } from "@/lib/sources"
+import { Leaves } from "@/components/tv/leaves"
 
 /* ---------- PIN gate ---------- */
 export const usePinAsk = create<{ ask: null | { pin: string; resolve: (ok: boolean) => void } }>(() => ({ ask: null }))
@@ -47,8 +48,9 @@ export function PinModal() {
   })
   if (!ask) return null
   return (
-    <div data-modal className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
-      <div data-dialog className="my-auto w-full max-w-[26rem] rounded-[28px] bg-surface p-6 text-center shadow-2xl sm:p-8">
+    <div data-modal className="m-fade fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+      <Leaves />
+      <div data-dialog className="m-pop my-auto w-full max-w-[26rem] rounded-[28px] bg-surface p-6 text-center shadow-2xl sm:p-8">
         <Lock className="mx-auto mb-3 size-8" />
         <div className="text-2xl font-semibold">{t("nav.pin.title")}</div>
         <div className={cn("my-5 h-8 text-3xl tracking-[0.6em]", bad && "text-destructive")}>{bad ? t("nav.pin.wrong") : "•".repeat(v.length) || " "}</div>
