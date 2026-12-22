@@ -318,6 +318,8 @@ const d: Dict = {
   "settings.catnav.desc": "Show categories as a scrolling bar above the content, or as a list down the side.",
   "settings.catnav.bar": "Bar",
   "settings.catnav.sidebar": "Sidebar",
+  "settings.pickOnFocus": "Open on focus",
+  "settings.pickOnFocus.desc": "Open a tab or category as soon as you stop on it. When off, press OK to open it.",
   "settings.gridSize": "Grid size",
   "settings.gridSize.desc": "How big the titles are in the Movies, Shows, category and channel grids. Starts the same as Card size.",
   "settings.cardSize": "Poster size",

@@ -28,7 +28,7 @@ const OWN_ROWS = ["cont", "favs", "live", "added"]
 export const homeRowOf = (key: string) => (OWN_ROWS.includes(key) ? key : key.startsWith("movie") ? "movies" : "series")
 
 /** The newest `n` movies/series by `added`, in one pass (no sort of the whole catalog). */
-function newest(lists: Item[][], n: number): Item[] {
+export function newest(lists: Item[][], n: number): Item[] {
   const top: Item[] = []
   for (const l of lists) for (const i of l) {
     const a = i.added

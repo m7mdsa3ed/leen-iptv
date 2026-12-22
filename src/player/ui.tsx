@@ -1,7 +1,8 @@
-import { useRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode, type Ref } from "react"
+import { useRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode, type Ref, type CSSProperties } from "react"
 import { Check, X } from "lucide-react"
 import { isTv } from "@/lib/device"
 import { useT } from "@/lib/i18n"
+import { useApp } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
 /* The player's five primitives (look in player.css). Every control in src/player is one of these, so sizes, fills, the picked
@@ -10,15 +11,18 @@ import { cn } from "@/lib/utils"
 type B = ButtonHTMLAttributes<HTMLButtonElement>
 const flag = (b?: boolean) => (b ? "" : undefined)
 
+/** Moving onto a tab or a category opens it: with the remote, and in Spotlight only once "Open on focus" is on (OK opens it otherwise). */
+export const useFocusOpens = () => useApp((s) => isTv && (s.settings.layout !== "spotlight" || !!s.settings.pickOnFocus))
+
 /** Round icon button: transport, back, close, steppers. `on` = a toggle that is on (white). */
 export const IconBtn = ({ label, on, size, className, ...b }: B & { label: string; on?: boolean; size?: "sm" | "lg" }) => (
   <button type="button" data-nav data-pill data-on={flag(on)} data-primary={flag(on)} data-size={size} aria-label={label} className={cn("pl-ibtn", className)} {...b} />
 )
 
-/** Pill with an optional icon: the control row, choices, actions, tabs. `on` = picked / the main action (white); `ghost` = no fill
- *  until picked (the panel's tabs); `dot` = a small accent dot (something in there is active). */
-export const Chip = ({ icon, on, ghost, dot, size, className, children, ...b }: B & { icon?: ReactNode; on?: boolean; ghost?: boolean; dot?: boolean; size?: "lg" }) => (
-  <button type="button" data-nav data-pill data-on={flag(on)} data-primary={flag(on)} data-ghost={flag(ghost && !on)} data-size={size} className={cn("pl-chip", className)} {...b}>
+/** Pill with an optional icon: the control row, choices, actions, tabs. `on` = picked / the main action (white); `dot` = a small
+ *  accent dot (something in there is active). */
+export const Chip = ({ icon, on, dot, className, children, ...b }: B & { icon?: ReactNode; on?: boolean; dot?: boolean }) => (
+  <button type="button" data-nav data-pill data-on={flag(on)} data-primary={flag(on)} className={cn("pl-chip", className)} {...b}>
     {icon}{children}{dot && <span aria-hidden className="pl-dot" />}
   </button>
 )
@@ -76,5 +80,16 @@ export function Sheet({ side, label, head, onClose, sref, children, ...rest }: H
         {children}
       </section>
     </>
+  )
+}
+
+/** Play and pause as one icon: the strokes of the triangle become the two bars and back (tv/crates/leen/src/icons.rs, `PlayPause`). Where a browser cannot animate `d` it just changes. */
+export function PlayPause({ paused }: { paused: boolean }) {
+  const lines = paused ? ["M6 4.5L6 19.5", "M6 4.5L19.5 12", "M19.5 12L6 19.5"] : ["M8 6L8 18", "M16 6L16 12", "M16 12L16 18"]
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" className="pl-pp" data-paused={paused ? "" : undefined}>
+      <path d="M6 4.5L19.5 12L6 19.5Z" fill="currentColor" stroke="none" className="pl-pp-fill" />
+      {lines.map((d, i) => <path key={i} d={d} style={{ d: `path("${d}")` } as CSSProperties} />)}
+    </svg>
   )
 }

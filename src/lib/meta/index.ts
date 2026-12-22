@@ -256,14 +256,30 @@ export function useSimilar(item: Item | undefined, meta: Meta | null): Item[] {
 }
 
 /* ---------- person profiles ---------- */
+const personCfgs = (cfgs: ProviderCfg[]) => cfgs.filter((c) => c.enabled && c.key && PROVIDERS.find((p) => p.id === c.id)?.person)
+const personSig = (cfgs: ProviderCfg[]) => personCfgs(cfgs).map((c) => `${c.id}:${c.lang ?? ""}`).join(",")
+/** A person's profile: this device's copy (30 days), the one every device shares, then the providers in order. null = nobody knows them. */
+export async function loadPerson(ref: PersonRef, cfgs: ProviderCfg[]): Promise<PersonInfo | null> {
+  const key = `person:${ref.id ?? ref.name}:${personSig(cfgs)}`
+  const vk = personKey(ref)
+  const c = await get<{ at: number; p: PersonInfo }>(key)
+  if (c && Date.now() - c.at < 30 * 864e5) return c.p
+  const shared = await personGet(vk)
+  if (shared) { void set(key, { at: Date.now(), p: shared.info }); return shared.info }
+  for (const cfg of personCfgs(cfgs)) {
+    const p = await PROVIDERS.find((x) => x.id === cfg.id)!.person!(ref, cfg)
+    if (p) { personPut(vk, p); void set(key, { at: Date.now(), p }); return p }
+  }
+  return null
+}
 /** First enabled provider that can describe this person wins. Cached for 30 days. */
 export function usePerson(ref: PersonRef) {
   const saved = useApp((s) => s.settings.meta)
   const cfgs = useMemo(() => normalizeCfg(saved), [saved])
-  const usable = cfgs.filter((c) => c.enabled && c.key && PROVIDERS.find((p) => p.id === c.id)?.person)
+  const usable = personCfgs(cfgs)
   // the shared profile counts even without a key here: this device reads what another one fetched
   const share = cfgs.some((c) => c.enabled && c.id !== "xtream" && (c.key || !PROVIDERS.find((p) => p.id === c.id)?.needsKey))
-  const sig = usable.map((c) => `${c.id}:${c.lang ?? ""}`).join(",")
+  const sig = personSig(cfgs)
   const [info, setInfo] = useState<PersonInfo | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
@@ -272,19 +288,8 @@ export function usePerson(ref: PersonRef) {
     if (!usable.length && !share) return
     let live = true
     setInfo(null); setError("")
-    const key = `person:${ref.id ?? ref.name}:${sig}`
-    const vk = personKey(ref)
-    ;(async () => {
-      setLoading(true)
-      const c = await get<{ at: number; p: PersonInfo }>(key)
-      if (c && Date.now() - c.at < 30 * 864e5) return live && void setInfo(c.p)
-      const shared = await personGet(vk) // the profile every device shares
-      if (shared) { void set(key, { at: Date.now(), p: shared.info }); return live && void setInfo(shared.info) }
-      for (const cfg of usable) {
-        const p = await PROVIDERS.find((x) => x.id === cfg.id)!.person!(ref, cfg)
-        if (p) { personPut(vk, p); void set(key, { at: Date.now(), p }); return live && void setInfo(p) }
-      }
-    })().catch((e) => live && setError(e instanceof Error ? e.message : String(e))).finally(() => live && setLoading(false))
+    setLoading(true)
+    loadPerson(ref, cfgs).then((p) => { if (live) setInfo(p) }).catch((e) => live && setError(e instanceof Error ? e.message : String(e))).finally(() => live && setLoading(false))
     return () => { live = false }
   }, [ref.id, ref.name, sig]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -321,6 +326,21 @@ export function useGenres(kind: "movie" | "series") {
 
 const BATCH = 4 // provider pages per fetch (20 titles each)
 
+/** One page of a provider's popular titles of a genre, kept for a week; null when it does not answer. */
+async function genrePage(kind: "movie" | "series", genre: string, page: number, cfgs: ProviderCfg[]) {
+  const key = `genre:${kind}:${genre}:${cfgs.map((c) => `${c.id}:${c.lang ?? ""}`).join(",")}:${page}`
+  const c = await get<{ at: number; r: Awaited<ReturnType<NonNullable<Provider["discover"]>>> }>(key)
+  if (c && Date.now() - c.at < 7 * 864e5) return c.r
+  const r = await PROVIDERS.find((p) => p.id === cfgs[0].id)!.discover!(kind, genre, page, cfgs[0]).catch(() => null)
+  if (r) void set(key, { at: Date.now(), r })
+  return r
+}
+/** Popular titles of a genre, first page; null when no provider knows the genre. */
+export async function popularIn(kind: "movie" | "series", genre: string, cfgs: ProviderCfg[]): Promise<SimilarRef[] | null> {
+  const use = withDiscover(cfgs, "discover")
+  return use.length ? (await genrePage(kind, genre, 1, use))?.refs ?? null : null
+}
+
 /** Titles of a genre that exist in the user's catalog: provider "discover" pages matched by title, loaded 4 pages at a time. */
 export function useGenreTitles(kind: "movie" | "series", genre: string) {
   const saved = useApp((s) => s.settings.meta)
@@ -334,17 +354,7 @@ export function useGenreTitles(kind: "movie" | "series", genre: string) {
   const loadBatch = async (from: number, reset: boolean) => {
     if (!cfgs.length || own) return
     setState((s) => ({ ...s, loading: true }))
-    const cfg = cfgs[0]
-    const prov = PROVIDERS.find((p) => p.id === cfg.id)!
-    const pageNums = Array.from({ length: BATCH }, (_, i) => from + i)
-    const res = await Promise.all(pageNums.map(async (pg) => {
-      const key = `genre:${kind}:${genre}:${sig}:${pg}`
-      const c = await get<{ at: number; r: Awaited<ReturnType<NonNullable<Provider["discover"]>>> }>(key)
-      if (c && Date.now() - c.at < 7 * 864e5) return c.r
-      const r = await prov.discover!(kind, genre, pg, cfg).catch(() => null)
-      if (r) void set(key, { at: Date.now(), r })
-      return r
-    }))
+    const res = await Promise.all(Array.from({ length: BATCH }, (_, i) => genrePage(kind, genre, from + i, cfgs)))
     const ok = res.filter(Boolean) as { refs: SimilarRef[]; pages: number }[]
     setRefs((prev) => [...(reset ? [] : prev), ...ok.flatMap((r) => r.refs)])
     setState({ next: from + BATCH, pages: ok[0]?.pages ?? 1, loading: false, unknown: reset && !ok.length })

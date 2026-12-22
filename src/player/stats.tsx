@@ -1,7 +1,15 @@
+import { useEffect, useState } from "react"
 import { fmt, t as tn } from "@/lib/i18n"
 import type { Quality } from "@/lib/quality"
 
 export type Stats = { q: Quality; bw?: number; bitrate?: number; height?: number; buf: number; dropped: number; stalls: number; audio?: string }
+
+/** The playback hook measures every 2 s into a ref; only what shows the numbers (Info, the paused view) redraws with it, while it is up. */
+export function useStats(ref: { current: Stats | null }) {
+  const [s, setS] = useState(ref.current)
+  useEffect(() => { const id = setInterval(() => setS(ref.current), 2000); return () => clearInterval(id) }, [ref])
+  return s
+}
 
 /** "mp4a.40.2" + 6 ch -> "AAC 5.1", "ec-3" -> "EAC3". Unknown codecs show their raw id. */
 export function audioLabel({ codec, ch }: { codec?: string; ch?: number }) {

@@ -3,6 +3,7 @@ import { create } from "zustand"
 import { useRoute } from "@/lib/nav"
 import type { Item } from "@/lib/types"
 import Player from "./player"
+import type { P } from "./use-player"
 
 type Q = { queue: Item[]; index: number }
 type Host = {
@@ -11,6 +12,8 @@ type Host = {
   paused: boolean // the player shows a still frame (paused, no sheet over it): the screen saver may take the screen
 }
 export const usePlayerHost = create<Host>(() => ({ s: null, cur: null, paused: false }))
+/** The controls of the player on screen, for Ask Leen (voice/tools.ts); null while nothing plays. Its latest render, so read it when you use it. */
+export const playerApi: { cur: P | null } = { cur: null }
 let n = 0
 
 /** Stop playback for good (leaving the player, stop key, sleep timer, last episode ended). */

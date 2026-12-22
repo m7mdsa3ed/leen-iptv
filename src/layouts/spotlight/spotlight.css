@@ -1,7 +1,7 @@
 /* ================= Spotlight layout (src/layouts/spotlight) =================
    One idea taken from every big TV app: the top of the screen is whatever you are looking at.
    - Google TV / Apple TV: the Home backdrop follows the focused card (ambient art behind the whole page, it stays while rows scroll).
-   - tvOS: one floating pill of tabs + Search centred in a transparent bar.
+   - One flat bar of words on the page, the open one marked by the wordmark's own red crossbar.
    - Netflix: a Top 10 row with big outlined rank numerals.  Disney+: categories as hub tiles (one row of doors, not a rail per genre).
    - Live = channel surfing with a tuned preview beside the list (cable guide feel).
    Look: "night petrol" (deep blue-green ink, warm ivory text) / "daylight" (warm paper, ink), ONE signal-red accent from the brand;
@@ -14,7 +14,7 @@ html[data-layout=spotlight] {
   --sp-ui: "Readex Pro Variable", "Segoe UI", system-ui, sans-serif;
   --sp-r: .875rem; /* tiles */
   --radius: .75rem;
-  --bar-h: 5rem; --fade: 2rem;
+  --bar-h: 6rem; --fade: 1rem;
   --plex: #e5a00d; --plex-fg: #1f1f1f;
   /* daylight */
   --background: #f3efe8; --foreground: #14191b;
@@ -25,7 +25,7 @@ html[data-layout=spotlight] {
   --accent-blue: #d8401f; --accent-blue-container: #fbd6c9;
   --destructive: #b4231a; --border: rgba(20, 25, 27, .12); --input: rgba(20, 25, 27, .2); --ring: #d8401f;
   --fg-10: rgba(20, 25, 27, .09); --fg-30: rgba(20, 25, 27, .3); --fg-40: rgba(20, 25, 27, .4); --fg-70: rgba(20, 25, 27, .7); --fg-80: rgba(20, 25, 27, .8);
-  --float-bg: #fffdf9cc; --fade-mid: #f3efe8b3; --fade-to: #f3efe800;
+  --float-bg: #fffdf9c7; --edge: rgba(20, 25, 27, .12); --fg-14: rgba(20, 25, 27, .13); --shade-1: rgba(40, 30, 20, .14); --shade-2: rgba(40, 30, 20, .2); --fade-mid: #f3efe8b3; --fade-to: #f3efe800;
   --focus-bg: #14191b; --focus-fg: #f3efe8; --scroll-thumb: rgba(20, 25, 27, .25);
   --font-sans: var(--sp-ui);
   font-family: var(--sp-ui);
@@ -40,11 +40,18 @@ html[data-layout=spotlight].dark, html[data-layout=spotlight] .dark {
   --accent-blue: #ff6a4d; --accent-blue-container: #5a1f14;
   --destructive: #ff6b5e; --border: rgba(242, 237, 228, .11); --input: rgba(242, 237, 228, .18); --ring: #ff6a4d;
   --fg-10: rgba(242, 237, 228, .09); --fg-30: rgba(242, 237, 228, .3); --fg-40: rgba(242, 237, 228, .4); --fg-70: rgba(242, 237, 228, .7); --fg-80: rgba(242, 237, 228, .8);
-  --float-bg: #16252acc; --fade-mid: #081114b3; --fade-to: #08111400;
+  --float-bg: #0f1b1fb8; --edge: rgba(242, 237, 228, .16); --fg-14: rgba(242, 237, 228, .14); --shade-1: rgba(0, 0, 0, .42); --shade-2: rgba(0, 0, 0, .5); --fade-mid: #081114b3; --fade-to: #08111400;
   --focus-bg: #f2ede4; --focus-fg: #081114; --scroll-thumb: rgba(242, 237, 228, .2); --shimmer: rgba(242, 237, 228, .06);
 }
+/* shadows (see "floating surfaces"); declared on both scopes: a custom property computes var() where it is declared */
+html[data-layout=spotlight], html[data-layout=spotlight] .dark {
+  --lift-1: 0 .3rem 2.6rem .2rem var(--shade-1), 0 .45rem .9rem -.1rem var(--shade-2);
+  --lift-2: 0 .45rem 3.9rem .3rem var(--shade-1), 0 .7rem 1.35rem -.15rem var(--shade-2);
+  --lift-3: 0 .65rem 5.7rem .45rem var(--shade-1), 0 1rem 2rem -.2rem var(--shade-2);
+}
 html[data-layout=spotlight][data-mode] { --rail-w: 0px; } /* no side rail (beats the touch-tablet rail width) */
-html[data-layout=spotlight][data-mode=tv] { --bar-h: 6rem; --fade: 2.5rem; }
+html[data-layout=spotlight]:not([data-mode=mobile]) { --gx: max(3.6rem, var(--safe-l), var(--safe-r)); }
+@media (max-width: 1100px) { html[data-layout=spotlight]:not([data-mode=mobile]) { --gx: max(2rem, var(--safe-l), var(--safe-r)); } }
 html[data-layout=spotlight][data-mode=mobile] { --bar-h: 3.5rem; --fade: .75rem; --pill-h: 3.75rem; --nav-b: 0px; --nav-h: calc(var(--pill-h) + var(--safe-b)); }
 @media (max-height: 500px) { html[data-layout=spotlight][data-mode=mobile] { --pill-h: 2.75rem; } }
 
@@ -59,35 +66,56 @@ html[data-layout=spotlight] .gtv-dbar > div { padding-top: .5rem; }
 .sp-shell { background: radial-gradient(90% 55% at 85% -10%, var(--accent-blue-container) 0, var(--fade-to) 60%), var(--background); }
 html[data-mode=tv] .sp-shell, html:not(.dark) .sp-shell { background: radial-gradient(90% 55% at 85% -10%, var(--surface-2) 0, var(--fade-to) 60%), var(--background); }
 
-/* ---------- Bar (desktop, tablet, TV) ---------- */
-.sp-bar { gap: 1.25rem; }
-.sp-brand { display: flex; flex: 1 1 0; min-width: 0; align-items: center; }
-/* the pill: tabs + Search on one floating capsule, centred (the brand and the end group share the rest equally) */
-.sp-tabs { display: flex; flex: none; max-width: 60%; min-width: 0; align-items: center; gap: .125rem; overflow-x: auto; padding: .3125rem; border: 1px solid var(--fg-10); border-radius: 9999px; background: var(--float-bg); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: 0 10px 30px -16px rgba(0, 0, 0, .6); }
-html[data-mode=tv] .sp-tabs { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
-.sp-tab { display: inline-flex; flex: none; align-items: center; justify-content: center; min-height: 2.5rem; padding: 0 1.125rem; border-radius: 9999px; font-size: .9375rem; font-weight: 500; white-space: nowrap; color: var(--muted-foreground); transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
-.sp-tab[aria-current=page] { background: var(--fg-10); color: var(--foreground); font-weight: 600; }
-.sp-tab-icon { width: 2.5rem; padding: 0; }
-.sp-tab-icon svg { width: 1.125rem; height: 1.125rem; }
-.sp-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; color: var(--foreground); }
-@media (hover: hover) { .sp-tab:hover:not([aria-current=page]) { color: var(--foreground); background: var(--fg-10); } }
-html[data-mode=tv] .sp-tab { min-height: 2.75rem; padding: 0 1.25rem; }
-html[data-mode=tv] .sp-tab-icon { width: 2.75rem; padding: 0; }
-.sp-bar-end { display: flex; flex: 1 1 0; min-width: 0; align-items: center; justify-content: flex-end; gap: .5rem; }
-.sp-clock { display: flex; align-items: center; gap: .35rem; padding-inline: .5rem; font-size: .9375rem; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap; }
-.sp-avatar { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 9999px; }
-html[data-mode=tv] .sp-avatar { width: 3.25rem; height: 3.25rem; }
+/* ---------- floating surfaces ----------
+   What floats (menus, sheets, dialogs, Ask Leen) is one material: glass (--float-bg over a blurred page), a light edge (--edge) and a
+   two-part shadow, a wide faint one from the room and a tighter one right under it. --lift-1 cards, --lift-2 menus, --lift-3 dialogs and sheets.
+   Sizes in this layout are the TV app's 1920x1080 pixels / 20 = rem (the TV root is 20px), so both look alike at any scale. */
+.sp-glass { border: 1px solid var(--edge); background: var(--float-bg); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: var(--lift-2); }
+html[data-mode=tv] .sp-glass { background: var(--surface); }
+
+/* ---------- Bar (desktop, tablet, TV) ----------
+   One flat line on the page (the TV app's screens/header.rs): no capsules. The open tab is told by the wordmark's own crossbar, a short red bar that glides under it. */
+.sp-bar { gap: 0; }
+/* a shade over the page's art; once the page has moved under the bar it blurs away there */
+.sp-bar::before { background: linear-gradient(to bottom, var(--background) 0, var(--fade-mid) 45%, var(--fade-to)); }
+.sp-bar::after { content: ""; position: absolute; inset: 0 0 auto; height: calc(100% + var(--fade)); z-index: -1; pointer-events: none; }
+.sp-bar::after, .sp-appbar::before { opacity: 0; background: var(--float-bg); -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4); -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent); mask-image: linear-gradient(to bottom, #000 45%, transparent); transition: opacity var(--dur) var(--ease); }
+.sp-bar[data-scrolled]::after, .sp-appbar[data-scrolled]::before { opacity: 1; }
+html[data-mode=tv] .sp-bar::after { background: var(--bar-top); -webkit-mask-image: none; mask-image: none; }
+.sp-brand { flex: none; margin-inline-end: 1.8rem; }
+.sp-tabs { display: flex; flex: 0 1 auto; min-width: 0; align-items: center; overflow-x: auto; }
+.sp-end { display: flex; flex: 1 0 auto; align-items: center; justify-content: flex-end; }
+.sp-item { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .5rem; height: 2.6rem; padding: 0 1rem; border-radius: 9999px; font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--foreground); transition: color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+.sp-item > svg { flex: none; width: 1.1rem; height: 1.1rem; }
+.sp-item-icon { width: 2.6rem; padding: 0; }
+.sp-item[data-warn] { color: var(--accent-blue); }
+@media (max-width: 1100px) { .sp-ask { width: 2.6rem; padding: 0; } .sp-ask > span { display: none; } }
+.sp-tabs > .sp-item { font-size: 1.15rem; font-weight: 500; color: var(--muted-foreground); }
+.sp-tabs > .sp-item[aria-current=page] { color: var(--foreground); font-weight: 600; }
+.sp-item:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; color: var(--foreground); }
+@media (hover: hover) { button.sp-item:hover { color: var(--foreground); } }
+.sp-dot-state { width: .5rem; height: .5rem; flex: none; margin-inline-start: .1rem; border-radius: 9999px; }
+.sp-busy { display: grid; width: 2.6rem; flex: none; place-items: center; color: var(--muted-foreground); }
+.sp-busy > svg { width: 1.1rem; height: 1.1rem; }
+.sp-clock { flex: none; margin-inline-start: 1rem; font-size: .95rem; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+@media (max-width: 1000px) { .sp-brand { margin-inline-end: .75rem; } .sp-tabs > .sp-item { font-size: 1rem; } .sp-item:not(.sp-item-icon):not(.sp-ask) { padding-inline: .7rem; } }
+
+/* the status panels (lookups, sources, notifications) drop from the bar's end; phones keep the bottom sheet */
+html[data-layout=spotlight]:not([data-mode=mobile]) [data-status-panel] { align-items: flex-start; justify-content: flex-end; padding: calc(var(--safe-t) + var(--bar-h) - .25rem) var(--gx) 1rem; background: rgba(0, 0, 0, .3); }
+html[data-layout=spotlight] [data-status-panel] > div { border: 1px solid var(--edge); background: var(--float-bg); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: var(--lift-3); }
+html[data-mode=tv][data-layout=spotlight] [data-status-panel] > div { background: var(--surface); }
 
 /* ---------- App bar + tab bar (phones) ---------- */
 .sp-appbar { gap: .5rem; }
+.sp-appbar .sp-item { height: 2.25rem; padding: 0 .65rem; font-size: .8125rem; gap: .35rem; }
+.sp-appbar .sp-item > svg { width: 1rem; height: 1rem; }
+.sp-appbar .sp-item-icon { width: 2.25rem; padding: 0; }
 .sp-appbar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.25rem; font-weight: 700; }
-.sp-tabbar { position: absolute; z-index: 29; /* under the bar (30): a status panel the app bar opens must cover it */ inset-inline: 0; bottom: 0; height: var(--nav-h); display: flex; padding-bottom: var(--safe-b); padding-inline: max(.25rem, var(--safe-l)) max(.25rem, var(--safe-r)); border-top: 1px solid var(--fg-10); background: var(--float-bg); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+.sp-tabbar { position: absolute; z-index: 29; /* under the bar (30): a status panel the app bar opens must cover it */ inset-inline: 0; bottom: 0; height: var(--nav-h); display: flex; padding-bottom: var(--safe-b); padding-inline: max(.25rem, var(--safe-l)) max(.25rem, var(--safe-r)); border-top: 1px solid var(--edge); background: var(--float-bg); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); box-shadow: 0 -.5rem 2rem -.5rem var(--shade-1); }
 .sp-tabbar-item { position: relative; display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding-inline: .125rem; font-size: 11px; font-weight: 500; color: var(--muted-foreground); transition: color var(--dur-fast) var(--ease); }
 .sp-tabbar-item svg { width: 1.375rem; height: 1.375rem; transition: transform var(--dur-fast) var(--ease); }
 .sp-tabbar-item[aria-current=page] { color: var(--foreground); font-weight: 600; }
 .sp-tabbar-item[aria-current=page] svg { color: var(--accent-blue); }
-.sp-tabbar-item::before { content: ""; position: absolute; top: 0; inset-inline: 30%; height: 2px; border-radius: 0 0 2px 2px; background: var(--accent-blue); transform: scaleX(0); transition: transform var(--dur) var(--ease); }
-.sp-tabbar-item[aria-current=page]::before { transform: none; }
 .sp-tabbar-item:active svg { transform: scale(.9); }
 .sp-tabbar-item:focus-visible { outline: none; color: var(--foreground); }
 .sp-tabbar-item:focus-visible svg { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: .375rem; }
@@ -116,7 +144,7 @@ html[data-mode=mobile] .sp-spot { min-height: min(66vh, 36rem); padding-bottom: 
 .sp-eyebrow::before { content: ""; width: .5rem; height: .5rem; border-radius: 9999px; background: currentColor; }
 html[data-lang=ar] .sp-eyebrow { letter-spacing: 0; font-size: .875rem; }
 .sp-spot-logo { width: 9rem; aspect-ratio: 16 / 9; margin-top: .75rem; overflow: hidden; border-radius: var(--sp-r); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--fg-10); }
-.sp-title { margin-top: .5rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-family: var(--sp-display); font-size: clamp(2.25rem, 5.2vw, 4.75rem); font-weight: 800; font-stretch: 90%; line-height: .98; letter-spacing: -.03em; }
+.sp-title { margin-top: .5rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-family: var(--sp-display); font-size: clamp(2.25rem, 4.4vw, 3.75rem); font-weight: 800; font-stretch: 90%; line-height: .98; letter-spacing: -.03em; }
 html[data-mode=tv] .sp-title { font-size: 3.5rem; }
 html[data-mode=mobile] .sp-title { font-size: 2.25rem; }
 html[data-lang=ar] .sp-title { line-height: 1.25; letter-spacing: 0; font-weight: 700; }
@@ -184,16 +212,84 @@ html[data-mode=mobile] .sp-page-title { display: none; } /* the app bar says it 
 .sp-count { font-size: .9375rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
 html[data-mode=mobile] .sp-count { font-size: .8125rem; }
 
+.sp-head-act { align-self: center; margin-inline-start: auto; }
+
+/* ---------- categories: a strip of pills and the sheet with all of them (cats.tsx) ---------- */
+.sp-cats { display: flex; align-items: center; gap: .8rem; padding-bottom: 1.2rem; }
+.sp-cats-row { display: flex; min-width: 0; flex: 1; gap: .2rem; overflow-x: auto; margin: -.35rem; padding: .35rem; scroll-padding-inline: 3rem; }
+.sp-cat { display: inline-flex; flex: none; align-items: center; gap: .5rem; height: 2.6rem; padding: 0 1.1rem; border-radius: 9999px; font-size: .95rem; font-weight: 500; white-space: nowrap; color: var(--muted-foreground); transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+.sp-cat > svg { flex: none; width: 1.05rem; height: 1.05rem; }
+.sp-cat-all, .sp-head-act { color: var(--foreground); font-weight: 600; background: var(--fg-10); }
+.sp-cat[aria-pressed=true] { color: var(--foreground); font-weight: 600; }
+.sp-head-act[aria-expanded=true] { background: var(--fg-14); }
+.sp-cat:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; color: var(--foreground); }
+@media (hover: hover) { .sp-cat:hover { color: var(--foreground); } :is(.sp-cat-all, .sp-head-act):hover { background: var(--fg-14); } }
+html[data-mode=mobile] .sp-cats { gap: .5rem; padding-bottom: .75rem; }
+html[data-mode=mobile] .sp-cat { height: 2.75rem; padding-inline: .9rem; }
+
+/* a dialog over the page: the page stays readable round it, dimmed */
+.sp-over { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: max(1.5rem, var(--safe-t)) max(1.5rem, var(--safe-r)) max(1.5rem, var(--safe-b)) max(1.5rem, var(--safe-l)); background: rgba(0, 0, 0, .5); }
+.sp-sheet { display: flex; width: min(100%, 81rem); max-height: 100%; min-height: 0; flex-direction: column; overflow: hidden; border-radius: 1.5rem; box-shadow: var(--lift-3); }
+.sp-sheet-head { display: flex; align-items: baseline; gap: .9rem; padding: 1.5rem 1.3rem 1rem 1.8rem; }
+html[dir=rtl] .sp-sheet-head { padding-inline: 1.8rem 1.3rem; }
+.sp-sheet-head > .sp-item { align-self: center; }
+.sp-sheet-title { font-family: var(--sp-display); font-size: 1.9rem; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.sp-sheet-grid { --glide-r: .9rem; display: grid; min-height: 0; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .6rem; overflow-y: auto; padding: .4rem 1.8rem 1.6rem; }
+.sp-door { display: flex; min-height: 4.2rem; align-items: center; gap: .8rem; padding: .5rem 1.1rem; border-radius: .9rem; text-align: start; color: var(--foreground); transition: background-color var(--dur-fast) var(--ease); }
+.sp-door > svg { flex: none; width: 1.1rem; height: 1.1rem; color: var(--accent-blue); }
+.sp-door-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; font-weight: 500; }
+.sp-door-n { display: block; font-size: .8rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.sp-door:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+html[data-mode=tv] .sp-door:is(:focus, [data-focused="true"]) :is(svg, .sp-door-n) { color: inherit; }
+html[data-mode=mobile] .sp-over-sheet { padding: 0; }
+html[data-mode=mobile] .sp-sheet { align-self: end; max-height: 82vh; border-radius: 1.5rem 1.5rem 0 0; padding-bottom: var(--safe-b); }
+html[data-mode=mobile] .sp-sheet-head { padding: 1.1rem .75rem .75rem 1.1rem; }
+html[data-mode=mobile] .sp-sheet-grid { grid-template-columns: 1fr 1fr; gap: .4rem; padding: .25rem .75rem 1rem; }
+html[data-mode=mobile] .sp-door { min-height: 3.5rem; padding-inline: .8rem; }
+
+/* ---------- hold menu (components/tv/card-menu.tsx): beside its card, a bottom sheet on phones ---------- */
+.sp-hold-back { position: fixed; z-index: 50; inset: 0; background: rgba(0, 0, 0, .36); }
+.sp-hold { position: absolute; display: flex; width: 21rem; max-width: calc(100vw - 2.5rem); max-height: calc(100vh - 2.5rem); flex-direction: column; overflow-y: auto; padding: .6rem; border-radius: 1.3rem; }
+.sp-hold-head { padding: .5rem .8rem .8rem; margin-bottom: .4rem; border-bottom: 1px solid var(--fg-10); }
+.sp-hold-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; font-weight: 600; }
+.sp-hold-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .15rem; font-size: .85rem; color: var(--muted-foreground); }
+.sp-hold-list { --glide-r: .9rem; display: flex; flex: none; flex-direction: column; }
+.sp-hold-row { display: flex; flex: none; min-height: 2.8rem; align-items: center; gap: .8rem; padding: 0 .9rem; border-radius: .9rem; text-align: start; font-size: 1rem; font-weight: 500; }
+.sp-hold-row > svg { flex: none; width: 1.1rem; height: 1.1rem; }
+.sp-hold-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+html[data-mode=mobile] .sp-hold { inset: auto 0 0; width: auto; max-width: none; max-height: 85vh; border-radius: 1.5rem 1.5rem 0 0; padding-bottom: calc(.6rem + var(--safe-b)); }
+html[data-mode=mobile] .sp-hold-row { min-height: 3.25rem; }
+[data-hold] { -webkit-touch-callout: none; }
+html[data-mode=mobile] [data-hold] { -webkit-user-select: none; user-select: none; }
+
+/* ---------- categories down the side (cats.tsx, tv/crates/leen/src/screens/cats.rs): a column under the page's title, the list beside it ---------- */
+.sp-split { display: flex; height: 100%; }
+.sp-side { width: 17rem; flex: none; overflow-y: auto; margin-inline-start: -1rem; padding-inline-end: .25rem; }
+.sp-side > .sp-page-title { padding: .25rem 1rem 1.1rem; }
+.sp-side-list { --glide-r: .8rem; --glide-cur: var(--fg-10); display: flex; flex-direction: column; gap: .2rem; }
+.sp-side-item { display: flex; flex: none; min-height: 2.8rem; align-items: center; gap: .7rem; padding: .4rem 1rem; border-radius: .8rem; text-align: start; font-size: 1rem; font-weight: 500; color: var(--muted-foreground); transition: color var(--dur-fast) var(--ease); }
+.sp-side-item > svg { flex: none; width: 1rem; height: 1rem; }
+.sp-side-item > bdi { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-side-n { flex: none; font-size: .8rem; font-variant-numeric: tabular-nums; color: var(--fg-40); }
+.sp-side-item[aria-pressed=true] { color: var(--foreground); font-weight: 600; }
+.sp-side-item:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; color: var(--foreground); }
+@media (hover: hover) { .sp-side-item:hover { color: var(--foreground); } }
+html[data-mode=tv] .sp-side-item:is(:focus, [data-focused="true"]) .sp-side-n { color: inherit; opacity: .7; }
+html[data-layout=spotlight] .sp-split-main { --gs: 2.2rem; min-width: 0; flex: 1; margin-inline-start: 2.2rem; } /* --gs: what the grid reaches back by, so a focus ring is never cut */
+.sp-split > .under-top:not(.sp-side) { margin-inline-start: 1rem; }
+.sp-split > .sp-tuner { width: min(34%, 29rem); margin-inline-start: 2rem; }
+.sp-list-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .9rem; padding-block: .5rem .9rem; }
+.sp-list-title { font-family: var(--sp-display); font-size: 1.5rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
+html[data-lang=ar] .sp-list-title { letter-spacing: 0; }
+
 /* ---------- Live: channel rows beside the tuner ---------- */
+[data-vscroll] > [data-glide] { --glide-r: .75rem; --glide-cur: var(--fg-10); }
 .sp-ch { position: relative; display: flex; width: 100%; height: calc(100% - 4px); align-items: center; gap: 1rem; padding-inline: .5rem 1rem; border-radius: .75rem; text-align: start; font-size: 1rem; transition: background-color var(--dur-fast) var(--ease); }
-.sp-ch[aria-current=true] { background: var(--fg-10); }
-.sp-ch[aria-current=true]::before { content: ""; position: absolute; inset-block: 25%; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--accent-blue); }
-@media (hover: hover) { .sp-ch:hover { background: var(--fg-10); } }
 .sp-ch-n { width: 2.75rem; flex: none; text-align: end; font-size: .9375rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
 .sp-ch-logo { height: 72%; flex: none; aspect-ratio: 16 / 9; border-radius: .5rem; object-fit: contain; background: var(--surface-2); }
 html[data-mode=tv] .sp-ch:is(:focus, [data-focused="true"]) .sp-ch-n { color: inherit; }
 html[data-mode=mobile] .sp-ch-n { width: 2rem; font-size: .8125rem; }
-.sp-tuner { display: flex; width: min(40%, 34rem); flex: none; flex-direction: column; min-height: 0; overflow: hidden; margin-block: .25rem 1rem; padding: 1.25rem; border: 1px solid var(--fg-10); border-radius: 1.5rem; background: var(--surface); }
+.sp-tuner { display: flex; width: min(38%, 34rem); flex: none; flex-direction: column; min-height: 0; overflow: hidden; margin-block: .25rem 1rem; padding: 1.25rem; border: 1px solid var(--fg-10); border-radius: 1.5rem; background: var(--surface); }
 .sp-tuner-art { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 1rem; background: radial-gradient(80% 80% at 30% 20%, var(--accent-blue-container), var(--surface-2) 75%); box-shadow: inset 0 0 0 1px var(--fg-10); }
 html[data-mode=tv] .sp-tuner-art { background: var(--surface-2); }
 .sp-tuner-title { margin-top: .375rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 2rem; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }

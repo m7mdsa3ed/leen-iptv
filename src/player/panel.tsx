@@ -4,7 +4,6 @@ import { SkelBar } from "@/components/gtv"
 import { useDetail } from "@/layouts/hooks/use-detail"
 import { useCatalog } from "@/lib/catalog"
 import { castSupported } from "@/lib/cast"
-import { isTv } from "@/lib/device"
 import { fmt, useT } from "@/lib/i18n"
 import { srcOfId } from "@/lib/merge-pure"
 import { STREAM_QS } from "@/lib/quality"
@@ -12,7 +11,7 @@ import type { Item } from "@/lib/types"
 import { AvTab } from "./panel-av"
 import { InfoTab } from "./panel-info"
 import { AUTO_SKIPS, FITS, ORIENTS, SLEEP_MIN, SPEEDS, setPrefs, usePrefs } from "./prefs"
-import { Chip, Choices, Group, Row, Sheet, Tag } from "./ui"
+import { Chip, Choices, Group, Row, Sheet, Tag, useFocusOpens } from "./ui"
 import { SLEEP_END, type P, type Tab } from "./use-player"
 import { speedLabel } from "./util"
 
@@ -20,11 +19,12 @@ import { speedLabel } from "./util"
 
 /**
  * The one panel for everything that is not the video: Episodes (episodes), Audio & subtitles, Playback, Info. A sheet from the bottom
- * over the dimmed, still playing video; tabs on top. Focus starts on the open tab; on TV moving onto a tab opens it, Up from the tabs
+ * over the dimmed, still playing video; tabs on top. Focus starts on the open tab; OK opens a tab (moving onto it does, where that is set: useFocusOpens), Up from the tabs
  * or Back closes the panel (use-keys), a swipe down on the tabs too. [data-modal] keeps the D-pad inside.
  */
 export function Panel({ p }: { p: P }) {
   const t = useT()
+  const rest = useFocusOpens()
   const ref = useRef<HTMLElement>(null)
   const tabs = ([
     ["episodes", t("player.more.episodes"), p.episode],
@@ -46,8 +46,8 @@ export function Panel({ p }: { p: P }) {
   return (
     <Sheet side="bottom" label={t("player.tab.options")} onClose={p.closeLayer} sref={ref}
       head={
-        <div data-tabs data-nav-group role="tablist" className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-          {tabs.map(([k, label]) => <Chip key={k} role="tab" ghost on={k === cur} aria-selected={k === cur} onClick={() => p.setTab(k)} onFocus={() => isTv && p.setTab(k)}>{label}</Chip>)}
+        <div data-tabs data-nav-group role="tablist" className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+          {tabs.map(([k, label]) => <Chip key={k} role="tab" on={k === cur} aria-selected={k === cur} onClick={() => p.setTab(k)} onFocus={() => rest && p.setTab(k)}>{label}</Chip>)}
         </div>
       }>
       <div key={cur} role="tabpanel" className="pl-sheet-body no-scrollbar m-fade">

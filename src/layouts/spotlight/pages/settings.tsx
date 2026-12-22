@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 import { ArrowLeft, ChevronRight } from "lucide-react"
 import { Avatar } from "@/components/gtv"
 import { Shell } from "@/components/tv/ui"
+import { Glide } from "@/components/tv/glide"
 import { isTv, useMode } from "@/lib/device"
 import { useBackStep, useRoute } from "@/lib/nav"
 import { useProfile } from "@/lib/store"
@@ -119,6 +120,7 @@ function Page({ groups, section, parent, select, up }: { groups: Groups; section
       </header>
       {siblings.length > 1 && (
         <nav data-nav-group="memory" aria-label={group?.title} className="rail no-scrollbar sp-set-strip">
+          <Glide />
           {siblings.map((s) => (
             <button key={s.key} type="button" data-nav data-pill aria-current={s.key === section.key ? "page" : undefined} onClick={() => select(s.key)} className="sp-set-chip">
               <s.icon aria-hidden className="size-4" />{s.title}

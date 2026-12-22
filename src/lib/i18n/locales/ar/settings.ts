@@ -308,6 +308,8 @@ const d: Dict = {
   "settings.catnav.desc": "اعرض الفئات كشريط فوق المحتوى أو كقايمة على الجنب.",
   "settings.catnav.bar": "شريط",
   "settings.catnav.sidebar": "قايمة جانبية",
+  "settings.pickOnFocus": "افتح بمجرد الوقوف",
+  "settings.pickOnFocus.desc": "افتح التاب أو الفئة أول ما تقف عليها. لو مقفولة، دوس OK عشان تفتحها.",
   "settings.gridSize": "حجم الشبكة",
   "settings.gridSize.desc": "حجم العناوين في شبكة الأفلام والمسلسلات والفئات والقنوات. بيبدأ زي حجم الكروت.",
   "settings.cardSize": "حجم البوستر",

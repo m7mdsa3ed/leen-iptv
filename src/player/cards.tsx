@@ -15,16 +15,16 @@ export function NextCard({ item, secs, auto, tv, onPlay, onCancel }: { item: Ite
   useEffect(() => { if (tv) requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>("[data-nav]")?.focus()) }, [tv])
   const ep = epOf(item.name)
   return (
-    <div ref={ref} data-next role="group" aria-label={t("player.nextEpisode")} className="pl-card m-rise w-[24rem] max-w-full">
+    <div ref={ref} data-next role="group" aria-label={t("player.nextEpisode")} className="pl-card m-rise w-[26rem] max-w-full">
       <Art item={item} variant="wide" className="w-full bg-white/10">
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-        <div className="absolute inset-x-4 bottom-3">
+        <div className="absolute inset-x-5 bottom-4">
           <div className="pl-meta">{auto ? t("player.nextIn", { n: Math.max(0, secs) }) : t("player.nextEpisode")}</div>
           <div dir="auto" className="pl-trunc mt-0.5 text-[length:var(--pl-fs-l)] font-medium">{ep ? `${t("player.epShort", { s: ep.s, e: ep.e })}  ·  ${item.epTitle || item.group}` : item.name}</div>
         </div>
         {auto && <span dir="ltr" className="pl-track absolute inset-x-0 bottom-0 !h-1 !rounded-none"><span className="pl-fill pl-count !rounded-none" style={{ transform: `scaleX(${Math.max(0, secs - 1) / NEXT_SECS})` }} /></span>}
       </Art>
-      <div data-nav-group className="flex gap-2 p-3">
+      <div data-nav-group className="flex gap-3 p-5">
         <Chip on className="flex-1" icon={<Play className="fill-current" />} onClick={onPlay}>{t("player.playNow")}</Chip>
         <Chip className="flex-1" onClick={onCancel}>{t("player.cancel")}</Chip>
       </div>

@@ -1,8 +1,9 @@
 /* Player (src/player/**). One design system for every part of it: the tokens below, five primitives (ui.tsx: IconBtn, Chip, Row,
    Sheet, Tag) and the layout pieces here. Nothing in the player sizes or colours itself outside these.
-   Layout: clean video; on demand the top bar (pointer devices: back + actions) and the dock (bottom: what is playing, the scrubber,
-   one row of controls); one sheet at a time for everything else (bottom = the panel, start = the live channel list); floating cards
-   (the Next episode card) stacked bottom end, always just above the dock.
+   The TV app's player: its 1920x1080 pixels / 20 = rem, one margin (--gx), one height and one gap for every control.
+   Layout: clean video; on demand the top bar (back, what is playing, the clock; pointer devices: actions) and the dock (bottom: the
+   channel on live, the scrubber, one row of controls); one sheet at a time for everything else (bottom = the panel, start = the live
+   channel list); floating cards (the Next episode card) stacked bottom end, always just above the dock.
    Compositor-friendly: only opacity / transform animate. Chrome 94 safe (no color-mix, :has, container queries). */
 
 .pl-root {
@@ -19,16 +20,20 @@
   --pl-fg-2: rgba(255, 255, 255, .72); --pl-fg-3: rgba(255, 255, 255, .5);
   --pl-fill: rgba(255, 255, 255, .12); --pl-fill-hi: rgba(255, 255, 255, .22);
   --pl-line: rgba(255, 255, 255, .1);
-  --pl-surface: rgba(20, 21, 24, .95); --pl-osd: rgba(0, 0, 0, .62);
+  --pl-surface: var(--float-bg); --pl-osd: rgba(0, 0, 0, .62); /* sheets and cards are the app's glass (opaque on TV) */
+  --pl-edge: var(--edge, rgba(255, 255, 255, .12)); --pl-lift: var(--lift-3, 0 0 60px rgba(0, 0, 0, .55));
+  --pl-blur: blur(28px) saturate(1.5);
+  --pl-b: max(1.5rem, var(--safe-b)); /* below the controls */
   --pl-red: #e5484d;
   --pl-dock: 0px;         /* the dock's height (chrome.tsx measures it): floating cards and subtitles sit above it */
 }
-@media (min-width: 640px) { .pl-root { --pl-h: 3rem; --pl-fs-title: 1.75rem; } }
-html[data-mode=tv] .pl-root { --pl-h: 3rem; --pl-fs-title: 2rem; }
-@media (max-height: 520px) { .pl-root { --pl-h: 2.5rem; --pl-fs-title: 1.125rem; --pl-h-lg: 3.75rem; } } /* phone landscape */
+@media (min-width: 640px) { .pl-root { --pl-h: 2.8rem; --pl-gap: .6rem; --pl-r: 1.5rem; --pl-r-sm: .7rem; --pl-fs-title: 1.9rem; --pl-fs-l: 1.3rem; --pl-fs: 1.05rem; --pl-fs-s: .95rem; --pl-fs-xs: .8rem; --pl-b: max(3rem, var(--safe-b)); } }
+@media (min-width: 1101px) { .pl-root { --gx: max(3.6rem, var(--safe-l), var(--safe-r)); } }
+html[data-mode=tv] .pl-root { --pl-surface: var(--surface); --pl-blur: none; }
+@media (max-height: 520px) { .pl-root { --pl-h: 2.5rem; --pl-fs-title: 1.125rem; --pl-fs-l: 1.05rem; --pl-fs: .95rem; --pl-fs-s: .8125rem; --pl-h-lg: 3.75rem; --pl-b: max(1rem, var(--safe-b)); } } /* phone landscape */
 
 /* ---- type ---- */
-.pl-title { font-size: var(--pl-fs-title); font-weight: 600; line-height: 1.15; letter-spacing: -.01em; }
+.pl-title { font-family: var(--sp-display, inherit); font-size: var(--pl-fs-title); font-weight: 600; line-height: 1.15; letter-spacing: -.01em; }
 .pl-sub { font-size: var(--pl-fs); color: var(--pl-fg-2); }
 .pl-meta { display: flex; align-items: center; gap: .5rem; min-width: 0; font-size: var(--pl-fs-s); color: var(--pl-fg-2); }
 .pl-label { margin-bottom: .625rem; font-size: var(--pl-fs-xs); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--pl-fg-3); }
@@ -42,34 +47,41 @@ html[data-mode=tv] .pl-root { --pl-h: 3rem; --pl-fs-title: 2rem; }
 .pl-layer { pointer-events: none; opacity: 0; visibility: hidden; transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), visibility 0s linear var(--dur); }
 .pl-layer[data-on] { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 .pl-layer :is(button, input) { pointer-events: auto; }
-.pl-top { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 1rem; padding: max(1.25rem, var(--safe-t)) var(--gx) 4.5rem; background: var(--scrim-top); transform: translate3d(0, -8px, 0); }
-.pl-head-top { gap: .125rem; }
-.pl-head-top .pl-title { font-size: var(--pl-fs-l); }
+.pl-top { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 1.2rem; padding: max(1.6rem, var(--safe-t)) var(--gx) 5rem; background: var(--scrim-top); transform: translate3d(0, -8px, 0); }
+@media (max-width: 639px), (max-height: 520px) { .pl-top { padding-top: max(1rem, var(--safe-t)); } }
+.pl-top[data-bare] .pl-ibtn { visibility: hidden; } /* a new title says its name for a moment, without the controls */
+.pl-head-top { gap: .1rem; max-width: none; }
+.pl-head-top .pl-title { font-size: calc(var(--pl-fs-title) * .84); }
 .pl-head-top .pl-sub { font-size: var(--pl-fs-s); }
-.pl-dock { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: 1rem; padding: 6rem var(--gx) max(1.5rem, var(--safe-b)); background: var(--scrim-bottom); transform: translate3d(0, 8px, 0); }
-/* the title sits in the top bar (desktop / tablet): the dock shows it only on its own (after a zap / a new episode), not under the controls */
-.pl-dock[data-tophead] > .pl-head { display: none; } /* data-tophead is set only while the controls are up (chrome.tsx): no :has() on Chrome 94 */
-.pl-dock-ctrls { display: flex; flex-direction: column; gap: .5rem; }
+.pl-now { flex: none; font-size: var(--pl-fs-s); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--pl-fg-2); }
+.pl-dock { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: 1.3rem; padding: 6rem var(--gx) var(--pl-b); background: var(--scrim-bottom); transform: translate3d(0, 8px, 0); }
+.pl-dock-ctrls { display: flex; flex-direction: column; gap: .8rem; }
 .pl-dock-ctrls:not([data-on]) { display: none; }   /* banner only (after a zap / a new episode): just the head */
 .pl-dock-ctrls[data-on] { animation: m-fade-k var(--dur) var(--ease) backwards; }
-.pl-head { display: flex; flex-direction: column; gap: .375rem; min-width: 0; max-width: 48rem; }
-/* the pause panel (paused.tsx): the dock becomes the bottom half of the screen, its gradient carrying the title's metadata.
-   The paused gradient holds solid lower down than --scrim-bottom, since the plot and the cast sit over it. */
-.pl-dock[data-paused] { gap: 0; justify-content: flex-end; min-height: 50%; padding-top: 8rem; background: linear-gradient(to top, var(--background) 0, var(--background) 46%, var(--fade-mid) 80%, var(--fade-to)); }
-.pl-dock[data-paused] .pl-dock-ctrls { gap: .75rem; padding-top: 1.5rem; }
-.pl-paused { display: flex; align-items: flex-start; gap: 1.75rem; min-width: 0; max-width: 84rem; }
-.pl-paused[data-live] { align-items: center; }
-.pl-paused-art { flex: none; width: 7rem; overflow: hidden; border-radius: var(--pl-r-sm); box-shadow: 0 10px 34px rgba(0, 0, 0, .55); }
-@media (min-width: 640px) { .pl-paused-art { width: 9.5rem; } }
-.pl-paused-body { display: flex; flex: 1; flex-direction: column; gap: .5rem; min-width: 0; max-width: 56rem; }
+.pl-head { display: flex; flex-direction: column; gap: .375rem; min-width: 0; max-width: 60rem; }
+/* the pause panel (paused.tsx): what is known about the title, standing on the scrubber, on a ground that is solid behind the words
+   and fades out above them. The poster and the words share one foot. */
+.pl-dock[data-paused] { gap: 0; justify-content: flex-end; min-height: 50%; padding-top: 14rem; background: linear-gradient(to top, var(--background) 0, var(--background) calc(100% - 17rem), var(--fade-mid) calc(100% - 9rem), var(--fade-to)); }
+.pl-dock[data-paused] .pl-dock-ctrls { padding-top: 1.7rem; }
+.pl-paused { display: flex; align-items: flex-end; gap: 1.25rem; min-width: 0; }
+.pl-paused > .pl-head { flex: 1; }
+.pl-paused-art { flex: none; align-self: flex-end; width: 6.5rem; overflow: hidden; border-radius: .85rem; box-shadow: var(--pl-lift); }
+.pl-paused-body { display: flex; flex: 1; flex-direction: column; gap: .5rem; min-width: 0; max-width: 59rem; }
+.pl-paused-eyebrow { display: flex; align-items: center; gap: .5rem; font-size: .85rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-blue); }
+.pl-paused-eyebrow svg { width: .9rem; height: .9rem; fill: currentColor; }
+.pl-paused .pl-title[data-big] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.12; }
 .pl-paused-plot { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
-@media (max-height: 520px) { .pl-paused-art { width: 5rem; } .pl-paused-plot { -webkit-line-clamp: 2; } }
+.pl-made { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: .35rem 0; font-size: var(--pl-fs-s); }
+.pl-made dt { color: var(--pl-fg-3); }
+.pl-made dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pl-fg-2); }
+@media (min-width: 640px) { .pl-paused { gap: 2.4rem; } .pl-paused-art { width: 9.5rem; } .pl-paused .pl-title[data-big] { font-size: 2.6rem; } }
+@media (min-width: 1101px) { .pl-paused-art { width: 14rem; } }
+@media (max-height: 520px) { .pl-dock[data-paused] { padding-top: 5rem; background: linear-gradient(to top, var(--background) 0, var(--background) 60%, var(--fade-mid) 85%, var(--fade-to)); } .pl-dock[data-paused] .pl-dock-ctrls { padding-top: .75rem; } .pl-paused-art { width: 5rem; } .pl-paused .pl-title[data-big] { font-size: 1.375rem; -webkit-line-clamp: 1; } .pl-paused-plot { -webkit-line-clamp: 2; } }
 .pl-ctrls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--pl-gap) 1.25rem; }
-.pl-chips { margin-inline-start: auto; }
+.pl-chips { justify-content: flex-end; margin-inline-start: auto; }
 .pl-volume { gap: .25rem; }
-.pl-ends { font-size: var(--pl-fs-s); color: var(--pl-fg-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pl-cluster { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-/* centre transport (pointer devices): the big play-pause flanked by -10 / +10 and, a step further out, previous / next episode or channel.
+.pl-cluster { display: flex; align-items: center; flex-wrap: wrap; gap: var(--pl-gap); }
+/* centre transport (touch; TV and desktop have it in the dock): the big play-pause flanked by -10 / +10 and, a step further out, previous / next episode or channel.
    Only the buttons take pointer events, so a tap between them still reaches the video (hide / show the controls). */
 .pl-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(1rem, 4vw, 3rem); background: radial-gradient(circle at center, rgba(0, 0, 0, .35), rgba(0, 0, 0, 0) 45%); transform: scale(.96); }
 .pl-center .pl-ibtn { background: rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
@@ -79,23 +91,21 @@ html[data-mode=tv] .pl-root { --pl-h: 3rem; --pl-fs-title: 2rem; }
 @media (hover: hover) { .pl-center .pl-ibtn[data-size=lg]:hover { background: #fff; color: #111; } }
 @media (max-width: 639px) { .pl-center .pl-side { display: none; } } /* phones: previous / next live in the panel's Episodes tab */
 /* the clock over clean video (chrome.tsx VideoClock): top end, out of the way of the dock and of the top bar */
-.pl-clock { position: absolute; z-index: 4; inset-block-start: max(1rem, var(--safe-t)); inset-inline-end: max(1rem, var(--safe-l), var(--safe-r)); padding: .25rem .75rem; border-radius: 999px; background: var(--pl-osd); font-size: var(--pl-fs-l); font-variant-numeric: tabular-nums; color: #fff; pointer-events: none; transition: opacity var(--dur) var(--ease); }
+.pl-clock { position: absolute; z-index: 4; inset-block-start: max(1.6rem, var(--safe-t)); inset-inline-end: var(--gx); padding: .25rem .75rem; border-radius: 999px; background: var(--pl-osd); font-size: var(--pl-fs-l); font-variant-numeric: tabular-nums; color: #fff; pointer-events: none; transition: opacity var(--dur) var(--ease); }
 .pl-root[data-dock] .pl-clock { opacity: 0; visibility: hidden; transition: opacity var(--dur) var(--ease), visibility 0s linear var(--dur); }
-.pl-float { position: absolute; z-index: 8; inset-inline-end: var(--gx); bottom: max(1.5rem, var(--safe-b)); display: flex; flex-direction: column; align-items: flex-end; gap: .75rem; max-width: calc(100% - 2 * var(--gx)); transition: transform var(--dur) var(--ease); }
-.pl-root[data-dock] .pl-float { transform: translate3d(0, calc(max(1.5rem, var(--safe-b)) - var(--pl-dock) - .75rem), 0); }
+.pl-float { position: absolute; z-index: 8; inset-inline-end: var(--gx); bottom: var(--pl-b); display: flex; flex-direction: column; align-items: flex-end; gap: .75rem; max-width: calc(100% - 2 * var(--gx)); transition: transform var(--dur) var(--ease); }
+.pl-root[data-dock] .pl-float { transform: translate3d(0, calc(var(--pl-b) - var(--pl-dock) - 1rem), 0); }
 
 /* ---- primitives (ui.tsx). TV focus is the app's: [data-pill] turns white, [data-primary] adds the accent ring ---- */
 .pl-ibtn, .pl-chip { position: relative; flex: none; border-radius: 999px; background: var(--pl-fill); color: #fff; transition: background-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
 .pl-ibtn { display: grid; place-items: center; width: var(--pl-h); height: var(--pl-h); }
-.pl-ibtn svg { width: 1.25rem; height: 1.25rem; }
+.pl-ibtn svg { width: 1.2rem; height: 1.2rem; }
 .pl-ibtn[data-size=sm] { width: var(--pl-h-sm); height: var(--pl-h-sm); }
 .pl-ibtn[data-size=sm] svg { width: 1rem; height: 1rem; }
 .pl-ibtn[data-size=lg] { width: var(--pl-h-lg); height: var(--pl-h-lg); background: var(--pl-fill-hi); }
 .pl-ibtn[data-size=lg] svg { width: 2rem; height: 2rem; }
-.pl-chip { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: var(--pl-h); padding-inline: 1.125rem; font-size: var(--pl-fs); font-weight: 500; white-space: nowrap; }
-.pl-chip svg { width: 1.25rem; height: 1.25rem; flex: none; }
-.pl-chip[data-size=lg] { height: calc(var(--pl-h) * 1.15); padding-inline: 1.5rem; font-size: var(--pl-fs-l); }
-.pl-chip[data-ghost] { background: transparent; color: var(--pl-fg-2); }
+.pl-chip { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: var(--pl-h); padding-inline: 1.05rem; font-size: var(--pl-fs); font-weight: 500; white-space: nowrap; }
+.pl-chip svg { width: 1.2rem; height: 1.2rem; flex: none; }
 .pl-ibtn[data-on], .pl-chip[data-on] { background: #fff; color: #111; }
 .pl-dot { position: absolute; top: .4rem; inset-inline-end: .5rem; width: .45rem; height: .45rem; border-radius: 999px; background: var(--accent-blue); }
 @media (hover: hover) {
@@ -105,33 +115,36 @@ html[data-mode=tv] .pl-root { --pl-h: 3rem; --pl-fs-title: 2rem; }
 /* the control row on phones: chips are icons only */
 @media (max-width: 639px) { html:not([data-mode=tv]) .pl-ctrls .pl-chip { width: var(--pl-h); padding-inline: 0; } html:not([data-mode=tv]) .pl-ctrls .pl-chip-lbl { display: none; } }
 
-.pl-list { display: flex; flex-direction: column; gap: .25rem; }
+.pl-list { display: flex; flex-direction: column; gap: .3rem; }
 .pl-wrap { display: flex; flex-wrap: wrap; gap: .5rem; }
-.pl-row { display: flex; width: 100%; align-items: center; gap: .875rem; min-height: var(--pl-h); padding: .5rem .875rem; border-radius: var(--pl-r-sm); color: rgba(255, 255, 255, .9); font-size: var(--pl-fs); text-align: start; }
+.pl-row { display: flex; width: 100%; align-items: center; gap: .875rem; min-height: calc(var(--pl-h) * 1.2); padding: .5rem 1rem; border-radius: var(--pl-r-sm); color: rgba(255, 255, 255, .9); font-size: var(--pl-fs); text-align: start; }
 .pl-row[data-on] { background: var(--pl-fill); color: #fff; font-weight: 600; }
 .pl-row-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .pl-row-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-row-detail { font-size: var(--pl-fs-s); font-weight: 400; opacity: .6; }
 .pl-row > svg { width: 1.25rem; height: 1.25rem; flex: none; }
 
-.pl-tag { display: inline-flex; align-items: center; flex: none; height: 1.5rem; padding-inline: .625rem; border-radius: 999px; background: var(--pl-fill); font-size: var(--pl-fs-xs); font-weight: 600; white-space: nowrap; }
+.pl-tag { display: inline-flex; align-items: center; flex: none; height: 1.6rem; padding-inline: .65rem; border-radius: 999px; background: var(--pl-fill-hi); font-size: var(--pl-fs-xs); font-weight: 600; white-space: nowrap; }
 .pl-tag[data-tone=live] { background: var(--pl-red); color: #fff; text-transform: uppercase; letter-spacing: .06em; }
 .pl-tag[data-tone=on] { background: #fff; color: #111; }
 
 /* ---- progress: the scrubber and the live programme share one track ---- */
 .pl-track { position: relative; display: block; width: 100%; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .25); }
 .pl-fill { position: absolute; inset: 0; border-radius: 999px; background: #fff; transform-origin: left; }
-.pl-scrub { display: flex; align-items: center; gap: 1rem; }
+/* the bar runs the full width; the times stand over its ends */
+.pl-scrub { display: flex; flex-direction: column; }
+.pl-times { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: var(--pl-fs-s); font-weight: 500; color: var(--pl-fg-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-times b { font-weight: 500; color: #fff; }
+.pl-times i { font-style: normal; color: var(--pl-fg-3); }
 .pl-time { min-width: 4.5rem; font-size: var(--pl-fs-s); color: var(--pl-fg-2); }
-.pl-bar { position: relative; display: flex; flex: 1; align-items: center; height: var(--pl-h); touch-action: none; }
-.pl-bar .pl-track { height: 5px; transition: transform var(--dur-fast) var(--ease); }
+.pl-bar { position: relative; display: flex; width: 100%; align-items: center; height: 2.4rem; touch-action: none; }
+.pl-bar .pl-track { height: 6px; transition: transform var(--dur-fast) var(--ease); }
 .pl-bar:hover .pl-track, .pl-bar:focus .pl-track, .pl-bar:active .pl-track { transform: scaleY(1.7); } /* transform, not height: nothing re-lays out */
-html[data-mode=tv] .pl-bar .pl-track { height: 6px; }
 .pl-buf { background: rgba(255, 255, 255, .4); }
 .pl-hover { background: rgba(255, 255, 255, .55); }
-.pl-knob { position: absolute; top: 50%; width: 14px; height: 8px; margin: -4px 0 0 -7px; border-radius: 50% / 50%; border-radius: 999px; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .5); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+.pl-knob { position: absolute; top: 50%; width: 22px; height: 13px; margin: -6.5px 0 0 -11px; border-radius: 50% / 50%; border-radius: 999px; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .5); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
 .pl-bar:hover .pl-knob, .pl-bar:focus .pl-knob, .pl-bar:active .pl-knob { opacity: 1; }
-/* the knob lives inside the track that scales 1.7x on hover / focus: drawn flat (14x8) so it reads round once scaled */
+/* the knob lives inside the track that scales 1.7x on hover / focus: drawn flat (22x13) so it reads round once scaled */
 .pl-bar:focus .pl-knob { box-shadow: 0 0 0 5px rgba(255, 255, 255, .3), 0 1px 6px rgba(0, 0, 0, .5); }
 html .pl-root .pl-bar:focus { outline: none; box-shadow: none; }
 .pl-bubble { position: absolute; bottom: 100%; margin-bottom: .75rem; padding: .25rem .625rem; border-radius: var(--pl-r-sm); background: var(--pl-osd); font-size: var(--pl-fs-s); white-space: nowrap; transform: translateX(-50%); }
@@ -139,7 +152,8 @@ html .pl-root .pl-bar:focus { outline: none; box-shadow: none; }
 /* skip markers on the track (intro, credits...), the playhead before a pending seek, and the pending state itself */
 .pl-mark { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 999px; background: rgba(255, 214, 102, .75); pointer-events: none; }
 .pl-mark[data-kind=credits] { background: rgba(255, 255, 255, .5); }
-.pl-was { background: rgba(255, 255, 255, .35); }
+.pl-was { background: rgba(255, 255, 255, .6); }
+.pl-bar[data-pending] .pl-goal { background: var(--accent-blue); }
 .pl-bar[data-pending] .pl-knob { opacity: 1; }
 /* scrubber thumbnail (Jellyfin trickplay tile / Plex BIF frame) with its time */
 .pl-thumbtip { position: absolute; bottom: 100%; display: flex; flex-direction: column; align-items: center; gap: .375rem; margin-bottom: 1rem; transform: translateX(-50%); pointer-events: none; }
@@ -149,31 +163,35 @@ html .pl-root .pl-bar:focus { outline: none; box-shadow: none; }
 /* the scrubber's track scales on hover/focus; its thumbnail and bubble must not */
 .pl-bar:hover .pl-track > .pl-thumbtip, .pl-bar:focus .pl-track > .pl-thumbtip, .pl-bar:active .pl-track > .pl-thumbtip { transform: translateX(-50%) scaleY(.588); transform-origin: bottom; }
 /* Skip intro / credits: a big pill above the dock, end side */
-.pl-skip { background: rgba(20, 21, 24, .82); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 0 0 1px rgba(255, 255, 255, .25); }
+.pl-skip { background: var(--pl-surface); -webkit-backdrop-filter: var(--pl-blur); backdrop-filter: var(--pl-blur); box-shadow: inset 0 0 0 1px var(--pl-edge), var(--lift-1, 0 8px 24px rgba(0, 0, 0, .5)); }
 /* touch: the video takes every gesture (no browser pinch-zoom / pull-to-refresh over it); sheets keep their own scrolling */
 html:not([data-mode=tv]) .pl-root > video { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 @media (max-width: 899px) { .pl-vol { display: none; } }
 
 /* ---- sheets (ui.tsx Sheet): the panel (bottom) and the channel list (start) ---- */
-.pl-scrim { position: absolute; inset: 0; z-index: 9; background: rgba(0, 0, 0, .5); }
-.pl-sheet { --pl-pad: var(--gx); position: absolute; z-index: 10; display: flex; flex-direction: column; background: var(--pl-surface); box-shadow: 0 0 60px rgba(0, 0, 0, .55); }
-.pl-sheet[data-side=bottom] { inset-inline: 0; bottom: 0; height: min(64%, 42rem); max-width: 84rem; margin-inline: auto; border-radius: var(--pl-r) var(--pl-r) 0 0; }
+.pl-scrim { position: absolute; inset: 0; z-index: 9; background: rgba(0, 0, 0, .42); }
+.pl-sheet { --pl-pad: var(--gx); position: absolute; z-index: 10; display: flex; flex-direction: column; border: 0 solid var(--pl-edge); background: var(--pl-surface); -webkit-backdrop-filter: var(--pl-blur); backdrop-filter: var(--pl-blur); box-shadow: var(--pl-lift); }
+.pl-sheet[data-side=bottom] { inset-inline: 0; bottom: 0; height: min(66%, 36rem); border-width: 1px 1px 0; border-radius: var(--pl-r) var(--pl-r) 0 0; }
+@media (min-width: 1101px) { .pl-sheet[data-side=bottom] { --pl-pad: 2.4rem; inset-inline: var(--gx); } .pl-sheet[data-side=bottom] .pl-sheet-head { padding: 1.1rem 1.6rem; } }
 html[data-mode=mobile] .pl-sheet[data-side=bottom] { height: 85%; }
-.pl-sheet[data-side=start] { --pl-pad: 1rem; inset-block: 0; inset-inline-start: 0; width: min(44rem, 92vw); border-start-end-radius: var(--pl-r); border-end-end-radius: var(--pl-r); }
+.pl-sheet[data-side=start] { --pl-pad: 1.25rem; inset-block: 0; inset-inline-start: 0; width: min(52rem, 92vw); border-inline-end-width: 1px; border-start-end-radius: var(--pl-r); border-end-end-radius: var(--pl-r); }
 .pl-sheet-head { display: flex; flex: none; align-items: center; gap: .5rem; padding: 1rem var(--pl-pad) .75rem; border-bottom: 1px solid var(--pl-line); }
 .pl-sheet[data-side=start] .pl-sheet-head { padding-top: max(1rem, var(--safe-t)); }
+@media (min-width: 1101px) { .pl-sheet[data-side=start] .pl-sheet-head { padding: 1.9rem 2.4rem 1.6rem; } }
+.pl-cats { width: 38%; max-width: 17.8rem; flex: none; }
 .pl-sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 1.25rem var(--pl-pad) max(1.5rem, var(--safe-b)); }
 .pl-col { overflow-y: auto; padding: .75rem .5rem max(.75rem, var(--safe-b)); }
 .pl-col + .pl-col { border-inline-start: 1px solid var(--pl-line); }
-.pl-grid { display: grid; gap: 1.75rem 2.5rem; }
-@media (min-width: 1024px) { .pl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pl-grid[data-split] { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+.pl-grid { display: grid; gap: 1.75rem 3.2rem; }
+@media (min-width: 1024px) { .pl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pl-grid[data-split] { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } .pl-grid[data-split=end] { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
 .pl-group { min-width: 0; }
 
 /* ---- surfaces and media ---- */
-.pl-card { overflow: hidden; border-radius: var(--pl-r); background: var(--pl-surface); box-shadow: 0 12px 40px rgba(0, 0, 0, .55); }
+.pl-card { overflow: hidden; border-radius: var(--pl-r); background: var(--pl-surface); -webkit-backdrop-filter: var(--pl-blur); backdrop-filter: var(--pl-blur); box-shadow: var(--pl-lift); }
 .pl-osd { border-radius: var(--pl-r); background: var(--pl-osd); }
 .pl-logo { display: block; flex: none; width: 3.5rem; height: 3.5rem; overflow: hidden; border-radius: var(--pl-r-sm); background: rgba(255, 255, 255, .08); }
-.pl-logo[data-size=sm] { width: 2.5rem; height: 2.5rem; }
+@media (min-width: 640px) and (min-height: 521px) { .pl-logo:not([data-size]) { width: 4.8rem; height: 4.8rem; border-radius: .8rem; } }
+.pl-logo[data-size=sm] { width: 3rem; height: 3rem; }
 .pl-thumb { position: relative; display: block; flex: none; width: 8rem; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--pl-r-sm); background: var(--pl-fill); }
 @media (min-width: 640px) { .pl-thumb { width: 10rem; } }
 .pl-thumb > img { width: 100%; height: 100%; object-fit: cover; }
@@ -187,3 +205,9 @@ html[data-mode=mobile] .pl-sheet[data-side=bottom] { height: 85%; }
 /* ---- transient centre indicator (indicators.tsx) ---- */
 @keyframes pl-flash-k { 0% { opacity: 0; transform: scale(.85); } 18% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(1.05); } }
 .pl-flash { animation: pl-flash-k 700ms var(--ease) both; }
+
+/* play <-> pause (ui.tsx PlayPause) */
+.pl-pp path { stroke-width: 4; transition: d var(--dur) var(--ease), stroke-width var(--dur) var(--ease), opacity var(--dur-fast) var(--ease); }
+.pl-pp[data-paused] path { stroke-width: 2; }
+.pl-pp .pl-pp-fill { opacity: 0; }
+.pl-pp[data-paused] .pl-pp-fill { opacity: 1; }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { useSourceOf } from "@/lib/sources"
+import { sourceOf, useSourceOf } from "@/lib/sources"
 import { useApp } from "@/lib/store"
 import { jellyfinPrograms } from "@/lib/jellyfin"
 import { xtreamShortEpg } from "@/lib/xtream"
@@ -20,6 +20,18 @@ const fromXtream = (x: Raw): Programme => ({ title: String(x.title ?? x.name ?? 
 const fromJellyfin = (x: Raw): Programme => ({ title: String(x.Name ?? ""), start: time(x.StartDate), end: time(x.EndDate), plot: x.Overview ? String(x.Overview) : undefined })
 const valid = (x: Programme) => !!x.title && x.start > 0 && x.end > x.start
 
+/** A channel's programmes from now on, in order; [] when its source has no guide. */
+export async function programmesOf(item: Item): Promise<Programme[]> {
+  const src = sourceOf(item), { proxy } = useApp.getState().settings
+  if (!item.sid || (src?.type !== "xtream" && src?.type !== "jellyfin")) return []
+  const list = src.type === "xtream" ? (await xtreamShortEpg(src, proxy, item.sid)).map(fromXtream) : (await jellyfinPrograms(src, proxy, item.sid)).map(fromJellyfin)
+  return list.filter(valid).sort((a, b) => a.start - b.start)
+}
+export const nowNext = (rows: Programme[], now: number) => {
+  const current = rows.find((x) => x.start <= now && x.end > now)
+  return { current, next: rows.find((x) => x.start >= (current?.end ?? now)) }
+}
+
 /** Now / next on a channel (Xtream short EPG or Jellyfin guide), refreshed every 5 minutes; nothing when the source has no guide.
     `on` false = no request (a channel row that is not focused). */
 export function useProgramme(item: Item, on = true) {
@@ -32,16 +44,13 @@ export function useProgramme(item: Item, on = true) {
     let alive = true
     setRows([]); setReady(false)
     if (!on || item.kind !== "live" || !item.sid || (source?.type !== "xtream" && source?.type !== "jellyfin")) { setReady(true); return }
-    const src = source, sid = item.sid
-    const load = () => (src.type === "xtream" ? xtreamShortEpg(src, proxy, sid).then((r) => r.map(fromXtream)) : jellyfinPrograms(src, proxy, sid).then((r) => r.map(fromJellyfin)))
-      .then((list) => { if (alive) setRows(list.filter(valid).sort((a, b) => a.start - b.start)) }, logQuiet("Programme guide", "network"))
+    const load = () => programmesOf(item).then((list) => { if (alive) setRows(list) }, logQuiet("Programme guide", "network"))
       .finally(() => { if (alive) setReady(true) })
     void load()
     const id = window.setInterval(() => void load(), 5 * 60_000)
     return () => { alive = false; clearInterval(id) }
   }, [item.id, item.sid, source?.id, proxy, on]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id) }, []) // the progress bar moves
-  const current = rows.find((x) => x.start <= now && x.end > now)
-  const next = rows.find((x) => x.start >= (current?.end ?? now))
+  const { current, next } = nowNext(rows, now)
   return { ready, current, next, pct: current ? Math.max(0, Math.min(100, ((now - current.start) / (current.end - current.start)) * 100)) : 0 }
 }

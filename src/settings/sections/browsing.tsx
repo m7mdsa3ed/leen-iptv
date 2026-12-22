@@ -2,8 +2,9 @@ import { ChevronDown, ChevronUp } from "lucide-react"
 import { Pill, Row, SectionCard, Segmented, ToggleRow } from "../controls"
 import { HOME_ROWS } from "@/layouts/home-data"
 import { GRID_SIZES } from "@/lib/cards"
+import { useLayoutId } from "@/layouts"
 import { useT } from "@/lib/i18n"
-import { useApp } from "@/lib/store"
+import { catNavOf, useApp } from "@/lib/store"
 
 /** Home rows: move up / down and show / hide. Stored as an order list (missing rows go last) plus a hidden list. */
 function HomeRows() {
@@ -28,6 +29,7 @@ function HomeRows() {
 
 export default function BrowsingSection() {
   const { settings, setSettings } = useApp()
+  const spot = useLayoutId() === "spotlight"
   const t = useT()
   return (
     <div className="flex flex-col gap-4">
@@ -36,8 +38,9 @@ export default function BrowsingSection() {
           <Segmented label={t("settings.startPage")} value={settings.startPage ?? "home"} options={(["home", "live", "movies", "series"] as const).map((v) => ({ value: v, label: t(`settings.startPage.${v}`) }))} onChange={(v) => setSettings({ startPage: v })} />
         </Row>
         <Row label={t("settings.catnav")} description={t("settings.catnav.desc")} stack>
-          <Segmented label={t("settings.catnav")} value={settings.catNav ?? "bar"} options={[{ value: "bar", label: t("settings.catnav.bar") }, { value: "sidebar", label: t("settings.catnav.sidebar") }]} onChange={(v) => setSettings({ catNav: v })} />
+          <Segmented label={t("settings.catnav")} value={catNavOf(settings)} options={[{ value: "bar", label: t("settings.catnav.bar") }, { value: "sidebar", label: t("settings.catnav.sidebar") }]} onChange={(v) => setSettings({ catNav: v })} />
         </Row>
+        {spot && <ToggleRow label={t("settings.pickOnFocus")} description={t("settings.pickOnFocus.desc")} checked={!!settings.pickOnFocus} onChange={(v) => setSettings({ pickOnFocus: v })} />}
         <Row label={t("settings.cardSize")} description={t("settings.cardSize.desc")} stack>
           <Segmented label={t("settings.cardSize")} value={settings.cardSize ?? "normal"} options={[{ value: "small", label: t("settings.cardSize.small") }, { value: "normal", label: t("settings.cardSize.normal") }, { value: "large", label: t("settings.cardSize.large") }, { value: "xl", label: t("settings.cardSize.xl") }]} onChange={(v) => setSettings({ cardSize: v })} />
         </Row>

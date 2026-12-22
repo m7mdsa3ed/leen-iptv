@@ -57,7 +57,7 @@ export function MatchModal() {
   }
   return (
     <div data-modal role="dialog" aria-modal="true" aria-label={t("nav.match.title")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={(e) => e.target === e.currentTarget && closeMatch()}>
-      <div className="flex max-h-full w-full max-w-[36rem] flex-col gap-4 rounded-[28px] bg-surface p-6 shadow-2xl">
+      <div data-dialog className="flex max-h-full w-full max-w-[36rem] flex-col gap-4 rounded-[28px] bg-surface p-6 shadow-2xl">
         <div className="text-center text-2xl font-semibold">{t("nav.match.title")}</div>
         <div dir="auto" className="truncate text-center text-base text-muted-foreground">{item.srcName ?? item.name}</div>
         <div className="flex items-center gap-2">

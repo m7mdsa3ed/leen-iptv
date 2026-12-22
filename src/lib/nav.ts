@@ -19,7 +19,7 @@ interface R {
 /* URL <-> stack. Each history entry carries a hash (#/live, #/detail/<id>, #/player/<id>) so a refresh lands on the same page.
    Hash routing works from file:// (webOS) and any static host. Entry d=0 is a guard (Back never leaves the app),
    entry d=n shows stack[n-1]. */
-const PAGES = ["profiles", "sources", "home", "live", "movies", "series", "settings", "detail", "player", "person", "category", "genre", "history", "stats", "diagnostics", "log", "welcome", "link", "multi"]
+const PAGES = ["profiles", "sources", "home", "live", "movies", "series", "settings", "detail", "player", "person", "category", "genre", "history", "stats", "diagnostics", "log", "chats", "welcome", "link", "multi"]
 const hashOf = (r: Route) => {
   const id = r.name === "person" ? r.p?.id ?? r.p?.name : r.name === "detail" || r.name === "category" || r.name === "genre" || r.name === "log" ? r.p?.id : r.name === "settings" ? r.p?.sec : r.name === "player" ? (r.p?.queue as { id: string }[] | undefined)?.[r.p?.index as number]?.id ?? r.p?.id : undefined
   return `#/${r.name}${id ? "/" + encodeURIComponent(String(id)) : ""}`
@@ -490,7 +490,8 @@ function railMove(cur: HTMLElement, dir: Dir): HTMLElement | null | undefined {
   const rail = railOf(cur)
   const vert = dir === "up" || dir === "down"
   if (!rail) return vert && !topModal() ? pick(cur, dir, (el) => !railOf(el)) : undefined
-  if (vert) return pick(cur, dir, (el) => rail.contains(el))
+  // "top" = a column under a bar of tabs (Spotlight's categories): up from its first item is the page's own tab
+  if (vert) return pick(cur, dir, (el) => rail.contains(el)) ?? (dir === "up" && rail.getAttribute("data-nav-rail") === "top" ? focusables().find((el) => el.dataset.navHome !== undefined) ?? null : null)
   const toPage = dir === (document.documentElement.dir === "rtl" ? "left" : "right")
   const from = railFrom.get(rail)
   if (toPage && from?.isConnected && !rail.contains(from) && focusables().includes(from)) return from

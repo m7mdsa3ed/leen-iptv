@@ -2,25 +2,24 @@ import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { groupLabel, Logo } from "@/components/tv/ui"
 import { FAV } from "@/components/tv/groups"
 import { useCatalog } from "@/lib/catalog"
-import { isTv } from "@/lib/device"
 import { fmt, useT } from "@/lib/i18n"
 import { usePData } from "@/lib/store"
 import type { Item } from "@/lib/types"
 import { useProgramme } from "./programme"
-import { Row, Sheet, Tag } from "./ui"
+import { Row, Sheet, Tag, useFocusOpens } from "./ui"
 
 const CAP = 200 // channel rows mounted around the playing one (a category can hold thousands)
 const IDLE_MS = 12000 // the list closes by itself after this long without input
 
 /** What is playing, live: logo, LIVE + number + category, the channel, then the programme on now (times, progress) and the next one.
- *  The dock's head (chrome.tsx), so it shows after a zap and while the controls are up. */
-export function LiveHead({ item }: { item: Item }) {
+ *  The dock's head (chrome.tsx), so it shows after a zap and while the controls are up; `full` (paused) adds what the programme is about. */
+export function LiveHead({ item, full }: { item: Item; full?: boolean }) {
   const t = useT()
-  const { current, next, pct } = useProgramme(item)
+  const { ready, current, next, pct } = useProgramme(item)
   return (
     <div className="pl-head">
-      <div className="flex items-center gap-4">
-        <span className="pl-logo"><Logo item={item} className="size-full p-1.5" /></span>
+      <div className="flex items-center gap-4 sm:gap-6">
+        <span className="pl-logo"><Logo item={item} className="size-full p-2" /></span>
         <div className="min-w-0 flex-1">
           <div className="pl-meta">
             <Tag tone="live">{t("player.live")}</Tag>
@@ -38,8 +37,10 @@ export function LiveHead({ item }: { item: Item }) {
           </div>
           <span dir="ltr" className="pl-track mt-2"><span className="pl-fill" style={{ transform: `scaleX(${pct / 100})` }} /></span>
           {next && <div dir="auto" className="pl-meta mt-2"><span className="shrink-0 opacity-70">{t("player.more.nextProgramme")}:</span><span className="pl-trunc">{next.title}</span><bdi dir="ltr" className="pl-num shrink-0">{fmt.time(next.start)}</bdi></div>}
+          {full && current.plot && <p dir="auto" className="pl-text pl-paused-plot mt-3">{current.plot}</p>}
         </div>
       )}
+      {full && ready && !current && <p className="pl-note mt-2">{t("player.noGuide")}</p>}
     </div>
   )
 }
@@ -52,12 +53,13 @@ function NowOn({ item }: { item: Item }) {
 }
 
 /**
- * Live channel list, a side sheet: categories (Favorites first) beside the channels of the picked one. On TV moving onto a category
- * shows its channels; moving through channels never tunes, OK does (then the list closes). The playing channel has focus when it opens.
+ * Live channel list, a side sheet: categories (Favorites first) beside the channels of the picked one. OK on a category shows its
+ * channels (moving onto it does, where that is set: useFocusOpens); moving through channels never tunes, OK does (then the list closes). The playing channel has focus when it opens.
  * Closes on Back, on a tap outside, or after IDLE_MS without input. [data-modal] keeps the D-pad inside.
  */
 export const Channels = memo(function Channels({ item, onTune, onClose }: { item: Item; onTune: (c: Item, list: Item[]) => void; onClose: () => void }) {
   const t = useT()
+  const rest = useFocusOpens()
   const live = useCatalog((s) => s.byKind.live)
   const real = useCatalog((s) => s.groups.live)
   const favs = usePData().favs
@@ -94,9 +96,9 @@ export const Channels = memo(function Channels({ item, onTune, onClose }: { item
     <Sheet side="start" label={t("player.channels")} head={<h2 className="pl-title pl-trunc min-w-0 flex-1">{t("player.channels")}</h2>} onClose={onClose}
       sref={ref} onKeyDown={bump} onPointerMove={bump} onWheel={bump}>
       <div className="flex min-h-0 flex-1">
-        <div data-nav-group="memory" className="pl-col pl-list no-scrollbar w-[38%] max-w-[15rem] shrink-0">
+        <div data-nav-group="memory" className="pl-col pl-list pl-cats no-scrollbar">
           {groups.map((x) => (
-            <Row key={x} on={x === g} aria-current={x === g ? "true" : undefined} onClick={() => setG(x)} onFocus={() => isTv && setG(x)} label={groupLabel(x, t)} trail={null} />
+            <Row key={x} on={x === g} aria-current={x === g ? "true" : undefined} onClick={() => setG(x)} onFocus={() => rest && setG(x)} label={groupLabel(x, t)} trail={null} />
           ))}
         </div>
         <div key={g} data-nav-group className="pl-col pl-list no-scrollbar min-w-0 flex-1">

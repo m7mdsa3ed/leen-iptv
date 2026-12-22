@@ -6,7 +6,7 @@ import { useApp } from "@/lib/store"
 import { fmt, useT } from "@/lib/i18n"
 import { isTv } from "@/lib/device"
 import { Logo } from "@/components/tv/ui"
-import { useRemoveMenu } from "@/components/tv/card-menu"
+import { useItemMenu } from "@/components/tv/card-menu"
 import { SourceBadge } from "@/components/source/SourceBadge"
 import type { Item } from "@/lib/types"
 import { wantMeta } from "@/lib/meta/queue"
@@ -161,7 +161,7 @@ export const Card = memo(function Card({ item, variant = "poster", pct, onOpen, 
   const lockedSel = useApp((s) => { if (lockedProp !== undefined) return false; const p = s.profiles.find((x) => x.id === s.profileId); return !!p?.pin && p.locked.includes(`${item.kind}|${item.group}`) })
   const fav = favProp ?? favSel
   const locked = lockedProp ?? lockedSel
-  const onMenu = useRemoveMenu(item)
+  const onMenu = useItemMenu(item, onOpen)
   const live = item.kind === "live"
   useEffect(() => wantMeta(item), [item]) // shown = looked up in the background (lib/meta/queue.ts)
   const chip = "absolute top-2 grid size-7 place-items-center rounded-full bg-black/60"
@@ -174,7 +174,7 @@ export const Card = memo(function Card({ item, variant = "poster", pct, onOpen, 
       data-id={item.id}
       data-hold={onMenu ? "" : undefined}
       onClick={() => onOpen(item)}
-      onContextMenu={onMenu && ((e) => { e.preventDefault(); onMenu() })}
+      onContextMenu={onMenu && ((e) => { e.preventDefault(); onMenu(e.currentTarget) })}
       onFocus={onFocus}
       className={cn("block shrink-0 text-start", fluid ? "w-full" : variant === "wide" ? "w-64" : "w-[9.5rem]", className)}
     >

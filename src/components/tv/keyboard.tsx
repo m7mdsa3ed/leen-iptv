@@ -105,7 +105,7 @@ export function OnScreenKeyboard() {
 
   return (
     <div data-modal data-kbd role="dialog" aria-modal="true" aria-label={t("kb.title")} className="fixed inset-0 z-[60] flex flex-col justify-end bg-black/50 sm:items-center sm:pb-6" onClick={closeKeyboard}>
-      <div dir="ltr" className="flex w-full max-w-[64rem] flex-col gap-1.5 rounded-t-[28px] bg-surface p-2 pb-[max(0.5rem,var(--safe-b))] shadow-2xl sm:gap-2 sm:rounded-[28px] sm:p-4 md:p-6" onClick={(e) => e.stopPropagation()}>
+      <div dir="ltr" data-dialog className="flex w-full max-w-[64rem] flex-col gap-1.5 rounded-t-[28px] bg-surface p-2 pb-[max(0.5rem,var(--safe-b))] shadow-2xl sm:gap-2 sm:rounded-[28px] sm:p-4 md:p-6" onClick={(e) => e.stopPropagation()}>
         <div dir="auto" className="mb-1 flex min-h-12 min-w-0 items-center overflow-hidden rounded-2xl bg-surface-2 px-4 text-xl ring-2 ring-primary/60 md:min-h-14 md:text-2xl">
           {lit(shownText.slice(0, pos))}<span aria-hidden className="mx-px inline-block h-7 w-0.5 animate-pulse bg-foreground" />{lit(shownText.slice(pos))}
           {!text && <span className="text-muted-foreground">{el.placeholder || el.getAttribute("aria-label") || ""}</span>}

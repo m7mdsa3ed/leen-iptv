@@ -1,5 +1,6 @@
 import { createPortal, flushSync } from "react-dom" // flushSync: a row that opens a page freezes this one (App Gate); the portalled panel must close first
-import { useEffect, useState, type ReactNode } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
+import { useLeave } from "@/lib/motion"
 import { Check, Clock, ImageOff, Pause, Play, RefreshCw, SearchX, Settings, TriangleAlert, X } from "lucide-react"
 import { Art, Pill, RailItem } from "@/components/gtv"
 import { useOpen } from "@/components/tv/ui"
@@ -18,9 +19,10 @@ import { cn } from "@/lib/utils"
 
 const MAX_WAITING = 40
 
+/** `rail` = an item of Classic's side rail, `cap` = an item of Spotlight's bar capsule (.sp-item; its panel is portalled, a blurred parent would trap a fixed one). */
 /** Top-bar activity chip (like Plex's): the count of titles waiting for a metadata lookup; pressing it lists them (lib/meta/queue.ts).
     The panel drops from the chip on desktop / TV and is a bottom sheet on phones. Back / Esc / a click outside closes it. */
-export function MetaQueueButton({ rail }: { rail?: boolean } = {}) {
+export function MetaQueueButton({ rail, cap }: { rail?: boolean; cap?: boolean } = {}) {
   const n = useMetaQueue((s) => s.n)
   const paused = useMetaQueue((s) => s.paused)
   const bad = useMetaQueue((s) => s.bad)
@@ -38,16 +40,18 @@ export function MetaQueueButton({ rail }: { rail?: boolean } = {}) {
       )}
       {(n > 0 || bad > 0) && !rail && (
         <button data-nav data-pill aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
-          className={cn("flex shrink-0 items-center gap-1.5 rounded-full bg-surface-2 font-medium tabular-nums text-muted-foreground", tv ? "min-h-11 px-4 text-base" : "min-h-8 px-2.5 text-xs")}>
+          data-warn={cap && !n ? "" : undefined} className={cap ? "sp-item" : cn("flex shrink-0 items-center gap-1.5 rounded-full bg-surface-2 font-medium tabular-nums text-muted-foreground", tv ? "min-h-11 px-4 text-base" : "min-h-8 px-2.5 text-xs")}>
           {!n ? <SearchX className={tv ? "size-4" : "size-3.5"} /> : paused ? <Pause className={tv ? "size-4" : "size-3.5"} /> : <RefreshCw className={cn(!tv && "animate-spin", tv ? "size-4" : "size-3.5")} />}{fmt.number(n || bad)}
         </button>
       )}
-      {open && (rail ? createPortal(<Panel close={() => flushSync(() => setOpen(false))} />, document.body) : <Panel close={() => setOpen(false)} />)}
+      {open && (rail || cap ? createPortal(<Panel close={() => flushSync(() => setOpen(false))} />, document.body) : <Panel close={() => setOpen(false)} />)}
     </>
   )
 }
 
 function Panel({ close }: { close: () => void }) {
+  const root = useRef<HTMLDivElement>(null)
+  useLeave(root)
   const t = useT()
   useMetaQueue((s) => s.rev) // re-render on every queue change
   const { paused, waitUntil } = useMetaQueue()
@@ -70,7 +74,7 @@ function Panel({ close }: { close: () => void }) {
   )
   const head = (text: string, count?: number) => <h3 className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{text}{count != null && <span className="ms-1.5 tabular-nums">{fmt.number(count)}</span>}</h3>
   return (
-    <div data-modal role="dialog" aria-modal="true" aria-label={t("gtv.queue.title")} onClick={(e) => e.target === e.currentTarget && close()}
+    <div ref={root} data-modal data-status-panel role="dialog" aria-modal="true" aria-label={t("gtv.queue.title")} onClick={(e) => e.target === e.currentTarget && close()}
       className={cn("fixed inset-0 z-50 flex m-fade", mobile ? "items-end bg-black/50" : "items-end bg-black/30 pb-[max(1rem,var(--safe-b))] ps-[calc(var(--rail-w)+.75rem)]")}>
       <div className={cn("flex flex-col overflow-hidden bg-surface text-foreground shadow-2xl", mobile ? "m-rise max-h-[80vh] w-full rounded-t-[28px] border-t border-[var(--fg-10)] pb-[var(--safe-b)]" : "m-pop max-h-[min(36rem,calc(100vh-2rem))] w-[26rem] rounded-[28px]")}>
         <div className="flex items-center gap-2 px-5 pb-2 pt-4">

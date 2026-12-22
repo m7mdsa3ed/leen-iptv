@@ -1,6 +1,6 @@
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { create } from "zustand"
-import { Bookmark, BookmarkCheck, ChevronRight, Clapperboard, Film, Info, Play, Tv } from "lucide-react"
+import { ChevronRight, Clapperboard, Film, Info, Play, Star, Tv } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Shell, TvButton, Empty, Logo, useCardFlags } from "@/components/tv/ui"
 import { Art, Card, Pill, RoundButton, SkelRail, useStaged } from "@/components/gtv"
@@ -12,6 +12,7 @@ import { useCatalog } from "@/lib/catalog"
 import { resumable } from "@/lib/progress-pure"
 import { useRoute } from "@/lib/nav"
 import { wantMeta } from "@/lib/meta/queue"
+import { openItemMenu } from "@/components/tv/card-menu"
 import { useProgramme } from "@/player/programme"
 import { useHomeData, type HeroPick, type HomeRail } from "../home-data"
 import { useLeft } from "../common/parts"
@@ -58,7 +59,7 @@ const Rank = memo(function Rank({ item, n, onOpen }: { item: Item; n: number; on
   const t = useT()
   useEffect(() => wantMeta(item), [item])
   return (
-    <button type="button" data-nav data-card data-id={item.id} onClick={() => onOpen(item)} aria-label={`${t("sp.home.rank", { n: fmt.digits(n) })}: ${item.name}`} className="sp-rank">
+    <button type="button" data-nav data-card data-id={item.id} data-hold="" onContextMenu={(e) => { e.preventDefault(); openItemMenu(item, e.currentTarget, onOpen) }} onClick={() => onOpen(item)} aria-label={`${t("sp.home.rank", { n: fmt.digits(n) })}: ${item.name}`} className="sp-rank">
       <span aria-hidden className="sp-rank-n">{fmt.digits(n)}</span>
       <span data-tilewrap className="sp-rank-art">
         <Art item={item} variant="poster" data-tile className="rounded-[inherit]" />
@@ -171,8 +172,8 @@ function Spotlight({ picks, watch, info, isFav, toggleFav }: { picks: HeroPick[]
         <div data-nav-group className="sp-actions">
           <Pill variant="primary" onClick={() => watch(item)} className="sp-play">{live ? <Tv /> : <Play className="fill-current" />}{main}</Pill>
           {!live && <Pill onClick={() => info(item)} className="sp-ghost"><Info />{t("common.moreInfo")}</Pill>}
-          <RoundButton label={t(fav ? "gtv.home.removeWatchlist" : "gtv.home.addWatchlist")} aria-pressed={fav} active={fav} onClick={() => toggleFav(item)} className="sp-round">
-            {fav ? <BookmarkCheck className="text-accent-blue" /> : <Bookmark />}
+          <RoundButton label={t(fav ? "common.removeFav" : "common.addFav")} aria-pressed={fav} active={fav} onClick={() => toggleFav(item)} className="sp-round">
+            <Star className={fav ? "fill-current text-accent-blue" : undefined} />
           </RoundButton>
         </div>
         {n > 1 && (
@@ -225,6 +226,7 @@ type Block = { k: string; type: "rail"; r: HomeRail } | { k: string; type: "top"
 /** Home's rows, in the user's order (Settings > Display): personal rails, the Top 10 of the newest titles just before Recently added, and every
     category rail folded into ONE row of hub tiles where the first of them stood. */
 function useBlocks(rails: HomeRail[]): Block[] {
+  const t = useT()
   return useMemo(() => {
     const added = rails.find((r) => r.key === "added")
     const top = added ? added.items.filter((i) => Number(i.rating) > 0).sort((a, b) => Number(b.rating) - Number(a.rating)).slice(0, 10) : []
@@ -233,10 +235,17 @@ function useBlocks(rails: HomeRail[]): Block[] {
     for (const r of rails) {
       if (!OWN.includes(r.key)) { if (cats.length && !out.some((b) => b.type === "hubs")) out.push({ k: "hubs", type: "hubs", rails: cats }); continue }
       if (r.key === "added" && top.length >= 5) out.push({ k: "top", type: "top", items: top })
+      if (r.key === "favs") {
+        // the TV app's two rows: titles as posters, channels as logo tiles
+        const vod = r.items.filter((i) => i.kind !== "live"), live = r.items.filter((i) => i.kind === "live")
+        if (vod.length) out.push({ k: "favs", type: "rail", r: { ...r, title: t("common.favorites"), card: "poster", items: vod } })
+        if (live.length) out.push({ k: "favch", type: "rail", r: { ...r, key: "favch", title: t("sp.home.favChannels"), card: "wide", items: live } })
+        continue
+      }
       out.push({ k: r.key, type: "rail", r })
     }
     return out
-  }, [rails])
+  }, [rails, t])
 }
 
 export default function Home() {

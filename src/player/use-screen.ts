@@ -27,12 +27,13 @@ export function useScreen(o: { vref: RefObject<HTMLVideoElement | null>; item: I
     return () => { document.removeEventListener("fullscreenchange", f); document.removeEventListener("webkitfullscreenchange", f) }
   }, [])
   const exitFs = () => { const d = document as unknown as Record<string, (() => Promise<void> | void) | undefined>; void Promise.resolve((d.exitFullscreen || d.webkitExitFullscreen)?.call(document)).catch(logQuiet("Exit fullscreen", "playback")) }
-  // the request can reject silently: try the player, then the page, then the <video>'s own fullscreen (iOS; not for `auto`: a
+  // the page, not the player alone: what opens over the player (Ask Leen, a PIN, a menu) is outside it and would not be seen.
+  // the request can reject silently: then the player, then the <video>'s own fullscreen (iOS; not for `auto`: a
   // native fullscreen nobody asked for takes over the controls)
   const enterFs = (rootEl?: HTMLElement | null, auto = false): Promise<boolean> => {
     type Fs = { requestFullscreen?: () => Promise<void> | void; webkitRequestFullscreen?: () => void; webkitEnterFullscreen?: () => void }
     const req = (el: Element | null | undefined) => { const e = el as unknown as Fs | null; const f = e?.requestFullscreen || e?.webkitRequestFullscreen; return f ? Promise.resolve(f.call(e)) : Promise.reject(new Error("unsupported")) }
-    const p = req(rootEl).catch(() => req(document.documentElement))
+    const p = req(document.documentElement).catch(() => req(rootEl))
     return (auto ? p : p.catch(() => (vref.current as unknown as Fs | null)?.webkitEnterFullscreen?.())).then(() => true, () => false)
   }
   const toggleFs = (rootEl?: HTMLElement | null) => { if (fsEl()) exitFs(); else void enterFs(rootEl) }

@@ -11,17 +11,10 @@ import { connInfo } from "@/lib/xtream"
 import type { Item } from "@/lib/types"
 import { useSeriesOf } from "./panel"
 import { useProgramme } from "./programme"
-import { qualityMetrics, qualitySummary, type Stats } from "./stats"
+import { qualityMetrics, qualitySummary, useStats } from "./stats"
 import { Chip, Group, Tag } from "./ui"
 import { SHORTCUTS } from "./use-keys"
 import type { P } from "./use-player"
-
-/** The playback hook measures every 2 s into a ref; only this tab, while open, redraws with it. */
-function useStats(ref: { current: Stats | null }) {
-  const [s, setS] = useState(ref.current)
-  useEffect(() => { const id = setInterval(() => setS(ref.current), 2000); return () => clearInterval(id) }, [ref])
-  return s
-}
 
 /** About what is playing (programme / overview, cast), how it plays (connection, the copy's facts), and, on a keyboard, the shortcuts. */
 export function InfoTab({ p }: { p: P }) {

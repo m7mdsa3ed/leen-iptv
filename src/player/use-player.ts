@@ -210,7 +210,14 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   const [vol, setVolState] = useState(() => prefs().vol)
   const [muted, setMuted] = useState(() => prefs().muted)
   useEffect(() => { const v = vref.current, p = prefs(); if (v) { v.volume = p.vol; v.muted = p.muted } }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const onVolumeChange = () => { const v = vref.current; if (!v) return; setVolState(v.volume); setMuted(v.muted); setPrefs({ vol: v.volume, muted: v.muted }) }
+  /** Quieter while Leen talks: not the viewer's choice, so not saved as one. */
+  const full = useRef<number | null>(null)
+  const duck = useCallback((on: boolean) => {
+    const v = vref.current
+    if (!v || on === (full.current !== null)) return
+    if (on) { full.current = v.volume; v.volume *= 0.3 } else { v.volume = full.current!; full.current = null }
+  }, [vref])
+  const onVolumeChange = () => { const v = vref.current; if (!v || full.current !== null) return; setVolState(v.volume); setMuted(v.muted); setPrefs({ vol: v.volume, muted: v.muted }) }
   const pct = (x: number) => `${fmt.digits(Math.round(x * 100))}%`
   const setVolume = (x: number, show = true) => {
     const v = vref.current
@@ -331,8 +338,8 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
     num, flash, fire,
     play, pause, toggle, seek, seekTo, seekAt, zap, next, prev, go, playItem, digit, stop, leave: back,
     pend, rampSeek, previewSeek, commitSeek, cancelSeek,
-    recall, hasRecall, canStartOver, shifted: S.shifted, startOver, toLive,
-    vol, muted, setVolume, toggleMute, bright, setBright, fit, setFit, cycleFit: () => setFit((fit + 1) % FITS.length),
+    recall, recallName: hasRecall ? prevCh.current?.name ?? "" : "", canStartOver, shifted: S.shifted, startOver, toLive,
+    vol, muted, setVolume, toggleMute, duck, bright, setBright, fit, setFit, cycleFit: () => setFit((fit + 1) % FITS.length),
     speed, setSpeed, fast, holdFast, clock, setClock, q, setQuality, sleepMin, sleepAt, setSleep, toggleSubs,
     isFav, toggleFav, autoAll, autoNext, toggleShowAuto, variants, pickVariant,
     ...scr, multi, details, person,

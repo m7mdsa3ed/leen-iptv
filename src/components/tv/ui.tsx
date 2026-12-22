@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button"
 import { isTv, useMode } from "@/lib/device"
 import { imageUrl } from "@/lib/net"
 import { focusFirst, useRoute } from "@/lib/nav"
-import { useApp, useLists, useProfile } from "@/lib/store"
+import { Glide } from "./glide"
+import { catNavOf, useApp, useLists, useProfile } from "@/lib/store"
 import { openListModal } from "./lists"
 import { GRID_K } from "@/lib/cards"
 import { Card, Pill, SkelBar, SkelGrid, SkelRail } from "@/components/gtv"
@@ -47,7 +48,7 @@ export function PinModal() {
   if (!ask) return null
   return (
     <div data-modal className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
-      <div className="my-auto w-full max-w-[26rem] rounded-[28px] bg-surface p-6 text-center shadow-2xl sm:p-8">
+      <div data-dialog className="my-auto w-full max-w-[26rem] rounded-[28px] bg-surface p-6 text-center shadow-2xl sm:p-8">
         <Lock className="mx-auto mb-3 size-8" />
         <div className="text-2xl font-semibold">{t("nav.pin.title")}</div>
         <div className={cn("my-5 h-8 text-3xl tracking-[0.6em]", bad && "text-destructive")}>{bad ? t("nav.pin.wrong") : "•".repeat(v.length) || " "}</div>
@@ -80,7 +81,7 @@ export const groupLabel = (g: string, t: TFn) => (g === "Continue watching" ? t(
 export function useCatSide() {
   const ref = useRef<HTMLDivElement>(null)
   const mode = useMode()
-  const side = useApp((s) => s.settings.catNav === "sidebar") && mode !== "mobile"
+  const side = useApp((s) => catNavOf(s.settings) === "sidebar") && mode !== "mobile"
   useEffect(() => {
     const el = ref.current, m = el?.closest<HTMLElement>("[data-page-content]")
     if (!side || !el || !m) return
@@ -329,7 +330,7 @@ export function VGrid<T>({ items, cols, minW, ratio = 1.5, label = 64, render, h
   )
 }
 
-export function VList<T>({ items, rowH: baseH, render, head, className }: { items: T[]; rowH: number; render: (t: T, i: number) => ReactNode; head?: ReactNode; className?: string }) {
+export function VList<T>({ items, rowH: baseH, render, head, className, glide }: { items: T[]; rowH: number; render: (t: T, i: number) => ReactNode; head?: ReactNode; className?: string; glide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const rowH = baseH * useK()
   const headRef = useRef<HTMLDivElement>(null)
@@ -349,6 +350,7 @@ export function VList<T>({ items, rowH: baseH, render, head, className }: { item
     <div ref={ref} data-vscroll className={cn("under-bottom h-full overflow-y-auto", className)}>
       {head && <div ref={headRef}>{head}</div>}
       <div style={{ height: v.getTotalSize(), position: "relative" }}>
+        {glide && <Glide mark="side" />}
         {v.getVirtualItems().map((r) => (
           <div key={r.key} className="absolute inset-x-0 px-5" style={{ top: r.start - hh, height: rowH }}>
             {render(items[r.index], r.index)}

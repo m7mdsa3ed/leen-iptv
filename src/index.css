@@ -330,6 +330,31 @@ html[lang^=ar] { --font-sans: "Noto Sans Arabic", "Segoe UI", Tahoma, "Arial", s
 html[dir=rtl] .rtl-flip { transform: scaleX(-1); } /* directional icons (chevrons, back arrows); do not combine with another transform on the same element */
 [data-ltr] { direction: ltr; unicode-bidi: isolate; } /* media transport, seek bars, timelines stay left-to-right (also use dir="ltr") */
 
+/* The gliding pills (components/tv/glide.tsx): [data-glide] = the items' container. Its three first children are drawn under the items: the current item's fill, the
+   fill that follows the remote or the mouse, and the accent bar. They move by transform only; the items give up their own fills. */
+:where([data-glide]) { position: relative; }
+[data-glide] [data-pill] { position: relative; background: transparent !important; }
+[data-pill-cur], [data-pill-on], [data-pill-mark] { position: absolute; z-index: 0; top: 0; left: 0; margin: 0 !important; pointer-events: none; opacity: 0; transform-origin: 0 0; border-radius: var(--glide-r, 9999px); transition: opacity var(--dur-fast) var(--ease); }
+[data-pill-cur] { background: var(--glide-cur, var(--fg-14, var(--fg-10))); }
+[data-pill-on] { background: var(--glide-on, var(--fg-10)); }
+[data-pill-mark] { border-radius: 9999px; background: var(--accent-blue); }
+html[data-mode=tv] [data-pill-on] { background: var(--focus-bg); }
+html[data-mode=tv] [data-glide] [data-pill]:is(:focus, [data-focused="true"]) { background: transparent !important; }
+
+/* What has just closed (lib/motion.ts useLeave): a dead copy that plays its entrance back. */
+@keyframes leave-k { to { opacity: 0; } }
+@keyframes leave-pop-k { to { opacity: 0; transform: scale(.94); } }
+@keyframes leave-drop-k { to { opacity: 0; transform: translate3d(0, 14px, 0); } }
+.leaving, .leaving * { animation: none !important; transition: none !important; pointer-events: none !important; }
+.leaving { animation: leave-k var(--dur) var(--ease) forwards !important; }
+.leaving-page { z-index: 28; animation-name: leave-drop-k !important; }
+.leaving > .m-pop { animation: leave-pop-k var(--dur) var(--ease) forwards !important; }
+.leaving > .m-rise { animation: leave-drop-k var(--dur) var(--ease) forwards !important; }
+.leaving [data-flies] { visibility: hidden !important; }
+/* the poster on its way between a card and the title page (lib/hero.ts) */
+.hero-fly { position: fixed; z-index: 45; top: 0; left: 0; overflow: hidden; border-radius: var(--sp-r, 1rem); transform-origin: 0 0; pointer-events: none; box-shadow: var(--lift-3, 0 1rem 2rem rgba(0, 0, 0, .5)); will-change: transform; }
+.hero-fly > img { width: 100%; height: 100%; object-fit: cover; }
+
 /* Mobile navigation (Classic Shell, phones). App bar (.m-appbar, a .topbar): the wordmark on a tab page or the page title, status chips and the avatar
    (opens the menu sheet). Bottom bar (.m-nav): a floating capsule of frosted glass (hairline border, soft shadow), inset by the page gutter and
    --nav-b above the screen edge, so the page shows around it; two tabs, the round Search button (.m-search), two tabs. A tab = icon over a label;

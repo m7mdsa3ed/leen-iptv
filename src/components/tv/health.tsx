@@ -1,5 +1,6 @@
 import { createPortal, flushSync } from "react-dom" // flushSync: a row that opens a page freezes this one (App Gate); the portalled panel must close first
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { useLeave } from "@/lib/motion"
 import { RefreshCw, Server, Settings, X } from "lucide-react"
 import { Pill, RailItem } from "@/components/gtv"
 import { SourceMark, hasMark } from "@/components/source/SourceMark"
@@ -26,7 +27,7 @@ const refreshAll = () => { const { sources, settings } = useApp.getState(); void
 
 /** Top-bar source health (beside the bell): up to 3 source avatars stacked (connected first, failed dimmed), "connected/total", and a dot:
  *  green = every enabled source loaded, amber = loading or loaded with a problem, red = one failed. Pressing it lists them with Refresh. */
-export function HealthButton({ rail }: { rail?: boolean } = {}) {
+export function HealthButton({ rail, cap }: { rail?: boolean; cap?: boolean } = {}) {
   const t = useT()
   const sources = useApp((s) => s.sources)
   const stat = useCatalog((s) => s.sources)
@@ -47,6 +48,16 @@ export function HealthButton({ rail }: { rail?: boolean } = {}) {
       {open && (rail ? createPortal(<Panel close={() => flushSync(() => setOpen(false))} />, document.body) : <Panel close={() => setOpen(false)} />)}
     </>
   )
+  if (cap && !bad && !warn && !open) return null // Spotlight's bar: sources that are fine say nothing (Settings > General has them all)
+  if (cap) return (
+    <>
+      <button type="button" data-nav data-pill aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className="sp-item">
+        <Server aria-hidden />{up === on.length ? fmt.number(up) : `${fmt.number(up)}/${fmt.number(on.length)}`}
+        <span aria-hidden className={cn("sp-dot-state", bad ? "bg-destructive" : warn ? "bg-amber-500" : "bg-emerald-400")} />
+      </button>
+      {open && createPortal(<Panel close={() => flushSync(() => setOpen(false))} />, document.body)}
+    </>
+  )
   return (
     <>
       <button data-nav data-pill aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
@@ -63,6 +74,8 @@ export function HealthButton({ rail }: { rail?: boolean } = {}) {
 }
 
 function Panel({ close }: { close: () => void }) {
+  const root = useRef<HTMLDivElement>(null)
+  useLeave(root)
   const t = useT()
   const sources = useApp((s) => s.sources)
   const stat = useCatalog((s) => s.sources)
@@ -70,7 +83,7 @@ function Panel({ close }: { close: () => void }) {
   const on = sources.filter((s) => s.enabled !== false).map(withMeta)
   const busy = on.some((s) => stat[s.id]?.status === "loading")
   return (
-    <div data-modal role="dialog" aria-modal="true" aria-label={t("gtv.health.title")} onClick={(e) => e.target === e.currentTarget && close()}
+    <div ref={root} data-modal data-status-panel role="dialog" aria-modal="true" aria-label={t("gtv.health.title")} onClick={(e) => e.target === e.currentTarget && close()}
       className={cn("fixed inset-0 z-50 flex m-fade", mobile ? "items-end bg-black/50" : "items-end bg-black/30 pb-[max(1rem,var(--safe-b))] ps-[calc(var(--rail-w)+.75rem)]")}>
       <div className={cn("flex flex-col overflow-hidden bg-surface text-foreground shadow-2xl", mobile ? "m-rise max-h-[80vh] w-full rounded-t-[28px] border-t border-[var(--fg-10)] pb-[var(--safe-b)]" : "m-pop max-h-[min(36rem,calc(100vh-2rem))] w-[26rem] rounded-[28px]")}>
         <div data-nav-group className="flex items-center gap-2 px-5 pb-2 pt-4">

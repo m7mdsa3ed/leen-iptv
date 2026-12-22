@@ -12,7 +12,7 @@ import { RecoveryGate } from "@/settings/AccountSync"
 import { Toasts } from "@/components/tv/toast"
 import { ScreenSaver } from "@/components/tv/screensaver"
 import { startEpisodeWatch } from "@/lib/new-episodes"
-import { CardMenu, closeCardMenu, useCardMenu } from "@/components/tv/card-menu"
+import { CardMenu, closeCardMenu, installTouchHold, useCardMenu } from "@/components/tv/card-menu"
 import { ListModal } from "@/components/tv/list-modal"
 import { MatchModal } from "@/components/tv/match-modal"
 import { useBackfillMatches } from "@/lib/meta"
@@ -24,13 +24,18 @@ import { backStep, hasBackStep, installNav, useRoute } from "@/lib/nav"
 import { CARD_K } from "@/lib/cards"
 import { SearchPalette, closePalette, installPaletteKeys, usePalette } from "@/components/tv/search-palette"
 import { OnScreenKeyboard, closeKeyboard, installKeyboard, useKbd } from "@/components/tv/keyboard"
-import { useApp } from "@/lib/store"
+import { catNavOf, useApp } from "@/lib/store"
+import { installHero } from "@/lib/hero"
+import { closeAsk } from "@/voice/ask"
+import { AskLeen } from "@/voice/dock"
+import { useAsk } from "@/voice/store"
 import type { Item } from "@/lib/types"
 import Browse from "@/pages/browse"
 import CategoryPage from "@/pages/category"
 import Detail from "@/pages/detail"
 import GenrePage from "@/pages/genre"
 import MultiviewPage from "@/pages/multiview"
+import ChatsPage from "@/pages/chats"
 import HistoryPage from "@/pages/history"
 import LogPage from "@/pages/log"
 import StatsPage from "@/pages/stats"
@@ -62,11 +67,11 @@ function RestoreQueue({ item }: { item: Item }) {
 }
 
 // pages rendered inside a layout Shell: their top bar stays put and only [data-page-content] (the Shell's <main>) animates
-const SHELL_PAGES = new Set(["home", "live", "movies", "series", "search", "settings", "category", "genre", "history", "stats", "diagnostics", "log", "detail", "person"])
+const SHELL_PAGES = new Set(["home", "live", "movies", "series", "search", "settings", "category", "genre", "history", "stats", "diagnostics", "log", "chats", "detail", "person"])
 
 /** Default page per route; a layout can replace any of these via LayoutDef.pages (same props). */
 const DEFAULT_PAGES: Record<string, ComponentType<any>> = { // eslint-disable-line @typescript-eslint/no-explicit-any
-  profiles: Profiles, welcome: Welcome, link: LinkPage, live: Live, movies: Browse, series: Browse, settings: Settings, genre: GenrePage, category: CategoryPage, person: PersonPage, detail: Detail, history: HistoryPage, stats: StatsPage, diagnostics: DiagnosticsPage, log: LogPage, multi: MultiviewPage,
+  profiles: Profiles, welcome: Welcome, link: LinkPage, live: Live, movies: Browse, series: Browse, settings: Settings, genre: GenrePage, category: CategoryPage, person: PersonPage, detail: Detail, history: HistoryPage, chats: ChatsPage, stats: StatsPage, diagnostics: DiagnosticsPage, log: LogPage, multi: MultiviewPage,
 }
 
 const Page = memo(function Page({ r }: { r: { name: string; p?: Record<string, unknown> } }) {
@@ -160,6 +165,7 @@ export default function App() {
       if (useLogoMatch.getState().item) return closeLogoMatch()
       if (useTrailer.getState().cur) return closeTrailer()
       if (useExitAsk.getState().open) return closeExit()
+      if (useAsk.getState().open) return closeAsk()
       if (backStep()) return
       if (!useRoute.getState().back() && isTv) askExit()
     }), [])
@@ -167,8 +173,10 @@ export default function App() {
   useBackfillMatches()
   useEffect(() => installKeyboard(), [])
   useEffect(() => installPaletteKeys(), [])
+  useEffect(() => installTouchHold(), [])
+  useEffect(() => installHero(), [])
   useEffect(() => { startEpisodeWatch() }, []) // new episodes while the app is open
-  const catNav = useApp((s) => s.settings.catNav ?? "bar")
+  const catNav = useApp((s) => catNavOf(s.settings))
   useEffect(() => { document.documentElement.dataset.catnav = catNav }, [catNav])
   const cardSize = useApp((s) => s.settings.cardSize ?? "normal"), cardInfo = useApp((s) => s.settings.cardInfo ?? "show")
   useEffect(() => {
@@ -209,6 +217,7 @@ export default function App() {
         </div>
       ))}
       <PlayerHost />
+      <AskLeen />
       <PinModal />
       <CardMenu />
       <ListModal />

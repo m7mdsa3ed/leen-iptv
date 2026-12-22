@@ -3,11 +3,13 @@ import { isTv, useTouch } from "@/lib/device"
 import { navState } from "@/lib/nav"
 import type { Item } from "@/lib/types"
 import { useT } from "@/lib/i18n"
+import { useAsk } from "@/voice/store"
 import { ErrorView, NextCard } from "./cards"
 import { Chrome, VideoClock } from "./chrome"
 import { Flash, NumberEntry, Spinner } from "./indicators"
 import { Channels } from "./live"
 import { GestureOsd, HelpSheet, LockOverlay, SkipButton } from "./overlays"
+import { playerApi } from "./host"
 import { Panel } from "./panel"
 import { FITS, prefs } from "./prefs"
 import { Subtitles } from "./subtitles"
@@ -32,6 +34,10 @@ export default function Player({ queue, index, start }: { queue: Item[]; index: 
   const touch = useTouch() && !isTv
   const p = usePlayer({ queue, index, start, vref })
   const getRoot = () => root.current
+  playerApi.cur = p
+  useEffect(() => () => { playerApi.cur = null }, [])
+  const asking = useAsk((s) => s.open)
+  useEffect(() => { p.duck(asking) }, [asking, p.E.started]) // eslint-disable-line react-hooks/exhaustive-deps -- started: a title that begins under it too
   // the dock: what is playing (paused: the title's metadata, paused.tsx), + the controls while they are up
   const dock = p.stopped || (p.layer === "none" && !p.E.err && (p.chrome || p.banner))
   useKeys({ ...p, root: getRoot })
@@ -103,7 +109,7 @@ export default function Player({ queue, index, start }: { queue: Item[]; index: 
         onDoubleClick={() => !isTv && ptr.current === "mouse" && p.toggleFs(root.current)}
         {...p.video}
       />
-      <Subtitles vref={vref} lift={dock && !p.stopped} /> // paused: the panel covers them
+      <Subtitles vref={vref} lift={dock && !p.stopped} />{/* paused: the panel covers them */}
       {p.E.buf && !p.E.err && <Spinner title={p.item.name} started={p.E.started} label={t("player.loading")} />}
       <Flash f={p.flash} />
       <GestureOsd hud={G.hud} />

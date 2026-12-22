@@ -53,7 +53,7 @@ function Picker({ have, onPick, onClose }: { have: string[]; onPick: (i: Item) =
   }, [q, live, favs, have, p])
   return (
     <div data-modal role="dialog" aria-modal="true" aria-label={t("pages.multi.add")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="flex max-h-full w-full max-w-[32rem] flex-col gap-3 rounded-[28px] bg-surface p-6 shadow-2xl">
+      <div data-dialog className="flex max-h-full w-full max-w-[32rem] flex-col gap-3 rounded-[28px] bg-surface p-6 shadow-2xl">
         <TextInput unstyled data-nav data-autofocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("pages.multi.search")} aria-label={t("pages.multi.search")} dir="auto" className="min-h-11 rounded-full bg-surface-2 px-4 text-base outline-none" />
         <div data-nav-group className="flex min-h-0 flex-col gap-2 overflow-y-auto">
           {rows.map((i) => <Pill key={i.id} data-nav className="w-full justify-start" onClick={() => onPick(i)}><span dir="auto" className="truncate">{i.name}</span></Pill>)}

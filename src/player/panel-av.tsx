@@ -54,7 +54,7 @@ export function AvTab({ p }: { p: P }) {
     setPrefs({ subSize: SUB_SIZES[Math.min(SUB_SIZES.length - 1, Math.max(0, i + d))] })
   }
   return (
-    <div className="pl-grid">
+    <div className="pl-grid" data-split="end">
       <Group title={t("player.audio")}>
         {T.audio.length
           ? <div data-nav-group className="pl-list">{T.audio.map((x) => <Row key={x.id} on={x.id === T.audioSel} onClick={() => T.pickAudio(x.id)} label={x.label} detail={trackDetail(x, t)} />)}</div>

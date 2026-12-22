@@ -23,7 +23,7 @@ const save = (now: number) => {
   try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* ignore */ }
 }
 
-const episodesOf = (src: Source, proxy: string, item: Item): Promise<Episode[]> =>
+export const episodesOf = (src: Source, proxy: string, item: Item): Promise<Episode[]> =>
   src.type === "plex" ? plexDetail(src, proxy, item).then((r) => r.episodes)
   : src.type === "jellyfin" ? jellyfinDetail(src, proxy, item).then((r) => r.episodes)
   : src.type === "xtream" && item.sid ? seriesInfo(src, proxy, item).then((r) => r.episodes)

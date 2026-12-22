@@ -26,7 +26,7 @@ export function SkipButton({ p, tv }: { p: P; tv: boolean }) {
   const label = s.next ? t("player.nextEpisode") : t(`player.skip.${s.marker.kind}`)
   return (
     <div ref={ref} data-skip className="m-rise">
-      <Chip size="lg" className="pl-skip" icon={s.next ? <SkipForward className="fill-current" /> : <ChevronsRight className="rtl-flip" />} onClick={() => { s.skip(); p.poke() }}>{label}</Chip>
+      <Chip className="pl-skip" icon={s.next ? <SkipForward className="fill-current" /> : <ChevronsRight className="rtl-flip" />} onClick={() => { s.skip(); p.poke() }}>{label}</Chip>
     </div>
   )
 }

@@ -154,8 +154,8 @@ export default function Sources() {
   const conn = (s: PlexServer) => fmt.plural(s.owned ? "pages.sources.connOwned" : "pages.sources.connShared", s.connections.length)
 
   return (
-    <div className="flex h-full flex-col items-center gap-6 overflow-y-auto bg-background p-4 pt-[max(1rem,var(--safe-t))] pb-[max(1rem,var(--safe-b))] md:justify-center">
-      <div className="flex w-full max-w-[40rem] flex-col gap-3 rounded-[28px] bg-surface p-6">
+    <div data-setup className="flex h-full flex-col items-center gap-6 overflow-y-auto bg-background p-4 pt-[max(1rem,var(--safe-t))] pb-[max(1rem,var(--safe-b))] md:justify-center">
+      <div data-setup-card className="flex w-full max-w-[40rem] flex-col gap-3 rounded-[28px] bg-surface p-6">
         <h1 className="text-3xl font-medium tracking-tight md:text-5xl">{tr("pages.sources.title")}</h1>
         <p className="text-muted-foreground">{tr("pages.sources.pick")}</p>
         <div role="radiogroup" aria-label={tr("pages.sources.title")} data-nav-group className="grid grid-cols-2 gap-2 pb-2">

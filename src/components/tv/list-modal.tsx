@@ -29,7 +29,7 @@ export function ListModal() {
   const fav = !!item && favs.includes(item.id)
   return (
     <div data-modal role="dialog" aria-modal="true" aria-label={t("nav.lists.title")} className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4" onClick={(e) => e.target === e.currentTarget && closeListModal()}>
-      <div className="my-auto flex w-full max-w-[28rem] flex-col gap-4 rounded-[28px] bg-surface p-6 shadow-2xl">
+      <div data-dialog className="my-auto flex w-full max-w-[28rem] flex-col gap-4 rounded-[28px] bg-surface p-6 shadow-2xl">
         <div className="text-center text-2xl font-semibold">{t("nav.lists.title")}</div>
         {item && <div dir="auto" className="truncate text-center text-base text-muted-foreground">{item.name}</div>}
         {item && (
