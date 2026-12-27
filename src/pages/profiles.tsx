@@ -1,11 +1,13 @@
 import { useState } from "react"
-import { Lock, Plus } from "lucide-react"
+import { Lock, Plus, UserRoundPen } from "lucide-react"
 import { TextInput } from "@/components/tv/text-input"
 import { Avatar, LeenWordmark, Pill } from "@/components/gtv"
 import { askPin } from "@/components/tv/ui"
 import { useT } from "@/lib/i18n"
-import { useApp } from "@/lib/store"
-import { startPage, useRoute } from "@/lib/nav"
+import { useApp, useProfile } from "@/lib/store"
+import { startPage, useBackStep, useRoute } from "@/lib/nav"
+import HistoryCard from "./profile/history"
+import ProfileCard from "./profile/profile"
 
 export default function Profiles() {
   const { profiles, sources, setProfile, addProfile } = useApp()
@@ -15,6 +17,12 @@ export default function Profiles() {
   const [name, setName] = useState("")
   const [pin, setPin] = useState("")
 
+  // the profile last used on this device: its photo, PIN and history (each in its own card below)
+  const me = useProfile()
+  const [manage, setManage] = useState(false)
+  useBackStep(manage, () => setManage(false))
+  const openManage = async () => { if (!me?.pin || (await askPin(me.pin))) setManage(true) }
+
   const pick = async (id: string) => {
     const p = profiles.find((x) => x.id === id)!
     if (p.pin && !(await askPin(p.pin))) return
@@ -23,7 +31,7 @@ export default function Profiles() {
   }
 
   return (
-    <div className="flex h-full flex-col items-center gap-8 overflow-y-auto bg-background p-4 pt-[max(1rem,var(--safe-t))] pb-[max(1rem,var(--safe-b))] md:justify-center md:gap-12">
+    <div className="flex h-full flex-col items-center gap-8 overflow-y-auto bg-background p-4 pt-[max(1rem,var(--safe-t))] pb-[max(1rem,var(--safe-b))] md:gap-12 md:[justify-content:safe_center]">
       <LeenWordmark className="h-12 text-foreground" />
       <h1 className="text-3xl font-medium tracking-tight md:text-5xl">{t("pages.profiles.who")}</h1>
       <div className="flex flex-wrap justify-center gap-4 md:gap-8">
@@ -43,6 +51,10 @@ export default function Profiles() {
           </button>
         )}
       </div>
+      {me && !adding && (
+        <Pill aria-expanded={manage} onClick={() => (manage ? setManage(false) : void openManage())}><UserRoundPen /><bdi>{t(manage ? "common.close" : "pages.profiles.manage", { name: me.name })}</bdi></Pill>
+      )}
+      {me && manage && !adding && <div className="flex w-full max-w-[52rem] flex-col gap-4"><ProfileCard close={() => setManage(false)} /><HistoryCard /></div>}
       {adding && (
         <div className="flex w-full max-w-[34rem] flex-col gap-3 rounded-[28px] bg-surface p-6">
           <TextInput data-nav dir="auto" className="h-12 rounded-2xl text-base md:h-14 md:text-xl" placeholder={t("pages.profiles.name")} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />

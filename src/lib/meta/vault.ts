@@ -101,11 +101,3 @@ export async function forgetVault() {
   const ks = (await keys()).filter((k): k is string => typeof k === "string" && k.startsWith("vault:"))
   await Promise.all(ks.map((k) => del(k))).catch(() => {})
 }
-
-/** Settings > Metadata: how many records the vault holds for everyone. null = signed out / not reachable. */
-export async function vaultCounts(): Promise<number | null> {
-  try {
-    const a = await sharedAuth()
-    return a ? await limit(api.vaultCount(a.cfg, a.session)) : null
-  } catch { return null }
-}

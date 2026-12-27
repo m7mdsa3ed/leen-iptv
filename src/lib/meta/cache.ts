@@ -72,13 +72,6 @@ export async function forget(prefixes: string[]) {
 export async function cacheCount() { return (await keys()).filter((k) => typeof k === "string" && PREFIXES.some((p) => k.startsWith(p))).length }
 export async function clearMetaCache() { await Promise.all((await keys()).filter((k) => typeof k === "string" && PREFIXES.some((p) => k.startsWith(p))).map((k) => del(k))); flight.clear(); mem.clear() }
 
-/** Settings > Metadata: this device's saved title lookups that found something (`meta5:<kind>:<title>:<year>:<panel id>:<manual match>:<providers>` -> Meta). */
-export async function localLookups(): Promise<{ key: string; meta: { ids?: { tmdb?: string } } }[]> {
-  const ks = (await keys()).filter((k): k is string => typeof k === "string" && k.startsWith("meta"))
-  const vals = await getMany<Entry<{ ids?: { tmdb?: string } }> | undefined>(ks)
-  return ks.flatMap((key, i) => (vals[i] && !vals[i]!.e && vals[i]!.v ? [{ key, meta: vals[i]!.v }] : []))
-}
-
 /** Settings > Fix matches: keys of every cached title lookup, found or empty (a title with none was never looked up). */
 export async function allLookups(): Promise<string[]> { return (await keys()).filter((k): k is string => typeof k === "string" && k.startsWith("meta")) }
 

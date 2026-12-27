@@ -17,7 +17,7 @@ const PROVIDER: Record<SubProvider, string> = { subdl: "SubDL", opensubtitles: "
 
 /** Label of one subtitle-look value: numbers as %, the line height as ×n, words translated (player.sub.<key>.<value>). Shared with Settings > Subtitles. */
 export const subValue = (k: SubStyleKey, v: string | number | boolean, t: (k: string) => string) =>
-  k === "subLine" ? `×${v}` : typeof v === "number" ? `${v}%` : t(`player.sub.${k}.${v}`)
+  k === "subLine" ? `×${v}` : k === "subPos" ? `${v}% ${t("player.sub.up")}` : typeof v === "number" ? `${v}%` : t(`player.sub.${k}.${v}`)
 
 /** - value + stepper (one D-pad line). */
 function Step({ label, value, onStep }: { label: string; value: ReactNode; onStep: (d: number) => void }) {
@@ -64,7 +64,7 @@ export function AvTab({ p }: { p: P }) {
         <div data-nav-group className="pl-list">
           <Row on={T.subSel === -1} onClick={() => T.pickSub(-1)} label={t("player.off")} />
           {T.subs.map((x) => <Row key={x.id} on={x.id === T.subSel} onClick={() => T.pickSub(x.id)} label={x.label} detail={trackDetail(x, t)} />)}
-          {T.ext && <Row on onClick={() => toggle("search")} label={T.ext.label} detail={t("player.subOnline")} />}
+          {T.ext && T.ext.track === undefined && <Row on onClick={() => toggle("search")} label={T.ext.label} detail={t("player.subOnline")} />}
         </div>
         {!T.subs.length && !T.ext && <p className="pl-note mt-2 ps-[.875rem]">{t("player.noSubtitleTracks")}</p>}
         <div className="pl-list mt-4">

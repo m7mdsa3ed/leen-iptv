@@ -1,7 +1,8 @@
 // node scripts/browse.check.ts - the extra browse filters
 import assert from "node:assert/strict"
-import { byAdded, byName, byRelease, day, decadesOf, foldedName, matchMore, sortList, watchOf } from "../src/lib/browse-pure.ts"
+import { genreFacet, rankItem, byAdded, byName, byRelease, day, decadesOf, foldedName, matchMore, sortList, watchOf } from "../src/lib/browse-pure.ts"
 import { fold } from "../src/lib/i18n/pure.ts"
+import { wanted } from "../src/voice/match-pure.ts"
 import type { Item } from "../src/lib/types.ts"
 
 // filters
@@ -43,3 +44,19 @@ assert.deepEqual(decadesOf([m("2001: A Space Odyssey"), m("1917"), m("Blade Runn
   assert.deepEqual(sortList(l, "az", "en").slice(0, 3).map((i) => i.name), ["Alpha 2", "Alpha 10", "Beta"].map((n) => l.find((i) => i.name.toLowerCase() === n.toLowerCase())!.name))
 }
 console.log("browse ok")
+
+// what is typed, with the cases of tv/crates/leen-core/src/find.rs
+for (const [q, name, year, want] of [
+  ["spider man", "Spider-Man", "", 0], ["spiderman", "Spider Man", "", 0], ["amelie", "Amélie", "", 0], ["احمد", "أحمد", "", 0],
+  ["the bat", "The Batman", "", 1], ["spider", "The Amazing Spider-Man", "", 2], ["man spider", "Spider-Man", "", 3],
+  ["batman 2022", "The Batman", "2022", 3], ["batman 2022", "The Batman", "1989", -1], ["2022", "The Batman", "2022", -1],
+  ["derma", "Spider-Man", "", 4], ["xyz", "Spider-Man", "", -1],
+] as const) assert.equal(rankItem(m(name, year || undefined), wanted(q)!), want, `${q} / ${name}`)
+assert.equal(wanted(" - "), null)
+// genres are named alike across sources, and any copy of a merged title counts for a filter
+const g = (id: string, genres: string[], more: Partial<Item> = {}) => ({ ...m(id), genres, ...more }) as Item
+assert.deepEqual(genreFacet([g("a", ["Science Fiction"]), g("b", ["Sci-Fi & Fantasy"]), g("c", ["Drama"])]), [["sci fi", "Sci-Fi"], ["drama", "Drama"], ["fantasy", "Fantasy"]])
+const merged = { ...m("iptv"), alts: [g("plex", ["Drama"], { rating: "8.4", year: "1999" })] } as Item
+assert.ok(matchMore(merged, { genre: "drama", rating: 8, decade: 1990, watch: "done" }, { plex: { pos: 100, dur: 100 } }))
+assert.ok(!matchMore(merged, { watch: "new" }, { plex: { pos: 100, dur: 100 } }))
+console.log("search + genres ok")

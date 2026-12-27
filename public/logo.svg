@@ -1,9 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Leen">
-  <!-- Leen app icon: the "e" of the wordmark (open bowl in white, the signal-red progress bar through it with its playhead knob) on an ink tile. Same artwork as LeenMark. -->
+  <!-- Leen app icon: the "l" of the wordmark (one white line, the signal-red playhead at its end) on an ink tile. Same artwork as LeenMark. -->
   <rect width="100" height="100" rx="24" fill="#121317"/>
-  <g id="glyph" transform="translate(-1.5 0)">
-    <path d="M72 50A22 22 0 1 0 60.33 69.42" fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round"/>
-    <path d="M28 50H72" stroke="#ff5436" stroke-width="13" stroke-linecap="round"/>
-    <circle cx="72" cy="50" r="11" fill="#ff5436"/>
+  <g id="glyph" transform="translate(50 50) scale(.9) translate(-51 -46.5)">
+    <path d="M20 66C42 58 63 42 62 26C61 11 43 12 41 30C39 50 38 80 58 80C66 80 73 76 78 69" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="78" cy="69" r="10" fill="#ff5436"/>
   </g>
 </svg>

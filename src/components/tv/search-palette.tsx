@@ -5,6 +5,8 @@ import { Clock, Search as SearchIcon, X } from "lucide-react"
 import { Card } from "@/components/gtv"
 import { VGrid } from "@/components/tv/ui"
 import { useSearch } from "@/layouts/hooks/use-search"
+import { useSourceFilter } from "@/layouts/hooks/use-source-filter"
+import { SourceMark } from "@/components/source/SourceMark"
 import { fmt, useT } from "@/lib/i18n"
 import { navHooks } from "@/lib/nav"
 import { isSubmit } from "./keyboard"
@@ -26,11 +28,13 @@ export function SearchPalette() {
 
 const row = "flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-2 text-start text-lg outline-none"
 const grid = (min: string) => ({ gridTemplateColumns: `repeat(auto-fill, minmax(${min}, 1fr))` })
+const chip = (on: boolean) => `inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium ${on ? "bg-foreground text-background" : "bg-surface-2 text-muted-foreground"}`
 
 function Panel() {
   const t = useT()
   const S = useSearch()
   const H = useSearchHistory()
+  const src = useSourceFilter() // the app's own pick (the bar's in Spotlight), shown and changed here too
   const kind = usePalette((s) => s.kind)
   const ref = useRef<HTMLInputElement>(null)
   // reopened with a query: select it, so typing starts a new search and OK/Enter keeps the old one
@@ -38,7 +42,7 @@ function Panel() {
   const pick = (i: Item) => { S.open(i, S.live); closePalette() }
   const groups = ([["movie", t("nav.movies"), S.movies], ["series", t("nav.shows"), S.series], ["live", t("nav.live"), S.live]] as const).filter((g) => g.length && g[2].length)
   const shown = kind === "all" ? groups : groups.filter((g) => g[0] === kind)
-  const first = shown[0]?.[2][0]
+  const first = kind === "all" ? S.results[0] : shown[0]?.[2][0] // the best match
   const one = !S.tooShort && kind !== "all" ? shown[0] : undefined // one kind picked: its whole list, virtualised
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16 // the grid minimums stay 10rem / 6.5rem like the 'all' tab
   return (
@@ -56,11 +60,21 @@ function Panel() {
           </div>
           <button data-nav data-pill onClick={closePalette} className="min-h-11 shrink-0 rounded-full px-4 text-base font-medium text-muted-foreground">{t("common.close")}</button>
         </div>
+        {src.multi && (
+          <div data-nav-group role="group" aria-label={t("gtv.filters.sources")} className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto p-1">
+            <button data-nav data-pill aria-pressed={!src.filter.length} onClick={src.clear} className={chip(!src.filter.length)}>{t("source.all")}</button>
+            {src.sources.map((s) => (
+              <button key={s.id} data-nav data-pill aria-pressed={src.filter.includes(s.id)} onClick={() => src.only(s.id)} className={chip(src.filter.includes(s.id))}>
+                <SourceMark type={s.type} color={s.color} /><bdi className="max-w-[14rem] truncate">{s.title}</bdi>
+              </button>
+            ))}
+          </div>
+        )}
         {!S.tooShort && groups.length > 1 && (
           <div data-nav-group className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto p-1">
             {([["all", t("common.all"), S.results.length] as const, ...groups.map((g) => [g[0], g[1], g[2].length] as const)]).map(([k, label, n]) => (
               <button key={k} data-nav data-pill aria-pressed={kind === k} onClick={() => usePalette.setState({ kind: k })}
-                className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-medium ${kind === k ? "bg-foreground text-background" : "bg-surface-2 text-muted-foreground"}`}>
+                className={chip(kind === k)}>
                 {label} <span className="opacity-60">{fmt.number(n)}</span>
               </button>
             ))}
@@ -91,7 +105,8 @@ function Panel() {
                 {items.slice(0, 12).map((i) => <Card key={i.id} item={i} variant={k === "live" ? "wide" : "poster"} fluid onOpen={pick} />)}
               </div>
             </section>
-          )) : <div className="px-4 py-12 text-center text-muted-foreground">{t("search.none")}</div>}
+          )) : <div role="status" className="px-4 py-12 text-center text-muted-foreground">{t(S.searching ? "search.addons" : "search.none")}</div>}
+          {S.searching && shown.length > 0 && <div role="status" className="px-4 pb-4 text-center text-sm text-muted-foreground">{t("search.addons")}</div>}
         </div>
         )}
       </div>

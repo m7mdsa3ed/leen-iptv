@@ -45,15 +45,16 @@ const precacheList = (): Plugin => ({
 })
 
 // webOS 23 ships Chromium 94: no @layer (99), no oklch/color-mix (111), no nesting (112).
-// Tailwind v4 emits all of those, so downlevel CSS for chrome94 (webOS 23+ and up).
+// Tailwind v4 emits all of those, so downlevel CSS for chrome94 (webOS 23+ and up). Safari is named too: it blurs only with -webkit-backdrop-filter
+// before version 18, and for Chrome alone the build drops every -webkit- prefix.
 export default defineConfig({
   base: "./", // packaged webOS apps load from file://
   plugins: [react(), tailwindcss(), webosCompat(), streamProxy(), precacheList()],
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   css: {
     transformer: "lightningcss",
-    lightningcss: { targets: { chrome: 94 << 16 } },
+    lightningcss: { targets: { chrome: 94 << 16, safari: 16 << 16 } },
   },
-  build: { target: "chrome94", cssTarget: "chrome94", cssCodeSplit: false, rollupOptions: { output: { format: "iife", inlineDynamicImports: true } } },
+  build: { target: "chrome94", cssTarget: ["chrome94", "safari16"], cssCodeSplit: false, rollupOptions: { output: { format: "iife", inlineDynamicImports: true } } },
   server: { host: true, allowedHosts: true }, // reachable via Tailscale / MagicDNS names
 });

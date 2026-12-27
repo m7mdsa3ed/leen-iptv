@@ -22,14 +22,13 @@
   --pl-line: rgba(255, 255, 255, .1);
   --pl-surface: var(--float-bg); --pl-osd: rgba(0, 0, 0, .62); /* sheets and cards are the app's glass (opaque on TV) */
   --pl-edge: var(--edge, rgba(255, 255, 255, .12)); --pl-lift: var(--lift-3, 0 0 60px rgba(0, 0, 0, .55));
-  --pl-blur: blur(28px) saturate(1.5);
   --pl-b: max(1.5rem, var(--safe-b)); /* below the controls */
   --pl-red: #e5484d;
   --pl-dock: 0px;         /* the dock's height (chrome.tsx measures it): floating cards and subtitles sit above it */
 }
 @media (min-width: 640px) { .pl-root { --pl-h: 2.8rem; --pl-gap: .6rem; --pl-r: 1.5rem; --pl-r-sm: .7rem; --pl-fs-title: 1.9rem; --pl-fs-l: 1.3rem; --pl-fs: 1.05rem; --pl-fs-s: .95rem; --pl-fs-xs: .8rem; --pl-b: max(3rem, var(--safe-b)); } }
 @media (min-width: 1101px) { .pl-root { --gx: max(3.6rem, var(--safe-l), var(--safe-r)); } }
-html[data-mode=tv] .pl-root { --pl-surface: var(--surface); --pl-blur: none; }
+html[data-mode=tv] .pl-root { --pl-surface: var(--surface); }
 @media (max-height: 520px) { .pl-root { --pl-h: 2.5rem; --pl-fs-title: 1.125rem; --pl-fs-l: 1.05rem; --pl-fs: .95rem; --pl-fs-s: .8125rem; --pl-h-lg: 3.75rem; --pl-b: max(1rem, var(--safe-b)); } } /* phone landscape */
 
 /* ---- type ---- */
@@ -163,14 +162,14 @@ html .pl-root .pl-bar:focus { outline: none; box-shadow: none; }
 /* the scrubber's track scales on hover/focus; its thumbnail and bubble must not */
 .pl-bar:hover .pl-track > .pl-thumbtip, .pl-bar:focus .pl-track > .pl-thumbtip, .pl-bar:active .pl-track > .pl-thumbtip { transform: translateX(-50%) scaleY(.588); transform-origin: bottom; }
 /* Skip intro / credits: a big pill above the dock, end side */
-.pl-skip { background: var(--pl-surface); -webkit-backdrop-filter: var(--pl-blur); backdrop-filter: var(--pl-blur); box-shadow: inset 0 0 0 1px var(--pl-edge), var(--lift-1, 0 8px 24px rgba(0, 0, 0, .5)); }
+.pl-skip { background: var(--pl-surface); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: inset 0 0 0 1px var(--pl-edge), var(--lift-1, 0 8px 24px rgba(0, 0, 0, .5)); }
 /* touch: the video takes every gesture (no browser pinch-zoom / pull-to-refresh over it); sheets keep their own scrolling */
 html:not([data-mode=tv]) .pl-root > video { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 @media (max-width: 899px) { .pl-vol { display: none; } }
 
 /* ---- sheets (ui.tsx Sheet): the panel (bottom) and the channel list (start) ---- */
 .pl-scrim { position: absolute; inset: 0; z-index: 9; background: rgba(0, 0, 0, .42); }
-.pl-sheet { --pl-pad: var(--gx); position: absolute; z-index: 10; display: flex; flex-direction: column; border: 0 solid var(--pl-edge); background: var(--pl-surface); -webkit-backdrop-filter: var(--pl-blur); backdrop-filter: var(--pl-blur); box-shadow: var(--pl-lift); }
+.pl-sheet { --pl-pad: var(--gx); position: absolute; z-index: 10; display: flex; flex-direction: column; border: 0 solid var(--pl-edge); background: var(--pl-surface); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: var(--pl-lift); }
 .pl-sheet[data-side=bottom] { inset-inline: 0; bottom: 0; height: min(66%, 36rem); border-width: 1px 1px 0; border-radius: var(--pl-r) var(--pl-r) 0 0; }
 @media (min-width: 1101px) { .pl-sheet[data-side=bottom] { --pl-pad: 2.4rem; inset-inline: var(--gx); } .pl-sheet[data-side=bottom] .pl-sheet-head { padding: 1.1rem 1.6rem; } }
 html[data-mode=mobile] .pl-sheet[data-side=bottom] { height: 85%; }
@@ -187,7 +186,7 @@ html[data-mode=mobile] .pl-sheet[data-side=bottom] { height: 85%; }
 .pl-group { min-width: 0; }
 
 /* ---- surfaces and media ---- */
-.pl-card { overflow: hidden; border-radius: var(--pl-r); background: var(--pl-surface); -webkit-backdrop-filter: var(--pl-blur); backdrop-filter: var(--pl-blur); box-shadow: var(--pl-lift); }
+.pl-card { overflow: hidden; border-radius: var(--pl-r); background: var(--pl-surface); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: var(--pl-lift); }
 .pl-osd { border-radius: var(--pl-r); background: var(--pl-osd); }
 .pl-logo { display: block; flex: none; width: 3.5rem; height: 3.5rem; overflow: hidden; border-radius: var(--pl-r-sm); background: rgba(255, 255, 255, .08); }
 @media (min-width: 640px) and (min-height: 521px) { .pl-logo:not([data-size]) { width: 4.8rem; height: 4.8rem; border-radius: .8rem; } }

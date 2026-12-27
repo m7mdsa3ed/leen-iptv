@@ -1,5 +1,6 @@
-import { useEffect } from "react"
+import { useEffect, useLayoutEffect } from "react"
 import { create } from "zustand"
+import { opensFull } from "@/lib/hero"
 import { useRoute } from "@/lib/nav"
 import type { Item } from "@/lib/types"
 import Player from "./player"
@@ -28,6 +29,12 @@ export function PlayerRoute({ queue, index, start }: Q & { start?: boolean }) {
   return null
 }
 
+/** What was pressed opens into the player. */
+function OpensFull() {
+  useLayoutEffect(opensFull, [])
+  return null
+}
+
 /** Rendered once beside the page stack: the full-screen player while the `player` route is on top. A page opened over it
  *  (Details, a person) stops playback. */
 export function PlayerHost() {
@@ -35,5 +42,5 @@ export function PlayerHost() {
   const full = useRoute((r) => r.stack[r.stack.length - 1]?.name === "player")
   useEffect(() => { if (s && !full) closePlayer() }, [s, full])
   if (!s || !full) return null
-  return <div className="fixed inset-0"><Player key={s.key} queue={s.queue} index={s.index} start={s.start} /></div>
+  return <div className="fixed inset-0"><OpensFull /><Player key={s.key} queue={s.queue} index={s.index} start={s.start} /></div>
 }

@@ -15,7 +15,7 @@ export type GestureHud = { kind: Exclude<Gesture, "none">; value: number } | nul
  *   drag sideways = seek preview (the video jumps on release) · drag up / down on the start half = brightness, end half = volume ·
  *   swipe up from the lower part = the panel
  * Two fingers: pinch out = Zoom, pinch in = Fit.
- * Locked (the lock button): every touch only shows the unlock button. Gestures can be turned off (Settings > Playback): then only
+ * Locked (the lock button): every touch only shows the unlock button. Gestures can be off (player prefs): then only
  * taps, double taps and the swipe up remain.
  */
 export function useGestures(p: P, vref: RefObject<HTMLVideoElement | null>, enabled: boolean) {

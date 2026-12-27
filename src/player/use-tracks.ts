@@ -10,6 +10,7 @@ import type { Item } from "@/lib/types"
 import type { Track } from "./engine"
 import { prefs, setPrefs } from "./prefs"
 import { SIDECAR_ID } from "./use-sidecar"
+import { addonSub } from "./use-stream"
 import type { Picked } from "./use-source"
 import type { usePlayback } from "./use-playback"
 import type { useSource } from "./use-source"
@@ -17,7 +18,8 @@ import { logError } from "@/lib/errlog"
 
 type Src = ReturnType<typeof useSource>
 type Play = ReturnType<typeof usePlayback>
-export type Ext = { id: string; label: string; vtt: string } // a subtitle fetched online, for one title
+export type Ext = { id: string; label: string; vtt: string; track?: number } // a subtitle fetched online or from an addon (`track`: its row), for one title
+const ADDON = 10000 // ids of an addon's subtitles, past any track's own
 
 export const langName = (code: string, ui: string) => { try { return new Intl.DisplayNames([ui], { type: "language" }).of(code) ?? code } catch { return code } }
 
@@ -40,7 +42,7 @@ function useNativeSubs(vref: RefObject<HTMLVideoElement | null>, on: boolean, it
 
 /**
  * Audio and subtitles of what is playing, wherever they come from: the media server's own tracks (a new pick that changes the stream
- * restarts it where it was), hls.js tracks, the <video>'s native text tracks, or a subtitle found online. Remembers the last picked
+ * restarts it where it was), hls.js tracks, the <video>'s native text tracks, a Stremio addon's file, or a subtitle found online. Remembers the last picked
  * languages (media servers) and, with Settings > Subtitles > "Load my language automatically", puts the first language on by itself:
  * the title's own track, else the best online match.
  */
@@ -71,8 +73,11 @@ export function useTracks(o: { vref: RefObject<HTMLVideoElement | null>; item: I
 
   const audio: Track[] = srvAudio ? S.tracks.audio : E.audio
   const audioSel = srvAudio ? picked.audio ?? S.tracks.audio.find((x) => x.def)?.id ?? S.tracks.audio[0].id : E.hls.current ? Math.max(0, E.hls.current.audioTrack) : mine.audio
-  const subs: Track[] = srvSubs ? S.tracks.subs : E.subs.length ? E.subs : native
-  const subSel = extNow ? -2 : srvSubs ? picked.sub ?? -1 : mine.sub // -2: the online one is on
+  const addon = S.stream.subs
+  const addonLabel = (s: (typeof addon)[number]) => (s.lang ? langName(s.lang, ui) : s.label || s.from)
+  const own: Track[] = srvSubs ? S.tracks.subs : E.subs.length ? E.subs : native
+  const subs: Track[] = addon.length ? [...own, ...addon.map((s, i) => ({ id: ADDON + i, label: addonLabel(s), detail: [s.label, s.from].filter(Boolean).join(" · ") }))] : own
+  const subSel = extNow ? extNow.track ?? -2 : srvSubs ? picked.sub ?? -1 : mine.sub // -2: the online one is on
 
   const pickAudio = (id: number) => {
     if (srvAudio) { if (id !== audioSel) { apply({ audio: id }); setPrefs({ audioLang: S.tracks.audio.find((x) => x.id === id)?.lang ?? "" }) } return }
@@ -81,6 +86,14 @@ export function useTracks(o: { vref: RefObject<HTMLVideoElement | null>; item: I
   }
   /** -1 = off. Clears an online subtitle. */
   const pickSub = (id: number) => {
+    if (id >= ADDON) {
+      const s = addon[id - ADDON], title = item.id
+      if (!s) return
+      void addonSub(s, useApp.getState().settings.proxy).then(
+        (vtt) => { if (latest.current.id === title) latest.current.pickExt(vtt, addonLabel(s), id) },
+        (e: unknown) => logError(e, { level: "warn", ctx: "Addon subtitles", data: { title: item.name } }))
+      return
+    }
     setExtState(null)
     if (srvSubs) { if (id !== picked.sub) { apply({ sub: id }); setPrefs({ subLang: id < 0 ? "off" : S.tracks.subs.find((x) => x.id === id)?.lang ?? "" }) } return }
     const h = E.hls.current
@@ -89,12 +102,12 @@ export function useTracks(o: { vref: RefObject<HTMLVideoElement | null>; item: I
     setSel({ ...mine, sub: id })
   }
   /** A subtitle found online replaces whatever was on (a burned-in pick restarts the stream without it). */
-  const pickExt = (vtt: string, label: string) => {
+  const pickExt = (vtt: string, label: string, track?: number) => {
     if (srvSubs) { if (picked.sub !== undefined && picked.sub >= 0) apply({ sub: -1 }) }
     else if (E.hls.current) { E.hls.current.subtitleTrack = -1; E.hls.current.subtitleDisplay = false }
     else Array.from(vref.current?.textTracks ?? []).forEach((x) => { if (x.id !== SIDECAR_ID) x.mode = "disabled" })
     setSel({ ...mine, sub: -1 })
-    setExtState({ id: item.id, label, vtt })
+    setExtState({ id: item.id, label, vtt, track })
   }
 
   /* the remembered languages, once per title when its server track lists arrive (the default audio stays unless a matching track exists) */
@@ -120,6 +133,7 @@ export function useTracks(o: { vref: RefObject<HTMLVideoElement | null>; item: I
     const want = cfg?.auto && !S.live ? (cfg.langs?.length ? cfg.langs : DEFAULT_SUB_LANGS)[0] : undefined
     if (!want || autoSub.current === item.id || prefs().subLang === "off") return
     if (S.mediaServer ? !S.tracksReady : !E.started) return
+    if (S.src?.type === "stremio" && !S.stream.subsReady) return // the addons' come first
     autoSub.current = item.id
     const id = item.id, L = latest
     const free = () => L.current.id === id && !L.current.ext && !(L.current.picked.sub !== undefined && L.current.picked.sub >= 0)
@@ -130,6 +144,8 @@ export function useTracks(o: { vref: RefObject<HTMLVideoElement | null>; item: I
       if (own) return L.current.apply({ sub: own.id })
       const i = h ? h.subtitleTracks.findIndex((x) => sameLang(want, x.lang)) : Array.from(v.textTracks).findIndex((x) => sameLang(want, x.language))
       if (i >= 0) return L.current.pickSub(i)
+      const theirs = S.stream.subs.findIndex((x) => sameLang(want, x.lang))
+      if (theirs >= 0) return L.current.pickSub(ADDON + theirs)
       void (async () => {
         const q = await subQuery(item, useCatalog.getState().byId)
         const { hits } = await searchSubs(q, want)
@@ -144,7 +160,7 @@ export function useTracks(o: { vref: RefObject<HTMLVideoElement | null>; item: I
       })().catch((e: unknown) => logError(e, { level: "warn", ctx: "Automatic subtitles", data: { title: item.name } })) // nothing on screen: the user can still search by hand
     }, 100)
     return () => clearTimeout(t0)
-  }, [item.id, S.tracksReady, E.started, cfg?.auto]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [item.id, S.tracksReady, S.stream.subsReady, E.started, cfg?.auto]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const offset = off.id === item.id ? off.sec : 0
   return {

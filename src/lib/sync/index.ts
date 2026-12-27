@@ -44,7 +44,7 @@ function presenceDeviceName() {
 }
 let presencePoller = 0
 let presencePrunedAt = 0
-const presenceStore = create<{ devices: PlaybackPresence[]; error: string | null }>(() => ({ devices: [], error: null }))
+const presenceStore = create<{ devices: PlaybackPresence[]; error: string | null; seen?: boolean }>(() => ({ devices: [], error: null })) // seen: the devices were asked for once
 let presenceWrite: Promise<void> = Promise.resolve()
 let activePresence: { item: Item; profileName: string; status: "playing" | "paused" } | null = null
 
@@ -94,7 +94,7 @@ async function pollPresence() {
       presencePrunedAt = Date.now()
     }
     const devices = await api.presenceGet(auth.cfg, auth.session)
-    presenceStore.setState({ devices, error: null })
+    presenceStore.setState({ devices, error: null, seen: true })
   } catch (e) { presenceStore.setState({ error: explain(e, "Presence") }) }
 }
 
@@ -154,6 +154,8 @@ function dropAccount() {
   key = null; try { localStorage.removeItem(KEYS) } catch { /* ignore */ }
   useS.setState({ hasPass: false })
   useSyncMeta.setState({ e: {}, init: false, lastSyncAt: 0 })
+  // the TVs' secrets do not follow into the next account
+  useApp.setState((st) => ({ settings: { ...st.settings, mcpAccess: undefined, mcpDevices: undefined } }))
 }
 function setSession(s: Session | null) {
   try { s ? localStorage.setItem(SESS, JSON.stringify(s)) : localStorage.removeItem(SESS) } catch { /* private mode */ }

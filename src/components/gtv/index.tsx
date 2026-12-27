@@ -139,14 +139,15 @@ export const RATIO: Record<ArtVariant, string> = { poster: "aspect-[2/3]", wide:
 export const small = (u?: string) => u?.replace(/\/t\/p\/(w1280|original)\//, "/t/p/w780/")
 
 /** One artwork frame. poster: the poster, cropped to 2:3. wide: a channel logo centred on a gradient (live), else the backdrop (16:9, cropped), else the poster whole.
+    `w` = how wide it is painted, for one that is not a card (cards grow to fill a grid's columns, so theirs has some to spare).
     Children (badges, progress bars) are laid over it; extra props (data-tile ...) go to the frame. */
-export function Art({ item, variant = "poster", className, children, ...rest }: { item: Item; variant?: ArtVariant; className?: string; children?: ReactNode } & HTMLAttributes<HTMLDivElement>) {
+export function Art({ item, variant = "poster", w, className, children, ...rest }: { item: Item; variant?: ArtVariant; w?: number; className?: string; children?: ReactNode } & HTMLAttributes<HTMLDivElement>) {
   const live = item.kind === "live"
   const back = variant === "wide" && !live ? small(item.backdrop) : undefined
   const shown = useMemo(() => (back ? { ...item, logo: back, logoAlt: item.logo } : item), [item, back]) // stable object: Logo's effect deps and img key do not churn on re-render
   return (
     <div {...rest} className={cn("relative overflow-hidden bg-surface", RATIO[variant], live && "bg-gradient-to-br from-surface-3 to-surface", className)}>
-      <Logo w={variant === "wide" ? 256 : 152} item={shown} className={cn("relative size-full", live ? "p-6" : variant === "wide" && !back ? "object-contain" : "object-cover")} />
+      <Logo w={w ?? (variant === "wide" ? 288 : 190)} item={shown} className={cn("relative size-full", live ? "p-6" : variant === "wide" && !back ? "object-contain" : "object-cover")} />
       {children}
     </div>
   )
@@ -242,42 +243,37 @@ export function Hero({ item, onPlay, onInfo, onFav, isFav, kicker, children }: {
   )
 }
 
-/** Brand accent of the logo (fixed, not the theme accent): the progress bar through the wordmark's "ee" and the icon's "e". */
+/** Brand accent of the logo (fixed, not the theme accent): the playhead at the end of the wordmark's line and of the icon's "l". */
 const LEEN_RED = "#ff5436"
-/** The wordmark's strokes, shared with public/wordmark.svg (and the splash in index.html): lowercase "leen", monoline 14, x-height 40..80, e bowls r21. */
-const WM = ["M14 12V62Q14 80 30 80", "M87 60A21 21 0 1 0 75.86 78.54", "M151 60A21 21 0 1 0 139.86 78.54", "M173 40V80M173 60A20 20 0 0 1 213 60V80"]
-const WM_BAR = "M45 60H151"
+/** The wordmark's one line, shared with public/wordmark.svg (and the splash in index.html): "leen" in script, monoline 9.5, x-height 44..80. */
+const WM = "M8 68C28 62 47 40 46 22C45 7 28 8 26 26C24 46 24 80 45 80C66 80 87 68 85 55C83 41 63 42 62 60C61 73 70 80 82 80C103 80 124 68 122 55C120 41 100 42 99 60C98 73 107 80 118 80C138 80 146 64 149 46V80C149 60 158 44 173 44C187 44 190 54 190 64V79"
 
 /**
- * Leen wordmark (same artwork as public/wordmark.svg): lowercase geometric "leen" in one monoline weight. The two e's share ONE crossbar drawn as a
- * video progress bar in signal red, with its round playhead knob where the second e closes: the name reads as something playing. Letters take
- * `currentColor` (theme text colour); the bar stays brand red. Size it by height (`h-8`).
- * `animate` plays the intro once: each letter is drawn along its stroke, the bar fills like playback, then the knob pops (`.wm-anim` in index.css, follows settings.motion).
+ * Leen wordmark (same artwork as public/wordmark.svg): "leen" handwritten in ONE unbroken line, with a round
+ * signal-red playhead where the line ends: the name reads as something playing. The line takes `currentColor` (theme text colour); the playhead
+ * stays brand red. Size it by height (`h-8`).
+ * `animate` plays the intro once: the line is written from start to end, then the playhead pops (`.wm-anim` in index.css, follows settings.motion).
  */
 export function LeenWordmark({ className, animate }: { className?: string; animate?: boolean }) {
   return (
-    <svg viewBox="0 2 228 90" role="img" aria-label="Leen" className={cn("w-auto shrink-0", animate && "wm-anim", className)}>
-      <g fill="none" stroke="currentColor" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round">
-        {WM.map((d, i) => <path key={i} className="wm-l" style={animate ? { animationDelay: `${80 + i * 110}ms` } : undefined} pathLength={1} d={d} />)}
-      </g>
-      <path className="wm-bar" d={WM_BAR} stroke={LEEN_RED} strokeWidth="12" strokeLinecap="round" />
-      <circle className="wm-knob" cx="151" cy="60" r="10" fill={LEEN_RED} />
+    <svg viewBox="0 3 203 90" role="img" aria-label="Leen" className={cn("w-auto shrink-0", animate && "wm-anim", className)}>
+      <path className="wm-l" pathLength={1} d={WM} fill="none" stroke="currentColor" strokeWidth="9.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle className="wm-knob" cx="190" cy="79" r="9.5" fill={LEEN_RED} />
     </svg>
   )
 }
 
 /**
- * Leen app icon (same artwork as public/logo.svg): the wordmark's "e" on an ink tile, its open bowl in white and the red progress bar through it,
- * the playhead knob where the bowl closes. For the square spots (side rail, phone app bar); anywhere with room for a name uses LeenWordmark.
+ * Leen app icon (same artwork as public/logo.svg): the wordmark's "l" on an ink tile, one white line with the red playhead
+ * at its end. For the square spots (side rail, phone app bar); anywhere with room for a name uses LeenWordmark.
  */
 export function LeenMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 100 100" role="img" aria-label="Leen" className={cn("shrink-0", className)}>
       <rect width="100" height="100" rx="24" fill="#121317" />
-      <g transform="translate(-1.5 0)">
-        <path d="M72 50A22 22 0 1 0 60.33 69.42" fill="none" stroke="#fff" strokeWidth="15" strokeLinecap="round" />
-        <path d="M28 50H72" stroke={LEEN_RED} strokeWidth="13" strokeLinecap="round" />
-        <circle cx="72" cy="50" r="11" fill={LEEN_RED} />
+      <g transform="translate(50 50) scale(.9) translate(-51 -46.5)">
+        <path d="M20 66C42 58 63 42 62 26C61 11 43 12 41 30C39 50 38 80 58 80C66 80 73 76 78 69" fill="none" stroke="#fff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="78" cy="69" r="10" fill={LEEN_RED} />
       </g>
     </svg>
   )

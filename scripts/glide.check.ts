@@ -1,6 +1,6 @@
 // node scripts/glide.check.ts  -- the gliding pill's motion: it stretches toward its target, never past it, and lands exactly
 import assert from "node:assert/strict"
-import { LEAD, TRAIL, asTransform, between, frames, same, spring, type Rect } from "../src/lib/glide-pure.ts"
+import { LEAD, TRAIL, asTransform, between, corner, frames, same, spring, type Rect } from "../src/lib/glide-pure.ts"
 
 const a: Rect = { x: 0, y: 0, w: 100, h: 40 }, b: Rect = { x: 300, y: 0, w: 140, h: 40 }
 
@@ -24,4 +24,10 @@ assert.equal(f[0].transform, asTransform(a, b))
 assert.equal(f[f.length - 1].transform, "translate(300.00px, 0.00px) scale(1.0000, 1.0000)")
 assert.ok(f.every((k) => !/NaN|Infinity/.test(k.transform)))
 assert.ok(!/NaN|Infinity/.test(asTransform(a, { x: 0, y: 0, w: 0, h: 0 })))
+
+// a round button's 9999px corners must not reach the panel that grows out of it (it opened as an oval)
+assert.equal(corner("9999px", 42, 42), 21)
+assert.equal(corner("50%", 60, 40), 20)
+assert.equal(corner("26px", 400, 560), 26)
+assert.equal(corner("", 400, 560), 0)
 console.log("glide ok")

@@ -36,3 +36,9 @@ const STEPS = 16
 /** The whole move as keyframes (TRAIL ms, linear between them): transforms only, so it runs off the main thread. */
 export const frames = (a: Rect, b: Rect) =>
   Array.from({ length: STEPS + 1 }, (_, i) => ({ transform: asTransform(i === STEPS ? b : between(a, b, (TRAIL * i) / STEPS), b) }))
+
+/** The corner a box really shows for its computed `border-radius`, in px: a pill's 9999px (or 50%) is half its short side, no more. */
+export function corner(css: string, w: number, h: number) {
+  const n = parseFloat(css) || 0
+  return Math.min(css.trim().split(" ")[0].endsWith("%") ? (n / 100) * Math.min(w, h) : n, w / 2, h / 2)
+}

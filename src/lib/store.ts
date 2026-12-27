@@ -10,6 +10,7 @@ import { resolveLang, translate } from "./i18n/pure"
 import { ar, en } from "./i18n/locales"
 import type { LayoutId } from "./layouts"
 import type { MetaMatch, Profile, Source, Watch } from "./types"
+import type { McpAccess, McpDevice } from "./sync/merge"
 import type { SubsCfg } from "./subs-pure"
 import type { More } from "./browse-pure"
 import type { GridSize } from "./cards"
@@ -17,7 +18,7 @@ import type { GridSize } from "./cards"
 /** A user-made group of live channels (name is its key within a profile). */
 export type LiveList = { name: string; items: string[] }
 type PData = { favs: string[]; recents: string[]; progress: Record<string, { pos: number; dur: number; t: number; next?: 1 }>; lists?: LiveList[] }
-export type Settings = { proxy: string; proxyStreams: boolean; liveExt: "m3u8" | "ts"; tvScale: number; trackHistory: boolean; accountChoice: "unset" | "guest" | "account"; theme: "system" | "dark" | "light"; colorTheme?: ColorThemeId; layout: LayoutId; motion: "full" | "reduced" | "off"; sourceBadges: boolean; language: "auto" | "en" | "ar"; keyboard?: "auto" | "on" | "off"; catNav?: "bar" | "sidebar"; pickOnFocus?: boolean; screensaver?: number; saverStyle?: "art" | "clock"; splashSound?: boolean; cardSize?: "small" | "normal" | "large" | "xl"; gridSize?: GridSize; cardInfo?: "show" | "hide"; epView?: "list" | "grid"; startPage?: "home" | "live" | "movies" | "series"; homeOrder?: string[]; homeHide?: string[]; nextBanner?: boolean; autoNext?: boolean; noAutoShows?: string[]; meta?: ProviderCfg[]; metaMatch?: Record<string, MetaMatch>; logoMatch?: Record<string, string>; sharedMeta?: boolean; metaPosters?: boolean; autoMeta?: boolean; unmatched?: Record<string, string>; groupMedia?: boolean; groupLive?: boolean; notifyOff?: boolean; errorUpload?: boolean; notify?: { episodes?: boolean }; subs?: SubsCfg }
+export type Settings = { proxy: string; proxyStreams: boolean; liveExt: "m3u8" | "ts"; tvScale: number; trackHistory: boolean; accountChoice: "unset" | "guest" | "account"; theme: "system" | "dark" | "light"; colorTheme?: ColorThemeId; layout: LayoutId; motion: "full" | "reduced" | "off"; sourceBadges: boolean; language: "auto" | "en" | "ar"; keyboard?: "auto" | "on" | "off"; catNav?: "bar" | "sidebar"; pickOnFocus?: boolean; screensaver?: number; saverStyle?: "art" | "clock"; splashSound?: boolean; cardSize?: "small" | "normal" | "large" | "xl"; gridSize?: GridSize; cardInfo?: "show" | "hide"; epView?: "list" | "row" | "grid"; startPage?: "home" | "live" | "movies" | "series"; homeOrder?: string[]; homeHide?: string[]; nextBanner?: boolean; autoNext?: boolean; noAutoShows?: string[]; meta?: ProviderCfg[]; metaMatch?: Record<string, MetaMatch>; logoMatch?: Record<string, string>; sharedMeta?: boolean; metaPosters?: boolean; autoMeta?: boolean; unmatched?: Record<string, string>; mcpAccess?: Record<string, McpAccess>; mcpDevices?: Record<string, McpDevice>; groupMedia?: boolean; groupLive?: boolean; notifyOff?: boolean; errorUpload?: boolean; notify?: { episodes?: boolean }; subs?: SubsCfg }
 
 /** Where the categories of Movies, Shows and Live are when nobody chose: down the side in Spotlight (as in the TV app), a bar in the other layouts. */
 export const catNavOf = (s: Settings) => s.catNav ?? (s.layout === "spotlight" ? "sidebar" : "bar")
@@ -31,7 +32,7 @@ interface S {
   profileId: string | null
   sources: Source[]
   sourceId: string | null
-  sourceFilter: string[] // session only (not persisted); [] = All
+  sourceFilter: string[] // [] = All; this device's own, kept over launches under Spotlight only (the bar shows it on every page)
   catFilter: { movie: string[]; series: string[] } // session only; picked categories per browse page
   moreFilter: { movie: More; series: More } // session only; watch state / decade / rating per browse page
   data: Record<string, PData>
@@ -178,7 +179,7 @@ export const useApp = create<S>()(
         else if (v < 3 && m.settings?.layout === "googletv") m.settings.layout = "classic"
         return m as S
       },
-      partialize: (s) => ({ ...s, profileId: undefined, sourceFilter: undefined, catFilter: undefined, moreFilter: undefined }), // always re-pick profile on launch
+      partialize: (s) => ({ ...s, profileId: undefined, sourceFilter: s.settings.layout === "spotlight" ? s.sourceFilter : undefined, catFilter: undefined, moreFilter: undefined }), // always re-pick profile on launch
       // the picked profile survives a refresh (sessionStorage) but a fresh launch asks again
       merge: (saved, cur) => {
         const m = { ...cur, ...(saved as object) } as S
@@ -192,7 +193,6 @@ export const useApp = create<S>()(
         }
         let id: string | null = null
         try { id = sessionStorage.getItem("iptv-profile") } catch { /* ignore */ }
-        m.sourceFilter = []
         m.catFilter = { movie: [], series: [] }
         m.moreFilter = { movie: {}, series: {} }
         return { ...m, profileId: m.profiles.some((p) => p.id === id) ? id : null }

@@ -1,19 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { create } from "zustand"
-import { Check, EyeOff, Image, Info, ListPlus, Play, RotateCcw, Sparkles, Star, StarOff, Tv, X } from "lucide-react"
+import { Check, EyeOff, Image, Info, ListPlus, Play, Plus, RotateCcw, Sparkles, Star, StarOff, Tv, X } from "lucide-react"
 import { Pill } from "@/components/gtv"
 import { askPin } from "@/components/tv/ui"
 import { openListModal } from "@/components/tv/lists"
 import { openLogoMatch, openMatch } from "@/components/tv/match"
+import { pressed } from "@/lib/morph"
 import { useLeave } from "@/lib/motion"
 import { Glide } from "./glide"
 import { useMode } from "@/lib/device"
 import { fmt, t as tn, useT } from "@/lib/i18n"
 import { normalizeCfg } from "@/lib/meta"
-import { explain } from "@/lib/net"
-import { useNotify } from "@/lib/notify"
-import { markWatched, playShow } from "@/lib/play-next"
+import { markWatched, playNext } from "@/lib/play-next"
+import { inLibrary, setInLibrary } from "@/lib/stremio"
 import { useApp } from "@/lib/store"
 import { resumable } from "@/lib/progress-pure"
 import { focusFirst, useRoute } from "@/lib/nav"
@@ -23,7 +23,9 @@ import { mmss } from "@/player/util"
 /** Long-press menu for a card (hold OK on TV, long-press / right-click elsewhere). Back or Cancel closes it.
     With `at` (Spotlight) it is the TV app's menu: a glass panel beside the card it is about, a bottom sheet on phones; else a centred dialog. */
 export type MenuAct = { label: string; run: () => void; icon?: ReactNode }
-type Cur = { title: string; sub?: string; acts: MenuAct[]; at?: DOMRect }
+/** What the menu tells about its title, above what can be done with it (an episode: it has no page of its own). */
+type About = { facts: string[]; plot?: string; people: [string, string][] }
+type Cur = { title: string; sub?: string; about?: About; acts: MenuAct[]; at?: DOMRect }
 export const useCardMenu = create<{ cur: null | Cur }>(() => ({ cur: null }))
 export const openMenu = (cur: Cur) => useCardMenu.setState({ cur })
 export const openCardMenu = (item: Item, acts: MenuAct[]) => openMenu({ title: item.name, acts })
@@ -44,30 +46,30 @@ function actsOf(i: Item, open: (i: Item) => void): MenuAct[] {
   const fav = !!d?.favs.includes(i.id)
   const hasTmdb = normalizeCfg(s.settings.meta).some((c) => c.id === "tmdb" && c.enabled && !!c.key)
   const media = s.sources.find((x) => x.id === i.id.split("|")[0])?.type
+  const kept = media === "stremio" ? inLibrary(i) : null
   const out: (MenuAct | false)[] = [
     live && { label: tn("nav.menu.watch"), icon: <Tv />, run: () => open(i) },
-    series && { label: tn("nav.menu.playNext"), icon: <Play />, run: gated(() => {
-      const say = (body: string) => { useNotify.getState().push({ title: i.name, body }); go("detail", { id: i.id }) } // its page says what is there instead
-      playShow(i).then((e) => { if (!e) say(tn("nav.menu.noEpisodes")) }, (e) => say(explain(e, i.name)))
-    }) },
+    series && { label: tn("nav.menu.playNext"), icon: <Play />, run: gated(() => playNext(i)) },
     at > 0 && { label: tn("nav.menu.resumeAt", { time: mmss(at) }), icon: <Play />, run: play() },
     at > 0 && { label: tn("nav.menu.fromStart"), icon: <RotateCcw />, run: play(true) },
     !live && !series && !at && { label: tn("common.play"), icon: <Play />, run: play(seen) },
     !live && { label: tn("nav.menu.details"), icon: <Info />, run: () => open(i) },
     { label: tn(fav ? "common.removeFav" : "common.addFav"), icon: fav ? <StarOff /> : <Star />, run: () => s.toggleFav(i.id) },
     live && { label: tn("nav.menu.lists"), icon: <ListPlus />, run: () => openListModal(i) },
+    kept !== null && { label: tn(kept ? "source.stremio.removeLibrary" : "source.stremio.addLibrary"), icon: kept ? <X /> : <Plus />, run: () => setInLibrary(i, !kept) },
     !live && !series && { label: tn(seen ? "hooks.detail.markUnwatched" : "hooks.detail.markWatched"), icon: seen ? <EyeOff /> : <Check />, run: () => markWatched(i, !seen) },
     !live && resumable(p) && { label: tn("common.removeContinue"), icon: <X />, run: () => s.markSeen([{ id: i.id }], false) },
     live && { label: tn("nav.menu.logo"), icon: <Image />, run: () => openLogoMatch(i) },
-    !live && hasTmdb && media !== "plex" && media !== "jellyfin" && { label: tn("hooks.detail.match"), icon: <Sparkles />, run: () => openMatch(i) },
+    !live && hasTmdb && media !== "plex" && media !== "jellyfin" && media !== "stremio" && { label: tn("hooks.detail.match"), icon: <Sparkles />, run: () => openMatch(i) },
   ]
   return out.filter(Boolean) as MenuAct[]
 }
 
 /** Opens the Spotlight menu for a title or channel beside `el`. */
-export const openItemMenu = (i: Item, el: Element, open: (i: Item) => void) => openMenu({
-  title: i.name, sub: [i.year && fmt.digits(i.year), i.group].filter(Boolean).join(" · "), at: el.getBoundingClientRect(), acts: actsOf(i, open),
-})
+export const openItemMenu = (i: Item, el: Element, open: (i: Item) => void) => {
+  pressed(el)
+  openMenu({ title: i.name, sub: [i.year && fmt.digits(i.year), i.group].filter(Boolean).join(" · "), at: el.getBoundingClientRect(), acts: actsOf(i, open) })
+}
 
 /** Long-press handler of a card. Spotlight: the full menu. Other layouts: only a card in progress (Continue watching) has one, to remove it; undefined = no menu. */
 export function useItemMenu(item: Item, open: (i: Item) => void): ((el: Element) => void) | undefined {
@@ -142,8 +144,13 @@ function Beside({ cur, at }: { cur: Cur; at: DOMRect }) {
   }, [at, cur, mobile])
   return (
     <div ref={root} data-modal role="dialog" aria-modal="true" aria-label={cur.title} className="sp-hold-back m-fade" onClick={(e) => e.target === e.currentTarget && closeCardMenu()} onContextMenu={(e) => e.preventDefault()}>
-      <div ref={box} role="menu" className={mobile ? "sp-hold sp-glass m-rise" : "sp-hold sp-glass m-pop"} style={mobile ? undefined : pos ? { left: pos.left, top: pos.top, transformOrigin: pos.origin } : { visibility: "hidden" }}>
-        <div className="sp-hold-head"><div dir="auto" className="sp-hold-title">{cur.title}</div>{cur.sub && <div dir="auto" className="sp-hold-sub">{cur.sub}</div>}</div>
+      <div ref={box} role="menu" data-about={cur.about ? "" : undefined} className={mobile ? "sp-hold sp-glass m-rise" : "sp-hold sp-glass m-pop"} style={mobile ? undefined : pos ? { left: pos.left, top: pos.top, transformOrigin: pos.origin } : { visibility: "hidden" }}>
+        <div className="sp-hold-head">
+          <div dir="auto" className="sp-hold-title">{cur.title}</div>{cur.sub && <div dir="auto" className="sp-hold-sub">{cur.sub}</div>}
+          {cur.about && cur.about.facts.length > 0 && <div className="sp-hold-facts">{cur.about.facts.map((f) => <bdi key={f}>{f}</bdi>)}</div>}
+          {cur.about?.plot && <p dir="auto" className="sp-hold-plot">{cur.about.plot}</p>}
+          {cur.about?.people.map(([k, v]) => <p key={k} className="sp-hold-people"><span>{k}</span> <bdi>{v}</bdi></p>)}
+        </div>
         <div className="sp-hold-list">
         <Glide />
         {cur.acts.map((a, n) => (

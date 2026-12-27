@@ -9,6 +9,8 @@ import { useTheme } from "@/lib/theme"
 import { useLanguageAttr, useT } from "@/lib/i18n"
 import { TrailerModal, closeTrailer, useTrailer } from "@/components/TrailerModal"
 import { RecoveryGate } from "@/settings/AccountSync"
+import { FormModal } from "@/settings/form"
+import { closeForm, useForm } from "@/settings/form-store"
 import { Toasts } from "@/components/tv/toast"
 import { ScreenSaver } from "@/components/tv/screensaver"
 import { startEpisodeWatch } from "@/lib/new-episodes"
@@ -26,6 +28,7 @@ import { SearchPalette, closePalette, installPaletteKeys, usePalette } from "@/c
 import { OnScreenKeyboard, closeKeyboard, installKeyboard, useKbd } from "@/components/tv/keyboard"
 import { catNavOf, useApp } from "@/lib/store"
 import { installHero } from "@/lib/hero"
+import { installPress } from "@/lib/morph"
 import { closeAsk } from "@/voice/ask"
 import { AskLeen } from "@/voice/dock"
 import { useAsk } from "@/voice/store"
@@ -35,6 +38,9 @@ import CategoryPage from "@/pages/category"
 import Detail from "@/pages/detail"
 import GenrePage from "@/pages/genre"
 import MultiviewPage from "@/pages/multiview"
+import MediaPage from "@/pages/media"
+import { MusicBar } from "@/components/tv/music-bar"
+import { stopMusic } from "@/lib/music-player"
 import ChatsPage from "@/pages/chats"
 import HistoryPage from "@/pages/history"
 import LogPage from "@/pages/log"
@@ -67,11 +73,11 @@ function RestoreQueue({ item }: { item: Item }) {
 }
 
 // pages rendered inside a layout Shell: their top bar stays put and only [data-page-content] (the Shell's <main>) animates
-const SHELL_PAGES = new Set(["home", "live", "movies", "series", "search", "settings", "category", "genre", "history", "stats", "diagnostics", "log", "chats", "detail", "person"])
+const SHELL_PAGES = new Set(["sources", "home", "live", "movies", "series", "search", "settings", "category", "genre", "history", "stats", "diagnostics", "log", "chats", "detail", "person", "music", "photos"])
 
 /** Default page per route; a layout can replace any of these via LayoutDef.pages (same props). */
 const DEFAULT_PAGES: Record<string, ComponentType<any>> = { // eslint-disable-line @typescript-eslint/no-explicit-any
-  profiles: Profiles, welcome: Welcome, link: LinkPage, live: Live, movies: Browse, series: Browse, settings: Settings, genre: GenrePage, category: CategoryPage, person: PersonPage, detail: Detail, history: HistoryPage, chats: ChatsPage, stats: StatsPage, diagnostics: DiagnosticsPage, log: LogPage, multi: MultiviewPage,
+  profiles: Profiles, welcome: Welcome, link: LinkPage, live: Live, movies: Browse, series: Browse, settings: Settings, genre: GenrePage, category: CategoryPage, person: PersonPage, detail: Detail, history: HistoryPage, chats: ChatsPage, stats: StatsPage, diagnostics: DiagnosticsPage, log: LogPage, multi: MultiviewPage, music: MediaPage, photos: MediaPage,
 }
 
 const Page = memo(function Page({ r }: { r: { name: string; p?: Record<string, unknown> } }) {
@@ -85,7 +91,7 @@ const Page = memo(function Page({ r }: { r: { name: string; p?: Record<string, u
   const C = over?.[r.name as keyof typeof over] ?? DEFAULT_PAGES[r.name]
   if (!C) return null
   // props are the same for default and override
-  return <C {...(r.name === "movies" ? { kind: "movie" } : r.name === "series" ? { kind: "series" } : p)} />
+  return <C {...(r.name === "movies" ? { kind: "movie" } : r.name === "series" ? { kind: "series" } : r.name === "music" || r.name === "photos" ? { kind: r.name, ...p } : p)} />
 })
 
 /* A stacked page under the top one is frozen: Gate suspends it, so React keeps its DOM, state and effects but renders none of its
@@ -101,7 +107,7 @@ function Gate({ frozen, children }: { frozen: boolean; children: ReactNode }) {
     A page with an open inner step of its own (the Settings sidebar sheet, a profile form) must keep running instead: a frozen page would never
     register its steps, and Back would skip them. */
 const KEEP = 4
-const TAB_ROOT = new Set(["home", "live", "movies", "series"])
+const TAB_ROOT = new Set(["home", "live", "movies", "series", "music", "photos"])
 /** The entrance class is dropped once played: display none->block would otherwise replay it when a page is revealed again. */
 const endAnim = (e: React.AnimationEvent<HTMLElement>) => {
   if (e.target === e.currentTarget || (e.target as HTMLElement).hasAttribute("data-page-content")) e.currentTarget.classList.remove("m-rise", "page-enter")
@@ -163,6 +169,7 @@ export default function App() {
       if (useListModal.getState().cur) return closeListModal()
       if (useMatch.getState().item) return closeMatch()
       if (useLogoMatch.getState().item) return closeLogoMatch()
+      if (useForm.getState().def) return closeForm()
       if (useTrailer.getState().cur) return closeTrailer()
       if (useExitAsk.getState().open) return closeExit()
       if (useAsk.getState().open) return closeAsk()
@@ -174,6 +181,7 @@ export default function App() {
   useEffect(() => installKeyboard(), [])
   useEffect(() => installPaletteKeys(), [])
   useEffect(() => installTouchHold(), [])
+  useEffect(() => installPress(), [])
   useEffect(() => installHero(), [])
   useEffect(() => { startEpisodeWatch() }, []) // new episodes while the app is open
   const catNav = useApp((s) => catNavOf(s.settings))
@@ -190,6 +198,9 @@ export default function App() {
   useEffect(() => {
     if (profileId) void useCatalog.getState().loadAll(useApp.getState().sources, useApp.getState().settings.proxy)
   }, [profileId, srcKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // another profile does not inherit what was playing
+  useEffect(() => () => stopMusic(), [profileId])
 
   // remember focus per stacked page so Back returns to the same tile
   useEffect(() => {
@@ -217,6 +228,7 @@ export default function App() {
         </div>
       ))}
       <PlayerHost />
+      <MusicBar />
       <AskLeen />
       <PinModal />
       <CardMenu />
@@ -224,6 +236,7 @@ export default function App() {
       <MatchModal />
       <LogoModal />
       <ExitConfirm />
+      <FormModal />
       <RecoveryGate />
       <TrailerModal />
       <SearchPalette />

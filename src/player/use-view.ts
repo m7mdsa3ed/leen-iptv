@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { BANNER_MS, HIDE_MS } from "./util"
 
-/** What covers the video: nothing, the tabbed panel, the live channel list, or the keyboard shortcuts. Exactly one at a time. */
-export type Layer = "none" | "panel" | "channels" | "help"
+/** What covers the video: nothing, the tabbed panel, the live channel list, the keyboard shortcuts, or the streams to pick from. Exactly one at a time. */
+export type Layer = "none" | "panel" | "channels" | "help" | "streams"
 export type Tab = "episodes" | "av" | "playback" | "info"
 
 /**

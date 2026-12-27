@@ -17,7 +17,7 @@ import { useRest } from "./rest"
 
 const PAGE = { live: "live", movie: "movies", series: "series" } as const
 
-/** The categories are a column at the side of the page (Settings > Display > Categories) and the window has room for it. */
+/** The categories are a column at the side of the page (Settings > Navigation > Categories) and the window has room for it. */
 export function useSideCats() {
   const side = useApp((s) => catNavOf(s.settings) === "sidebar")
   const mode = useMode()

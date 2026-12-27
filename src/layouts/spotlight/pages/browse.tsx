@@ -15,7 +15,7 @@ import type { Item, Kind } from "@/lib/types"
     Categories = Bar, and narrow windows: the title and count, the strip, then the grid. Search, sort and filters stay folded behind the Filters button until they are
     asked for or narrow the list. Same hook as every layout. */
 export default function Browse({ kind }: { kind: Exclude<Kind, "live"> }) {
-  const { status, groups, genrePills, activeCount, g, pick, opensPage, switching, listKey, list, cats, toggleCat, clearCats, refined, q, setQ, sort, setSort, sorts, pct, open, page } = useBrowse(kind)
+  const { status, groups, genrePills, g, pick, opensPage, switching, listKey, list, cats, toggleCat, clearCats, refined, q, setQ, sort, setSort, sorts, pct, open, page } = useBrowse(kind)
   const mode = useMode()
   const count = useGroupCount(kind)
   const flags = useCardFlags()
@@ -23,7 +23,7 @@ export default function Browse({ kind }: { kind: Exclude<Kind, "live"> }) {
   const pending = useKindPending(kind)
   const side = useSideCats()
   const [tools, setTools] = useState(false)
-  const showTools = tools || refined || activeCount > 0
+  const showTools = tools || refined // a picked source says so in the bar
   const title = t(kind === "movie" ? "nav.movies" : "nav.shows")
   const minW = mode === "tv" ? 190 : mode === "mobile" ? 105 : 160
   const items = [...(count(CONT) || g === CONT ? [CONT] : []), FAV, ALL, ...groups, ...genrePills]
@@ -37,7 +37,7 @@ export default function Browse({ kind }: { kind: Exclude<Kind, "live"> }) {
         <div className={side ? "sp-list-head" : "sp-page-head"}>{side ? <h3 dir="auto" className="sp-list-title">{groupLabel(g, t)}</h3> : <h2 className="sp-page-title">{title}</h2>}<span className="sp-count">{fmt.plural("sp.count.titles", list.length)}</span>
           <button type="button" data-nav data-pill aria-expanded={showTools} onClick={() => setTools((x) => !x)} className="sp-cat sp-head-act"><SlidersHorizontal aria-hidden />{t("gtv.filters.title")}</button></div>
         {!side && strip}
-        {showTools && <BrowseFilters kind={kind} q={q} setQ={setQ} sort={sort} setSort={setSort} sorts={sorts} cats={cats} toggleCat={toggleCat} clearCats={clearCats} label={t("gtv.browse.filter")} shown={refined || g !== ALL ? list.length : undefined} />}
+        {showTools && <BrowseFilters barSources kind={kind} q={q} setQ={setQ} sort={sort} setSort={setSort} sorts={sorts} cats={cats} toggleCat={toggleCat} clearCats={clearCats} label={t("gtv.browse.filter")} shown={refined || g !== ALL ? list.length : undefined} />}
         {!list.length && !switching && <div className="h-[50vh]"><Empty>{q.trim() ? t("gtv.browse.noMatch") : t("gtv.browse.empty")}</Empty></div>}
       </>} />
   )

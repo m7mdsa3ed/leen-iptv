@@ -69,9 +69,12 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   const [pick, setPick] = useState<Picked & { id: string }>({ id: "" }) // media-server track picks, tagged with their item
   const picked: Picked = pick.id === item.id ? pick : {}
   const [shift, setShift] = useState<Shift | null>(null) // live catch-up of the playing channel
-  const S = useSource(item, q, picked, shift)
+  const opened = useRef(o.queue[o.index]?.id) // the title Play was pressed on: the one whose streams are offered
+  const S = useSource(item, q, picked, shift, item.id === opened.current && item.kind !== "live")
   const resume = useRef(0)
-  const E = usePlayback({ vref, item, live: S.live, raw: S.raw, url: S.url, direct: S.direct, toProxy: S.toProxy, src: S.src, fallback: S.fallback && (() => { const v = vref.current; if (v && v.currentTime > 0) resume.current = v.currentTime; S.fallback!() }), toFile: S.toFile && (() => { const v = vref.current; if (v && v.currentTime > 0) resume.current = v.currentTime; S.toFile!() }), filed: S.filed })
+  /** The next stream of this title starts where this one is. */
+  const stay = () => { const v = vref.current; if (!S.live && v && v.currentTime > 0) resume.current = v.currentTime }
+  const E = usePlayback({ vref, item, live: S.live, raw: S.raw, url: S.url, direct: S.direct, toProxy: S.toProxy, src: S.src, fallback: S.fallback && (() => { stay(); S.fallback!() }), toFile: S.toFile && (() => { stay(); S.toFile!() }), filed: S.filed, onRestart: () => stay() })
   const fromStart = useRef(o.start ? item.id : "")
   useTracking({ vref, item, live: S.live, more: idx < queue.length - 1, src: S.src, plex: S.plex, jf: S.jf, resume, fromStart, meas: E.meas, statsRef: E.statsRef })
   const [flash, fire] = useFlash()
@@ -97,6 +100,11 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
 
   /* ---------- what is on screen ---------- */
   const V = useView({ itemId: item.id, episode, hold: E.paused, err: !!E.err })
+  const listing = useRef(false)
+  useEffect(() => {
+    if (S.stream.needs) { listing.current = true; V.openLayer("streams") }
+    else if (listing.current) { listing.current = false; V.closeLayer() }
+  }, [S.stream.needs, item.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- transport ---------- */
   const play = () => { void vref.current?.play().catch(playRefused({ name: item.name })); fire("play") }
@@ -335,6 +343,8 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
     /* a pause with nothing over the picture: the dock shows the title's metadata instead of its head (paused.tsx) */
     stopped: E.paused && V.layer === "none" && !E.err && !nextOn,
     ...V,
+    /* closing the streams with none picked leaves: there is nothing to play */
+    closeLayer: () => (S.stream.needs ? back() : V.closeLayer()),
     num, flash, fire,
     play, pause, toggle, seek, seekTo, seekAt, zap, next, prev, go, playItem, digit, stop, leave: back,
     pend, rampSeek, previewSeek, commitSeek, cancelSeek,

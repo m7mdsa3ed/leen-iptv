@@ -1,4 +1,4 @@
-import { CalendarClock, Clapperboard, Film, House, Tv } from "lucide-react"
+import { CalendarClock, Clapperboard, Film, House, Image, Music, Tv } from "lucide-react"
 import type { LayoutTab } from "./types"
 
 const tab = (key: string, label: string, labelKey: string, icon: LayoutTab["icon"], route = key): LayoutTab => ({ key, label, labelKey, route, icon })
@@ -12,3 +12,5 @@ export const TABS_CHANNEL = [tab("home", "Live", "ch.tab.live", Tv), tab("live",
 export const TABS_KIDS = [tab("home", "Home", "kd.tab.home", House), tab("movies", "Movies", "kd.tab.movies", Film), tab("series", "Cartoons & shows", "kd.tab.shows", Clapperboard), tab("live", "TV", "kd.tab.live", Tv)]
 export const TABS_LITE = [tab("home", "Home", "lt.tab.home", House), tab("live", "Live", "lt.tab.live", Tv), tab("movies", "Movies", "lt.tab.movies", Film), tab("series", "Shows", "lt.tab.shows", Clapperboard)]
 export const TABS_REEL = [tab("home", "For you", "rl.tab.forYou", House), tab("movies", "Movies", "rl.tab.movies", Film), tab("series", "Shows", "rl.tab.shows", Clapperboard), tab("live", "Live", "rl.tab.live", Tv)]
+/** Added to a layout's tabs when a source has such a library (not Kids). */
+export const TABS_MEDIA = [tab("music", "Music", "nav.music", Music), tab("photos", "Photos", "nav.photos", Image)]

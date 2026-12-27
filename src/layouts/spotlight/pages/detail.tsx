@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowLeft, Check, Clapperboard, EyeOff, Info, MoreHorizontal, Play, RefreshCw, RotateCcw, Star } from "lucide-react"
+import { ArrowLeft, Check, CircleCheck, Clapperboard, EyeOff, GalleryHorizontal, LayoutGrid, List, MoreHorizontal, Play, Plus, RefreshCw, RotateCcw, Star, X } from "lucide-react"
 import { Backdrop } from "@/components/Backdrop"
 import { ActionsMenu } from "@/components/tv/actions-menu"
 import { Empty, Shell } from "@/components/tv/ui"
@@ -10,7 +10,10 @@ import { openMenu } from "@/components/tv/card-menu"
 import { openTrailer } from "@/components/TrailerModal"
 import { useCatalog } from "@/lib/catalog"
 import { isTv, useMode } from "@/lib/device"
+import { dots } from "@/lib/art"
+import { tmdbAt } from "@/lib/art-pure"
 import { fmt, useLang, useT } from "@/lib/i18n"
+import { useApp } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { mmss } from "@/player/util"
 import { useDetail } from "@/layouts/hooks/use-detail"
@@ -21,7 +24,7 @@ import { Glide } from "@/components/tv/glide"
 import { useHero } from "@/lib/hero"
 import { useLeave } from "@/lib/motion"
 import { useRest } from "../rest"
-import { EpisodeDialog, PersonTile, Rows, Score, TrailerTile } from "../../common/detail-parts"
+import { PersonTile, Rows, Score, TrailerTile } from "../../common/detail-parts"
 
 type D = ReturnType<typeof useDetail>
 type Tab = "episodes" | "extras" | "cast" | "similar" | "details"
@@ -31,15 +34,14 @@ const DAY = { year: "numeric", month: "short", day: "numeric" } as const
 /**
  * Spotlight Details (screens.css "Details"), after the TV app's title page (tv/crates/leen/src/screens/detail.rs): the copy at the start (eyebrow, title art, tagline,
  * fact chips + ratings, genres, plot, who made it, what is left) over one line of labelled buttons (Resume + From the start, or Play; Trailer; Favorite;
- * Watched; More), the poster floating at the far end. Under it a TAB BAR: Episodes (shows), Extras, Cast & crew, More like this, Details; OK opens a tab
- * (Settings > Display > Open on focus: resting on it does). Only one panel is mounted, so a big show stays light on a TV. Phones: the poster hides, the art runs above the copy.
+ * Mark watched, which asks a show what to mark; More), the poster floating at the far end. Under it a TAB BAR: Episodes (shows), Extras, Cast & crew, More like this, Details; OK opens a tab
+ * (Settings > Navigation > Open tabs and categories: resting on it does). Only one panel is mounted, so a big show stays light on a TV. Phones: the poster hides, the art runs above the copy.
  */
 export default function Detail({ id }: { id: string }) {
   const t = useT()
   const D = useDetail(id)
   const ready = useCatalog((s) => s.status === "ready")
   const mobile = useMode() === "mobile"
-  const [ep, setEp] = useState<Episode | null>(null)
   const { item, isSeries, loading, plot, ratings, poster, backdrops, fav, toggleFav, seasons } = D
   const tabs = ([
     isSeries && ["episodes", t("gtv.detail.episodes")],
@@ -54,19 +56,20 @@ export default function Detail({ id }: { id: string }) {
   const rest = useRest(250)
   const root = useRef<HTMLDivElement>(null), art = useRef<HTMLDivElement>(null)
   useLeave(root, "page")
-  useHero(art, !mobile && !!poster && !!item)
+  useHero(art, (mobile || !!poster) && !!item, mobile)
 
   if (!item) return <Empty><div className="flex flex-col items-center gap-4">{ready ? t("common.notFound") : t("common.loading")}{ready && <Pill variant="primary" data-autofocus="" onClick={D.back}>{t("common.back")}</Pill>}</div></Empty>
 
   const re = isSeries ? D.episodes[D.resumeIdx] : undefined
   const rp = isSeries ? re?.item : item
   const pr = rp ? D.progress(rp) : undefined
-  const left = D.resuming && pr && pr.dur > pr.pos ? Math.max(1, Math.ceil((pr.dur - pr.pos) / 60)) : 0
-  const barPct = D.resuming && rp ? D.pct(rp) : 0
-  const code = re ? t("pages.episode.code", { s: re.season, e: re.num }) : ""
-  const mainLabel = isSeries && re ? t(D.resuming ? "gtv.detail.resumeEp" : "gtv.detail.playEp", { code }) : D.resuming ? t("gtv.detail.resume") : t("gtv.detail.watch")
+  const left = D.resumeAt > 0 && pr && pr.dur > pr.pos ? Math.max(1, Math.ceil((pr.dur - pr.pos) / 60)) : 0
+  const barPct = D.resumeAt > 0 && rp ? D.pct(rp) : 0
+  const code = re ? t("hooks.detail.code", { s: re.season, e: re.num }) : ""
+  const mainLabel = re ? t(D.resumeAt > 0 ? "gtv.detail.resumeEp" : "gtv.detail.playEp", { code }) : D.resuming ? t("gtv.detail.resume") : t("gtv.detail.watch")
   const facts = [...D.chips, isSeries && seasons.length > 0 ? fmt.plural("gtv.detail.seasons", seasons.length) : "", D.stream.res].filter(Boolean) as string[]
-  const menu = D.marks.slice(1)
+  const menu = D.marks.slice(1).filter((m) => !("library" in m)) // the library has its own button, as on the TV
+  const mark = <>{D.allWatched ? <EyeOff /> : <Check />}{t(D.allWatched ? "hooks.detail.markUnwatched" : "hooks.detail.markWatched")}</>
   const lead = (D.meta?.crew ?? []).filter((c) => (c.role ?? "").split(", ").some((r) => (isSeries ? CREATE : DIRECT).includes(r))).map((c) => c.name)
   const leads = lead.length ? lead : isSeries ? [] : D.directors
   const madeBy = [leads.length ? `${t(isSeries ? "gtv.detail.createdBy" : "gtv.detail.directedBy")} ${leads.slice(0, 3).join(", ")}` : "", D.studios.slice(0, 2).join(", ")].filter(Boolean)
@@ -75,9 +78,9 @@ export default function Detail({ id }: { id: string }) {
     <Shell page={item.kind === "live" ? "live" : item.kind === "movie" ? "movies" : "series"} title={D.title} sub>
       <div ref={root} className="under-top under-bleed under-bottom relative -ms-[var(--gs)] -me-[var(--gx)] overflow-y-auto">
         <section aria-label={D.title} className="sp-dhero">
-          <div aria-hidden className="sp-dhero-art">{backdrops.length > 0 && <Backdrop srcs={backdrops} className="absolute inset-0" />}</div>
+          <div ref={mobile ? art : undefined} aria-hidden className="sp-dhero-art">{backdrops.length > 0 && <Backdrop srcs={backdrops} className="absolute inset-0" />}</div>
           <div className="sp-dhero-inner">
-            {!mobile && poster && <div ref={art} className="sp-dposter"><Art item={poster} className="w-full rounded-[inherit]" /></div>}
+            {!mobile && poster && <div ref={art} className="sp-dposter"><Art item={poster} w={240} className="w-full rounded-[inherit]" /></div>}
             <div className="m-rise min-w-0 flex-1">
               {!isTv && <RoundButton label={t("gtv.back")} onClick={D.back} className="sp-round mb-5"><ArrowLeft className="rtl-flip" /></RoundButton>}
               <div className="flex flex-wrap items-center gap-3">
@@ -104,12 +107,15 @@ export default function Detail({ id }: { id: string }) {
               )}
               <div data-nav-group className="sp-actions">
                 <Pill variant="primary" data-autofocus="" aria-busy={D.waiting || undefined} onClick={() => D.playMain()} className="sp-play">
-                  {D.waiting ? <RefreshCw className="animate-spin" /> : <Play className="fill-current" />}<span className="truncate">{mainLabel}{D.resumeAt > 0 && !isSeries && <bdi dir="ltr" className="ms-2 tabular-nums">{mmss(D.resumeAt)}</bdi>}</span>
+                  {D.waiting ? <RefreshCw className="animate-spin" /> : <Play className="fill-current" />}<span className="truncate">{mainLabel}{D.resumeAt > 0 && <> · <bdi dir="ltr" className="tabular-nums">{mmss(D.resumeAt)}</bdi></>}</span>
                 </Pill>
                 {D.resumeAt > 0 && <Pill onClick={() => D.playMain(true)} className="sp-ghost"><RotateCcw />{t("nav.menu.fromStart")}</Pill>}
                 {D.trailer && <Pill onClick={() => openTrailer(D.trailer!)} className="sp-ghost"><Clapperboard />{t("trailer.button")}</Pill>}
                 <Pill aria-pressed={fav} aria-label={t(fav ? "common.removeFav" : "common.addFav")} onClick={toggleFav} className="sp-ghost"><Star className={fav ? "fill-current text-accent-blue" : undefined} />{t(fav ? "sp.detail.favorite" : "common.addFav")}</Pill>
-                <RoundButton label={t(D.allWatched ? "hooks.detail.markUnwatched" : "hooks.detail.markWatched")} title={t("hooks.detail.watched")} aria-pressed={D.allWatched} active={D.allWatched} onClick={D.toggleWatched} className="sp-round"><Check className={D.allWatched ? "text-accent-blue" : undefined} /></RoundButton>
+                {D.library && <Pill aria-pressed={D.library.on} onClick={D.library.toggle} className="sp-ghost">{D.library.on ? <CircleCheck /> : <Plus />}{t(D.library.on ? "source.stremio.inLibrary" : "source.stremio.addLibrary")}</Pill>}
+                {D.markings.length > 0
+                  ? <ActionsMenu items={D.markings.map((m) => ({ label: m.label, icon: m.seen ? <Check /> : <EyeOff />, run: m.run }))} trigger={(o) => <Pill aria-haspopup="menu" aria-expanded={o.open} onClick={o.toggle} className="sp-ghost">{mark}</Pill>} />
+                  : <Pill disabled={isSeries} onClick={D.toggleWatched} className="sp-ghost">{mark}</Pill>}
                 {menu.length > 0 && <ActionsMenu items={menu} trigger={(o) => <RoundButton label={t("common.moreOptions")} aria-haspopup="menu" aria-expanded={o.open} onClick={o.toggle} className="sp-round"><MoreHorizontal /></RoundButton>} />}
               </div>
               <SourceChooser className="mt-4" alternatives={D.alternatives} selected={D.selected} onSelect={D.selectSource} />
@@ -126,7 +132,7 @@ export default function Detail({ id }: { id: string }) {
             ))}
           </div>
           <div id={`sp-dpanel-${cur}`} role="tabpanel" key={cur} className="m-fade pt-4">
-            {cur === "episodes" && <Episodes D={D} onInfo={setEp} />}
+            {cur === "episodes" && <Episodes D={D} />}
             {cur === "extras" && <div data-nav-group className="rail !mx-0 -ms-[var(--gs)] -me-[var(--gx)]">{D.trailers.map((v) => <TrailerTile key={v.key} v={v} />)}</div>}
             {cur === "cast" && <div data-nav-group className="sp-cast">{[...D.cast.slice(0, 30), ...D.crew].map((c, i) => <PersonTile key={`${c.name}:${i}`} p={c} onOpen={() => D.openPerson(c)} />)}</div>}
             {cur === "similar" && <div data-nav-group className="sp-grid">{D.similar.map((i) => <Card key={i.id} item={i} fluid onOpen={() => D.open(i)} />)}</div>}
@@ -134,14 +140,17 @@ export default function Detail({ id }: { id: string }) {
           </div>
         </div>
       </div>
-      {ep && <EpisodeDialog D={D} e={ep} onPick={(e) => { if (e.season !== D.season) D.setSeason(e.season); setEp(e) }} onClose={() => setEp(null)} />}
     </Shell>
   )
 }
 
-/** Season chips, then the season as a horizontal rail of episode cards (still, code, title, length); OK plays, (i) opens its details. */
-function Episodes({ D, onInfo }: { D: D; onInfo: (e: Episode) => void }) {
+const VIEWS = [["list", List, "sp.detail.viewList"], ["row", GalleryHorizontal, "sp.detail.viewRow"], ["grid", LayoutGrid, "sp.detail.viewGrid"]] as const
+
+/** Season chips and how to show the season (kept with the account: `epView`), then its episodes as a list, a row or a grid; OK plays, a long press tells about it. */
+function Episodes({ D }: { D: D }) {
   const t = useT()
+  const view = useApp((s) => s.settings.epView) ?? "list"
+  const setSettings = useApp((s) => s.setSettings)
   const { seasons, season, shown, loading } = D
   const seen = shown.filter((e) => D.watched(e.item)).length
   return (
@@ -153,10 +162,15 @@ function Episodes({ D, onInfo }: { D: D; onInfo: (e: Episode) => void }) {
           </div>
         )}
         {shown.length > 0 && <span className="text-sm text-muted-foreground">{t("gtv.detail.seasonSeen", { seen: fmt.number(seen), total: fmt.number(shown.length) })}</span>}
+        {shown.length > 0 && (
+          <div role="group" aria-label={t("sp.detail.view")} data-nav-group className="ms-auto flex gap-2">
+            {VIEWS.map(([v, Icon, k]) => <button key={v} type="button" data-nav data-pill aria-pressed={v === view} aria-label={t(k)} onClick={() => setSettings({ epView: v })} className="sp-chip sp-ep-view"><Icon aria-hidden /><span>{t(k)}</span></button>)}
+          </div>
+        )}
       </div>
       {season !== null && shown.length ? (
-        <div data-nav-group className="rail !mx-0 -ms-[var(--gs)] -me-[var(--gx)] mt-2">
-          {shown.map((e) => <EpCard key={e.id} e={e} D={D} onInfo={() => onInfo(e)} />)}
+        <div data-nav-group className={view === "row" ? "sp-ep-row rail !mx-0 -ms-[var(--gs)] -me-[var(--gx)] mt-2" : view === "grid" ? "sp-ep-grid" : "sp-ep-list"}>
+          {shown.map((e) => <EpItem key={e.id} e={e} D={D} view={view} />)}
         </div>
       ) : loading ? (
         <div aria-hidden className="mt-4 flex gap-4 overflow-hidden">{Array.from({ length: 4 }, (_, i) => <div key={i} className="w-72 shrink-0"><div className="skel aspect-video w-full" /><SkelBar className="mt-3 w-3/4" /></div>)}</div>
@@ -165,7 +179,8 @@ function Episodes({ D, onInfo }: { D: D; onInfo: (e: Episode) => void }) {
   )
 }
 
-function EpCard({ e, D, onInfo }: { e: Episode; D: D; onInfo: () => void }) {
+/** One episode: a card (row, grid), or a line with its picture at the start (list). */
+function EpItem({ e, D, view }: { e: Episode; D: D; view: "list" | "row" | "grid" }) {
   const t = useT()
   const meta = D.epMeta(e)
   const seen = D.watched(e.item)
@@ -173,33 +188,37 @@ function EpCard({ e, D, onInfo }: { e: Episode; D: D; onInfo: () => void }) {
   const current = !e.missing && D.episodes[D.resumeIdx]?.id === e.id
   const plot = e.item.plot || meta?.plot
   const at = D.resumeOf(e.item)
-  const hold = (el: Element) => openMenu({ title: e.title, sub: `${D.title} · ${t("pages.episode.code", { s: e.season, e: e.num })}`, at: el.getBoundingClientRect(), acts: [
+  const line = view === "list"
+  const hold = (el: Element) => {
+    const E = D.epInfo(e)
+    const people = ([["pages.episode.directedBy", E.directors], ["pages.episode.writtenBy", E.writers], ["pages.episode.guests", E.guests.slice(0, 5).map((g) => g.name)]] as const).filter(([, v]) => v.length).map(([k, v]) => [t(k), v.join(", ")] as [string, string])
+    const facts = [e.missing ? D.missingLabel(e) : E.air, E.runtime, E.rating && `TMDB ${E.rating}`, E.watched && t("hooks.detail.watched")].filter(Boolean) as string[]
+    openMenu({ title: e.title, sub: `${D.title} · ${E.code}`, about: { facts, plot: E.plot, people }, at: el.getBoundingClientRect(), acts: e.missing ? [{ label: t("common.close"), icon: <X />, run: () => {} }] : [
     { label: at ? t("nav.menu.resumeAt", { time: mmss(at) }) : t("common.play"), icon: <Play />, run: () => D.playEp(e) },
     ...(at ? [{ label: t("nav.menu.fromStart"), icon: <RotateCcw />, run: () => D.playEp(e, true) }] : []),
-    { label: t("nav.menu.details"), icon: <Info />, run: onInfo },
     { label: t(seen ? "hooks.detail.markUnwatched" : "hooks.detail.markWatched"), icon: seen ? <EyeOff /> : <Check />, run: () => D.toggleEpWatched(e) },
-  ] })
+    ] })
+  }
   const sub = [D.epDur(e.dur), e.missing ? D.missingLabel(e) : meta?.air && fmt.date(new Date(`${meta.air}T12:00:00`), DAY)].filter(Boolean).join(" · ")
   return (
     <div className={cn("sp-ep", e.missing && "opacity-60")}>
-      <button type="button" data-nav data-card data-hold={e.missing ? undefined : ""} onClick={() => D.playEp(e)} onContextMenu={e.missing ? undefined : (ev) => { ev.preventDefault(); hold(ev.currentTarget) }} aria-current={current ? "true" : undefined} aria-disabled={e.missing || undefined}
-        aria-label={`${e.missing ? "" : t("pages.episode.play")} ${t("pages.episode.code", { s: e.season, e: e.num })} ${e.title}`} className="block w-full text-start">
-        <span data-tilewrap className="relative block rounded-[var(--sp-r)]">
+      <button type="button" data-nav data-card={line ? undefined : ""} data-pill={line ? "" : undefined} data-hold="" onClick={() => D.playEp(e)} onContextMenu={(ev) => { ev.preventDefault(); hold(ev.currentTarget) }} aria-current={current ? "true" : undefined} aria-disabled={e.missing || undefined}
+        aria-label={`${e.missing ? "" : t("pages.episode.play")} ${t("pages.episode.code", { s: e.season, e: e.num })} ${e.title}`} className={line ? "sp-ep-line" : "block w-full text-start"}>
+        <span data-tilewrap className="sp-ep-pic relative block rounded-[var(--sp-r)]">
           <span data-tile className="relative block aspect-video overflow-hidden rounded-[inherit] bg-surface-2">
-            {e.item.logo ? <img src={e.item.logo} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <span className="grid size-full place-items-center text-4xl font-bold text-muted-foreground">{fmt.number(e.num)}</span>}
+            {e.item.logo ? <img src={tmdbAt(e.item.logo, (line ? 180 : 320) * dots())} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <span className="grid size-full place-items-center text-4xl font-bold text-muted-foreground">{fmt.number(e.num)}</span>}
             {seen && <span className="absolute end-2 top-2 grid size-7 place-items-center rounded-full bg-black/70 text-white"><Check className="size-4" /></span>}
             {current && !seen && <span className="sp-ep-now">{t(D.resuming ? "gtv.detail.continueEpisode" : "gtv.detail.upNext")}</span>}
             {pct > 0 && !seen && <span dir="ltr" className="absolute inset-x-0 bottom-0 h-1 bg-white/25"><span className="block h-full bg-accent-blue" style={{ width: `${pct}%` }} /></span>}
           </span>
           <span data-ring aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit]" />
         </span>
-        <span className="mt-2.5 block px-1">
-          <span dir="auto" className="line-clamp-1 text-base font-semibold"><bdi className="me-1.5 text-accent-blue">{t("hooks.detail.ep", { n: fmt.number(e.num) })}</bdi>{e.title}</span>
+        <span className={line ? "min-w-0 flex-1" : "mt-2.5 block px-1"}>
+          <span dir="auto" className="line-clamp-1 text-base font-semibold"><bdi className="sp-ep-n me-1.5 text-accent-blue">{t("hooks.detail.ep", { n: fmt.number(e.num) })}</bdi>{e.title}</span>
           {sub && <span className="block truncate text-sm text-muted-foreground">{sub}</span>}
-          {plot && <span dir="auto" className="mt-1 line-clamp-2 block text-sm leading-relaxed text-foreground/70">{plot}</span>}
+          {plot && <span dir="auto" className="sp-ep-plot mt-1 line-clamp-2 text-sm leading-relaxed text-foreground/70">{plot}</span>}
         </span>
       </button>
-      <RoundButton label={t("gtv.detail.epInfo")} title={t("gtv.detail.epInfo")} onClick={onInfo} className="sp-ep-info"><Info /></RoundButton>
     </div>
   )
 }

@@ -3,7 +3,11 @@
 export type Ent = { t: number; del?: 1; v?: unknown }
 export type Prog = { pos: number; dur: number; t: number; next?: 1 }
 export type Day = { sec: number; sessions: number; live: number; movie: number; series: number }
-/** keys: p/<profileId> s/<sourceId> f/<profileId>/<itemId> r/<profileId>/<itemId> l/<profileId>/<list> t/<profileId>/<provider:teamId> m/<titleKey> g/<logoKey> c/<setting> u/<titleKey> */
+/** A TV's MCP server, on or off and its secret: set on that TV or from any other device. */
+export type McpAccess = { on: boolean; token: string }
+/** Where it is reached. Only the TV itself writes this, so its address changing never undoes a switch made elsewhere. */
+export type McpDevice = { name: string; url: string }
+/** keys: p/<profileId> s/<sourceId> x/<sourceId> (a Stremio source) f/<profileId>/<itemId> r/<profileId>/<itemId> l/<profileId>/<list> t/<profileId>/<provider:teamId> m/<titleKey> g/<logoKey> c/<setting> u/<titleKey> a/<deviceId> d/<deviceId> */
 export type Snapshot = { v: 1; e: Record<string, Ent>; progress: Record<string, Prog>; days: Record<string, Day> }
 /** local stamp bookkeeping: h = hash of the value when it was last stamped */
 export type Stamp = { t: number; del?: 1; h: string }
@@ -17,7 +21,7 @@ export function mergeSummary(local: Snapshot, merged: Snapshot) {
   for (const k in merged.e) {
     const a = local.e[k], b = merged.e[k]
     if (a && a.t === b.t && !!a.del === !!b.del) continue
-    n[k[0] === "s" ? "sources" : k[0] === "p" ? "profiles" : "other"]++
+    n[k[0] === "s" || k[0] === "x" ? "sources" : k[0] === "p" ? "profiles" : "other"]++
   }
   return n
 }
@@ -57,17 +61,30 @@ export type AppSlice = {
   profiles: P[]
   sources: P[]
   data: Record<string, { favs: string[]; recents: string[]; progress: Record<string, Prog>; lists?: { name: string; items: string[] }[] }>
-  settings: { theme?: unknown; trackHistory?: unknown; meta?: unknown; metaMatch?: Record<string, string | { id: string }>; logoMatch?: Record<string, string>; unmatched?: Record<string, string> } & Partial<Record<DisplayKey, unknown>>
+  settings: { theme?: unknown; trackHistory?: unknown; meta?: unknown; metaMatch?: Record<string, string | { id: string }>; logoMatch?: Record<string, string>; unmatched?: Record<string, string>; mcpAccess?: Record<string, McpAccess>; mcpDevices?: Record<string, McpDevice> } & Partial<Record<DisplayKey, unknown>>
 }
 /** Display preferences that follow the account. Only written once set (an untouched device never overwrites a customised one); "reset" stores an empty value, not undefined. */
 export const DISPLAY_KEYS = ["cardSize", "gridSize", "cardInfo", "epView", "startPage", "homeOrder", "homeHide", "catNav", "nextBanner", "autoNext", "noAutoShows", "colorTheme", "subs", "notify", "autoMeta", "metaPosters", "sharedMeta"] as const
 type DisplayKey = (typeof DISPLAY_KEYS)[number]
 export const RECENTS_MAX = 40
 
-type Src = P & { type?: string; server?: string; url?: string; user?: string; userId?: string; serverId?: string; conns?: unknown[]; localServer?: string; remoteServer?: string }
+type Src = P & { type?: string; server?: string; url?: string; user?: string; userId?: string; serverId?: string; conns?: unknown[]; localServer?: string; remoteServer?: string; addons?: string[]; login?: { authKey: string; email: string; addons: string[] }; torrentServer?: string }
 /** Plex/Jellyfin sources with several addresses re-pick `server` per device (home Wi-Fi vs away), so it is not part of the change hash and a merge never overwrites this device's pick. */
 const autoServer = (x: Src) => !!(x.conns?.length || x.localServer || x.remoteServer)
-const srcKey = (x: Src) => [x.type, x.serverId || (x.server || x.url || "").toLowerCase().replace(/\/+$/, ""), x.userId || x.user || ""].join("|")
+const srcKey = (x: Src) => [x.type, x.serverId || (x.server || x.url || "").toLowerCase().replace(/\/+$/, ""), x.userId || x.user || x.login?.email || x.addons?.join(" ") || ""].join("|")
+/* A Stremio source goes under `x/<id>`, not `s/<id>`: a build that cannot open one leaves that alone, keeping it in the cloud. It is in no
+   source order either (those builds write the order too): it keeps its place on each device. tv/crates/leen-sync does the same. */
+const isStremio = (x: P) => (x as Src).type === "stremio"
+/** What is sent of one: the torrent server is an address on this device's own network. */
+const sent = (x: Src) => (x.torrentServer === undefined ? x : { ...x, torrentServer: undefined })
+/** What makes it changed: not the account's addon list, which each device reads for itself. */
+const stremioHash = (x: Src) => hash(stable(x.login ? { ...sent(x), login: { ...x.login, addons: undefined } } : sent(x)))
+/** The source as another device has it, with what is this device's own. */
+const here = (x: Src, l?: Src): Src => ({
+  ...x,
+  ...(l?.torrentServer ? { torrentServer: l.torrentServer } : {}),
+  ...(x.login && l?.login?.authKey === x.login.authKey ? { login: { ...x.login, addons: l.login.addons } } : {}),
+})
 /** How many sources are copies of another (same account on the same server), e.g. the same provider added by hand on two devices. */
 export const dupSources = (list: P[]) => list.length - new Set((list as Src[]).map(srcKey)).size
 
@@ -76,7 +93,9 @@ export function flatten(s: AppSlice): Record<string, { h: string; v?: unknown }>
   const o: Record<string, { h: string; v?: unknown }> = {}
   const put = (k: string, v: unknown) => { o[k] = { h: hash(stable(v)), v } }
   s.profiles.forEach((p) => put(`p/${p.id}`, p))
-  s.sources.forEach((x) => { o[`s/${x.id}`] = { h: hash(stable(autoServer(x as Src) ? { ...x, server: undefined } : x)), v: x } })
+  const synced = s.sources.filter((x) => !isStremio(x))
+  for (const x of s.sources) if (isStremio(x)) o[`x/${x.id}`] = { h: stremioHash(x as Src), v: sent(x as Src) }
+  synced.forEach((x) => { o[`s/${x.id}`] = { h: hash(stable(autoServer(x as Src) ? { ...x, server: undefined } : x)), v: x } })
   for (const pid in s.data) {
     if (!s.profiles.some((p) => p.id === pid)) continue
     const d = s.data[pid]
@@ -91,7 +110,9 @@ export function flatten(s: AppSlice): Record<string, { h: string; v?: unknown }>
   for (const k in s.settings.metaMatch ?? {}) put(`m/${encodeURIComponent(k)}`, s.settings.metaMatch![k]) // one entity per manual TMDB match: two devices matching different titles both keep theirs
   for (const k in s.settings.logoMatch ?? {}) put(`g/${encodeURIComponent(k)}`, s.settings.logoMatch![k]) // one entity per manual channel logo
   for (const k in s.settings.unmatched ?? {}) put(`u/${encodeURIComponent(k)}`, s.settings.unmatched![k]) // one entity per title no provider knew (value = item id)
-  put("c/sourceOrder", s.sources.map((x) => x.id))
+  for (const k in s.settings.mcpAccess ?? {}) put(`a/${encodeURIComponent(k)}`, s.settings.mcpAccess![k])
+  for (const k in s.settings.mcpDevices ?? {}) put(`d/${encodeURIComponent(k)}`, s.settings.mcpDevices![k])
+  put("c/sourceOrder", synced.map((x) => x.id))
   return o
 }
 
@@ -137,6 +158,14 @@ export function applySnapshot(cur: AppSlice, m: Snapshot): { slice: AppSlice; da
     const l = (cur.sources as Src[]).find((y) => y.id === x.id)
     return l?.server && autoServer(x as Src) ? { ...x, server: l.server } : x // keep this device's active address
   })
+  // Stremio sources: each keeps its place here (removed elsewhere = gone), one new to this device goes last
+  cur.sources.forEach((x, n) => {
+    if (!isStremio(x) || m.e[`x/${x.id}`]?.del) return
+    const got = alive(`x/${x.id}`)
+    sources.splice(Math.min(n, sources.length), 0, got ? here(got.v as Src, x as Src) : x)
+  })
+  const mine = new Set(cur.sources.map((x) => x.id))
+  for (const id of ids("x/").sort()) if (!mine.has(id)) sources.push(alive(`x/${id}`)!.v as P)
   const pset = new Set(profiles.map((p) => p.id))
   const data: AppSlice["data"] = {}
   for (const p of profiles) data[p.id] = { favs: [], recents: [], progress: {}, lists: [] }
@@ -199,6 +228,16 @@ export function applySnapshot(cur: AppSlice, m: Snapshot): { slice: AppSlice; da
     if (x && typeof x.v === "string") unmatched[decodeURIComponent(k.slice(2))] = x.v
   }
   settings.unmatched = Object.keys(unmatched).length ? unmatched : undefined
+  const perDevice = <T>(pre: "a/" | "d/") => {
+    const out: Record<string, T> = {}
+    for (const k in m.e) {
+      const x = k.startsWith(pre) && alive(k)
+      if (x && x.v && typeof x.v === "object" && !Array.isArray(x.v)) out[decodeURIComponent(k.slice(2))] = x.v as T
+    }
+    return Object.keys(out).length ? out : undefined
+  }
+  settings.mcpAccess = perDevice<McpAccess>("a/")
+  settings.mcpDevices = perDevice<McpDevice>("d/")
   const slice = { profiles, sources, data, settings }
   const flat = flatten(slice)
   const stamps: Record<string, Stamp> = {}

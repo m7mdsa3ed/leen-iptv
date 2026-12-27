@@ -9,6 +9,7 @@ import { jellyfinStreamUrl, jellyfinSubtitle, jellyfinTracks } from "@/lib/jelly
 import type { SrvTrack } from "@/lib/plex-pure"
 import { vodExt, withVodExt, xtreamShiftUrl, xtreamUrl } from "@/lib/xtream"
 import { fileUrl } from "./engine-pure"
+import { useStream } from "./use-stream"
 
 /** Audio / subtitle picked on a media server (its own track ids). */
 export type Picked = { audio?: number; sub?: number }
@@ -21,15 +22,18 @@ const NONE = { audio: [] as SrvTrack[], subs: [] as SrvTrack[] }
  * the app is served from elsewhere, where the app's proxy could not reach it); the proxy only for mixed content, when forced in
  * Settings, or after the direct manifest failed (`toProxy`). Plex Original plays the file itself and falls back to the transcoder when
  * this device can't decode it (`fallback`). Media servers also list their audio / subtitle tracks; a text subtitle is fetched as WebVTT
- * (`sidecar`), anything else is burned into a new stream.
+ * (`sidecar`), anything else is burned into a new stream. A Stremio title plays the stream picked of its addons' (`stream`,
+ * use-stream.ts; `ask` = let the viewer pick), https ones direct like a media server's: `url` is empty until then.
  */
-export function useSource(item: Item, q: StreamQ, picked: Picked, shift?: Shift | null) {
+export function useSource(item: Item, q: StreamQ, picked: Picked, shift?: Shift | null, ask?: boolean) {
   const settings = useApp((s) => s.settings)
   const live = item.kind === "live"
   const src = useSourceOf(item)
   const plex = src?.type === "plex" ? src : null
   const jf = src?.type === "jellyfin" ? src : null
   const mediaServer = !!(plex || jf)
+  const stream = useStream(item, src, !!ask)
+  const stremio = src?.type === "stremio"
 
   const [srv, setSrv] = useState({ id: "", ...NONE }) // tagged with the item it belongs to
   useEffect(() => {
@@ -59,16 +63,19 @@ export function useSource(item: Item, q: StreamQ, picked: Picked, shift?: Shift 
   const file = plex && noFile !== item.id ? plexDirectUrl(plex, item, q, burn) : undefined
   const shifted = live && shift?.id === item.id && src?.type === "xtream" && item.sid ? shift : null
   const xvod = src?.type === "xtream" && !live
-  const raw0 = shifted ? xtreamShiftUrl(src!, item.sid!, shifted.start, shifted.minutes)
+  const raw0 = stremio ? stream.url
+    : shifted ? xtreamShiftUrl(src!, item.sid!, shifted.start, shifted.minutes)
     : (xvod && item.url ? withVodExt(src!, item.url) : item.url) ?? file ?? (plex ? plexStreamUrl(plex, item, q, burn) : jf ? jellyfinStreamUrl(jf, item, q, burn) : xtreamUrl(src!, live ? "live" : "movie", item.sid!, live ? settings.liveExt : vodExt(src!, item.ext)))
   const asMp4 = xvod ? fileUrl(raw0) : null
   const raw = asMp4 && asFile === item.id ? asMp4 : raw0
   const [proxied, setProxied] = useState("") // raw URL whose direct manifest failed
-  const direct = mediaServer && !mixed(raw) && !settings.proxyStreams && proxied !== raw
-  const url = direct ? raw : mediaServer && mixed(raw) ? px(raw, settings.proxy) : pxStream(raw, settings)
+  const own = mediaServer || stremio
+  const torrent = stremio && stream.torrent
+  const direct = torrent || (own && !mixed(raw) && !settings.proxyStreams && proxied !== raw)
+  const url = !raw || direct ? raw : own && mixed(raw) ? px(raw, settings.proxy) : pxStream(raw, settings)
 
   return {
-    live, src, plex, jf, mediaServer, raw, url, direct, filed: raw !== raw0, tracks, tracksReady: srv.id === item.id, sidecar, shifted: !!shifted,
+    live, src, plex, jf, mediaServer, stream, raw, url, direct, filed: raw !== raw0, tracks, tracksReady: srv.id === item.id, sidecar, shifted: !!shifted,
     toProxy: () => setProxied(raw),
     fallback: file ? () => setNoFile(item.id) : undefined,
     toFile: asMp4 && asFile !== item.id ? () => setAsFile(item.id) : undefined,

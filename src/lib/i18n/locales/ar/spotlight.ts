@@ -10,6 +10,8 @@ const d: Dict = {
   "sp.bar.addSource": "ضيف مصدر",
   "sp.cats.all": "الفئات",
   "sp.cats.count": { zero: "مفيش فئات", one: "فئة واحدة", two: "فئتين", few: "{n} فئات", many: "{n} فئة", other: "{n} فئة" },
+  "sp.cats.allSources": "كل المصادر",
+  "sp.cats.sources": { zero: "مفيش مصادر", one: "مصدر واحد", two: "مصدرين", few: "{n} مصادر", many: "{n} مصدر", other: "{n} مصدر" },
   "sp.kind.movie": "فيلم",
   "sp.kind.series": "مسلسل",
   "sp.live.channel": "قناة {n}",
@@ -21,9 +23,14 @@ const d: Dict = {
   "sp.detail.extras": "إضافات",
   "sp.detail.details": "التفاصيل",
   "sp.detail.favorite": "في المفضلة",
+  "sp.detail.view": "اعرض الحلقات",
+  "sp.detail.viewList": "قايمة",
+  "sp.detail.viewRow": "صف",
+  "sp.detail.viewGrid": "شبكة",
   "sp.profiles.kicker": "Leen TV",
   "sp.genre.kicker": "نوع",
   "sp.person.kicker": "الممثلين وفريق العمل",
   "sp.count.titles": { zero: "مفيش عناوين", one: "عنوان واحد", two: "عنوانين", few: "{n} عناوين", many: "{n} عنوان", other: "{n} عنوان" },
+  "sp.settings.signIn": "سجّل دخول عشان تزامن مصادرك",
 }
 export default d

@@ -19,14 +19,14 @@ interface R {
 /* URL <-> stack. Each history entry carries a hash (#/live, #/detail/<id>, #/player/<id>) so a refresh lands on the same page.
    Hash routing works from file:// (webOS) and any static host. Entry d=0 is a guard (Back never leaves the app),
    entry d=n shows stack[n-1]. */
-const PAGES = ["profiles", "sources", "home", "live", "movies", "series", "settings", "detail", "player", "person", "category", "genre", "history", "stats", "diagnostics", "log", "chats", "welcome", "link", "multi"]
+const PAGES = ["profiles", "sources", "home", "live", "movies", "series", "settings", "detail", "player", "person", "category", "genre", "history", "stats", "diagnostics", "log", "chats", "welcome", "link", "multi", "music", "photos"]
 const hashOf = (r: Route) => {
   const id = r.name === "person" ? r.p?.id ?? r.p?.name : r.name === "detail" || r.name === "category" || r.name === "genre" || r.name === "log" ? r.p?.id : r.name === "settings" ? r.p?.sec : r.name === "player" ? (r.p?.queue as { id: string }[] | undefined)?.[r.p?.index as number]?.id ?? r.p?.id : undefined
   return `#/${r.name}${id ? "/" + encodeURIComponent(String(id)) : ""}`
 }
 const baseFor = (id: string): Route["name"] => (id.includes("|live|") ? "live" : id.includes("|movie|") ? "movies" : id.includes("|series|") ? "series" : "home")
 
-/** The page the app opens on (Settings > Display > Startup page); anything but Home needs a loaded profile and a source. */
+/** The page the app opens on (Settings > Navigation > Startup page); anything but Home needs a loaded profile and a source. */
 export const startPage = (): Route["name"] => { const p = useApp.getState().settings.startPage ?? "home"; return PAGES.includes(p) ? p : "home" } // a synced start page may name a removed page
 
 function initialStack(): Route[] {

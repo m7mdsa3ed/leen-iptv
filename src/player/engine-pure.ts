@@ -6,8 +6,9 @@ export type EngineKind = "hls" | "mpegts" | "native"
 /** Judged on the raw (unproxied) URL: the proxy wraps it in /p?url=. */
 export const isHlsUrl = (raw: string) => /\.m3u8(\?|$)/i.test(raw) || /[?&]output=m3u8/i.test(raw)
 
-/** hls.js for playlists (and for a URL whose native playback failed: some servers 302 a .mp4 to a playlist), mpegts.js for live TS, else the <video> itself. */
-export function pickEngine(o: { raw: string; live: boolean; viaHls: boolean; hls: boolean; mpegts: boolean }): EngineKind {
+/** mpegts.js for a playlist our proxy joins into one TS stream (`join`), hls.js for playlists (and for a URL whose native playback failed: some servers 302 a .mp4 to a playlist), mpegts.js for live TS, else the <video> itself. */
+export function pickEngine(o: { raw: string; live: boolean; viaHls: boolean; join?: boolean; hls: boolean; mpegts: boolean }): EngineKind {
+  if (o.join && o.mpegts) return "mpegts"
   if ((o.viaHls || isHlsUrl(o.raw)) && o.hls) return "hls"
   if (o.live && o.mpegts) return "mpegts"
   return "native"
@@ -15,7 +16,7 @@ export function pickEngine(o: { raw: string; live: boolean; viaHls: boolean; hls
 
 /** The engine script to load before `pickEngine` can decide, or null when it can decide now. `has` = isSupported() of a loaded script,
     undefined = not loaded yet (assumed supported until it is). Loading only what the pick needs gives the same choice as having both. */
-export function engineToLoad(o: { raw: string; live: boolean; viaHls: boolean }, has: { hls?: boolean; mpegts?: boolean }): "hls" | "mpegts" | null {
+export function engineToLoad(o: { raw: string; live: boolean; viaHls: boolean; join?: boolean }, has: { hls?: boolean; mpegts?: boolean }): "hls" | "mpegts" | null {
   const k = pickEngine({ ...o, hls: has.hls ?? true, mpegts: has.mpegts ?? true })
   return k !== "native" && has[k] === undefined ? k : null
 }
@@ -63,6 +64,14 @@ export function mpegtsAction(code: number | undefined, tries: number): { do: "re
   if (code && code >= 400) return { do: "fail", fail: { why: "http", code, account: true } }
   if (tries < MAX_TRIES) return { do: "retry", ms: 1000 * (tries + 1) }
   return { do: "fail", fail: { why: "offline", account: true } }
+}
+
+export const JOIN_PAUSE_MS = 60000 // a joined channel paused for longer starts again at the live edge: mpegts.js stops loading for good once the pause filled its buffer
+
+/** A joined channel failed. Before the first picture hls.js takes the playlist over (it also finds the real reason of a refusal), and `never` = the
+    server said it cannot be joined (415), so this channel is not tried again; once it played it is a dropped connection, retried like any mpegts.js one. */
+export function joinAction(code: number | undefined, played: boolean): { do: "hls"; never: boolean } | { do: "retry" } {
+  return played ? { do: "retry" } : { do: "hls", never: code === 415 }
 }
 
 /** `url` (the raw URL, or the proxy URL wrapping it) with a throwaway `_=<n>` on the raw URL: a retry never reuses a cached redirect to an expired session. */

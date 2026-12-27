@@ -28,7 +28,7 @@ function Welcome() {
 
 /**
  * Reel Home ("For you"): the whole screen is one title. The first row is the featured picks (each with its own kicker: Continue watching,
- * From your watchlist, Just added, Top pick), then every Home row in the user's order (Settings > Display): Continue, Watchlist, recent
+ * From your watchlist, Just added, Top pick), then every Home row in the user's order (Settings > Navigation): Continue, Watchlist, recent
  * channels, Recently added, the category rows. Left/Right walk the row, Up/Down change row (ui.tsx).
  */
 export default function Home() {

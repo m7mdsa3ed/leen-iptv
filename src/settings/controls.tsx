@@ -1,12 +1,14 @@
 import { useState, type ComponentProps, type ReactNode } from "react"
-import { Check, ChevronsUpDown } from "lucide-react"
+import { Check, ChevronLeft, ChevronRight, ChevronsUpDown, Circle, Power as PowerIcon, type LucideIcon } from "lucide-react"
 import { ActionsMenu } from "@/components/tv/actions-menu"
 import { useLayoutId } from "@/layouts"
 import { TextInput } from "@/components/tv/text-input"
 import { Pill, RoundButton } from "@/components/gtv"
 import { Toggle } from "@/components/gtv/toggle"
+import { useRoute } from "@/lib/nav"
 import { cn } from "@/lib/utils"
 import { useT } from "@/lib/i18n"
+import type { SectionKey } from "./sections"
 
 /** The ONLY building blocks sections may use, so every layout renders every section consistently. */
 export { Pill, RoundButton, Toggle }
@@ -26,24 +28,115 @@ export function SectionCard({ title, description, children, className }: { title
   )
 }
 
-/** Label/description left, control(s) right (wraps under on narrow screens). `stack` puts the control below.
+/** A caption over a group of rows ("Source health"), as the TV app has it. */
+export function Group({ title, description, children }: { title: ReactNode; description?: ReactNode; children: ReactNode }) {
+  return (
+    <div data-set-group className="flex flex-col gap-2">
+      <h3 data-set-caption className="px-1 text-sm font-semibold text-muted-foreground">{title}</h3>
+      <SectionCard>{children}</SectionCard>
+      {description && <p className="px-1 text-sm text-muted-foreground">{description}</p>}
+    </div>
+  )
+}
+
+/** The colour of a row's icon: what it is about, or how it is doing. */
+export type Tone = "accent" | "ok" | "bad" | "plain"
+
+const SAY = { ok: "text-[#2f7a55] dark:text-[#5fbf8f]", warn: "text-accent-blue", bad: "text-destructive" }
+
+/** Label/description left, control(s) right (wraps under on narrow screens). `stack` puts the control below. `icon` leads the row (Spotlight); `bad` = the description says something is wrong, `say` colours it.
     The label grows 9999x faster than the controls: beside it they keep their own width, pushed onto a line of their own they fill it (.fill-wrap, index.css). */
-export function Row({ label, description, children, stack, className }: { label: ReactNode; description?: ReactNode; children?: ReactNode; stack?: boolean; className?: string }) {
+export function Row({ label, description, children, stack, className, icon: Icon, tone = "accent", color, bad, say = bad ? "bad" : undefined }: { label: ReactNode; description?: ReactNode; children?: ReactNode; stack?: boolean; className?: string; icon?: LucideIcon; tone?: Tone; color?: string; bad?: boolean; say?: keyof typeof SAY }) {
   return (
     // a group: Up/Down treat a row's control as lying under the whole row, so a switch / button at its far end is never skipped by a later row's left-aligned control
     <div data-nav-group data-set-row={stack ? "stack" : ""} className={cn("flex gap-x-6 gap-y-3", stack ? "flex-col" : "flex-wrap items-center justify-between", className)}>
-      <div className={cn("min-w-0", !stack && "shrink grow-[9999] basis-56")}>
-        <div className="text-base font-medium">{label}</div>
-        {description && <div className="text-sm text-muted-foreground">{description}</div>}
+      <div className={cn("flex min-w-0 items-center gap-4", !stack && "shrink grow-[9999] basis-56")}>
+        {Icon && <span aria-hidden data-set-ico={tone} style={color ? { color } : undefined}><Icon /></span>}
+        <div className="min-w-0">
+          <div className="text-base font-medium">{label}</div>
+          {description && <div className={cn("text-sm", say ? SAY[say] : "text-muted-foreground")}>{description}</div>}
+        </div>
       </div>
       {children != null && <div className={cn("flex min-w-0 flex-wrap items-center gap-2", stack ? "m-fill" : "fill-wrap grow")}>{children}</div>}
     </div>
   )
 }
 
-/** A whole-row switch: label and description left, the track right, ONE full-width control (a lone 70px switch at the far end is skipped by Up/Down and is a small target). */
-export function ToggleRow({ label, description, checked, onChange, disabled }: { label: string; description?: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return <Toggle label={label} description={description} checked={checked} onChange={onChange} disabled={disabled} className="rounded-2xl py-3" data-set-toggle />
+/** A whole-row switch: label and description left, the switch right, ONE full-width control (a lone 70px switch at the far end is skipped by Up/Down and is a small target).
+    Spotlight says On or Off in words, like the TV app. */
+export function ToggleRow({ label, description, checked, onChange, disabled, icon: Icon, tone = "plain" }: { label: string; description?: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; icon?: LucideIcon; tone?: Tone }) {
+  if (useLayoutId() !== "spotlight") return <Toggle label={label} description={description} checked={checked} onChange={onChange} disabled={disabled} className="rounded-2xl py-3" data-set-toggle />
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} data-nav data-pill data-set-switch disabled={disabled} onClick={() => onChange(!checked)}>
+      {Icon && <span aria-hidden data-set-ico={tone}><Icon /></span>}
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-medium">{label}</span>
+        {description && <span className="block text-sm text-muted-foreground">{description}</span>}
+      </span>
+      <OnOff on={checked} />
+    </button>
+  )
+}
+const OnOff = ({ on }: { on: boolean }) => {
+  const t = useT()
+  return <span aria-hidden className="sp-onoff" data-on={on ? "" : undefined}><span key={String(on)} className="sp-onoff-ico">{on ? <Check /> : <Circle />}</span>{t(on ? "settings.on" : "settings.off")}</span>
+}
+/** On / Off as a button of its own, for a row with more to press. */
+export const Power = ({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) =>
+  <button type="button" role="switch" aria-checked={on} aria-label={label} data-nav data-pill onClick={() => onChange(!on)} className="sp-power inline-flex min-h-11 shrink-0 rounded-full"><OnOff on={on} /></button>
+
+/** A row whose button says what pressing it does, as the TV app's Playback and Subtitles have it. Another layout: the usual switch. */
+export function TurnRow({ label, description, checked, onChange }: { label: string; description?: ReactNode; checked: boolean; onChange: (v: boolean) => void }) {
+  const t = useT()
+  if (useLayoutId() !== "spotlight") return <ToggleRow label={label} description={description} checked={checked} onChange={onChange} />
+  return <Row label={label} description={description}><Pill onClick={() => onChange(!checked)}><PowerIcon />{t(checked ? "settings.turnOff" : "settings.turnOn")}</Pill></Row>
+}
+
+/** A few choices under their words, the picked one filled (the TV app's `choices`). Many of them, or another layout: the usual picker. */
+export function Choice<T extends string | number>({ label, description, value, options, onChange }: { label: string; description?: ReactNode; value: T; options: readonly { value: T; label: string }[]; onChange: (v: T) => void }) {
+  if (useLayoutId() !== "spotlight" || options.length > 5) return <Row label={label} description={description} stack><Segmented label={label} value={value} options={options} onChange={onChange} /></Row>
+  return (
+    <div data-set-choice>
+      <div className="text-base font-medium">{label}</div>
+      {description && <div className="text-sm text-muted-foreground">{description}</div>}
+      <div role="radiogroup" aria-label={label} data-nav-group className="mt-3 flex flex-wrap gap-2.5">
+        {options.map((o) => (
+          <Pill key={String(o.value)} role="radio" aria-checked={o.value === value} variant={o.value === value ? "primary" : "tonal"} onClick={() => o.value !== value && onChange(o.value)}>{o.value === value ? <Check /> : <Circle />}{o.label}</Pill>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** One value stepped with Left and Right, or its arrows (the TV app's `< value >`). Another layout: the usual picker. */
+export function Stepper<T extends string | number>({ label, description, value, options, onChange, wrap = true }: { label: string; description?: ReactNode; value: T; options: readonly { value: T; label: string }[]; onChange: (v: T) => void; wrap?: boolean }) {
+  const spot = useLayoutId() === "spotlight"
+  const n = options.length, at = Math.max(0, options.findIndex((o) => o.value === value))
+  const step = (d: number) => { const j = wrap ? (at + d + n) % n : Math.min(n - 1, Math.max(0, at + d)); if (j !== at) onChange(options[j].value) }
+  if (!spot) return <Row label={label} description={description} stack><Segmented label={label} value={value} options={options} onChange={onChange} /></Row>
+  return (
+    <Row label={label} description={description}>
+      <div dir="ltr" role="spinbutton" tabIndex={0} aria-label={label} aria-valuenow={at} aria-valuemin={0} aria-valuemax={n - 1} aria-valuetext={options[at]?.label} data-nav data-pill data-round className="sp-step"
+        onClick={(e) => step((e.target as Element).closest("[data-back]") ? -1 : 1)}
+        onKeyDown={(e) => {
+          const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0
+          if (!d) return
+          e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation()
+          step(d)
+        }}>
+        <span aria-hidden data-back className="sp-step-arrow"><ChevronLeft /></span>
+        <span key={String(value)} dir="auto" className="sp-step-value">{options[at]?.label}</span>
+        <span aria-hidden className="sp-step-arrow"><ChevronRight /></span>
+      </div>
+    </Row>
+  )
+}
+
+/** A row that opens a page of its own under this section. */
+export function OpenRow({ to, ...row }: Omit<ComponentProps<typeof Row>, "children"> & { to: SectionKey }) {
+  const t = useT()
+  const replace = useRoute((s) => s.replace)
+  return <Row {...row}><Pill onClick={() => replace("settings", { sec: to })}>{t("settings.open")}<ChevronRight className="rtl-flip" /></Pill></Row>
 }
 
 /** Labelled text input with an inline validation message (shown when `error` is set). */
@@ -79,21 +172,8 @@ export function Segmented<T extends string | number>({ value, options, onChange,
   )
 }
 
-/** Colour picker: round swatches (hex values). */
-export function Swatches({ value, colors, onChange, label }: { value: string; colors: readonly string[]; onChange: (hex: string) => void; label?: string }) {
-  return (
-    <div role="radiogroup" aria-label={label} data-nav-group className="flex flex-wrap gap-2">
-      {colors.map((c) => (
-        <button key={c} data-nav data-pill type="button" role="radio" aria-checked={c.toLowerCase() === value.toLowerCase()} aria-label={c} onClick={() => onChange(c)} style={{ background: c }} className="grid size-11 shrink-0 place-items-center rounded-full text-white">
-          {c.toLowerCase() === value.toLowerCase() && <Check className="size-5" />}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 /** Destructive action that needs a second press (resets on blur). */
-export function ConfirmButton({ children, confirmLabel, onConfirm, disabled, className }: { children: ReactNode; confirmLabel?: string; onConfirm: () => void; disabled?: boolean; className?: string }) {
+export function ConfirmButton({ children, confirmLabel, onConfirm, disabled, className }: { children: ReactNode; confirmLabel?: ReactNode; onConfirm: () => void; disabled?: boolean; className?: string }) {
   const t = useT()
   const [armed, setArmed] = useState(false)
   return (

@@ -1,34 +1,52 @@
-import { Field, Pill, Row, SectionCard, Segmented, ToggleRow } from "../controls"
-import { useT } from "@/lib/i18n"
-import { micSupported } from "@/lib/media/mic"
+import { History, KeyRound, SlidersHorizontal } from "lucide-react"
+import { Pill, Row, SectionCard } from "../controls"
+import { openForm } from "../form-store"
+import { McpCard } from "./mcp"
+import { fmt, t as tn, useT } from "@/lib/i18n"
 import { useRoute } from "@/lib/nav"
 import { useApp } from "@/lib/store"
+import { useChats } from "@/voice/chats"
 import { useAskCfg, VOICES } from "@/voice/store"
 
-/** Ask Leen: how it reaches Gemini, the voice, the microphone, the saved chats. Everything here stays on this device (voice/store.ts). */
+/** The TV app's voice form (tv/crates/leen/src/screens/settings_pages.rs, `voice_form`). */
+function voiceForm() {
+  const cfg = useAskCfg.getState()
+  openForm({
+    title: tn("settings.ask.voice"), intro: tn("settings.ask.how.desc"), submit: tn("settings.sources.save"),
+    fields: [
+      { label: tn("settings.ask.key"), placeholder: "AIza…", value: cfg.key, secret: true, optional: true },
+      { label: tn("settings.ask.url"), placeholder: "http://192.168.1.10:8787/token", value: cfg.tokenUrl, type: "url", optional: true },
+      { label: tn("settings.ask.secret"), value: cfg.secret, secret: true, optional: true },
+      { label: tn("settings.ask.voiceName"), placeholder: "e.g. Kore, Puck, Charon", value: cfg.voice, optional: true },
+    ],
+    run: ([key, tokenUrl, secret, name]) => {
+      const voice = VOICES.find((v) => v.toLowerCase() === name.toLowerCase())
+      if (name && !voice) throw new Error(tn("settings.ask.voice.unknown", { list: VOICES.join(", ") }))
+      useAskCfg.setState({ key, tokenUrl, secret, voice: voice ?? "" })
+      return tn("settings.sources.saved")
+    },
+  })
+}
+
+/** Ask Leen: the saved chats, how it reaches Gemini, the voice and the TVs' MCP servers. All but the last stays on this device (voice/store.ts). */
 export default function AssistantSection() {
   const t = useT()
   const cfg = useAskCfg()
-  const set = useAskCfg.setState
   const go = useRoute((s) => s.go)
+  const me = useApp((s) => s.profileId ?? "")
+  const n = useChats((s) => s.list.filter((c) => c.profile === me).length)
+  const setSettings = useApp((s) => s.setSettings)
   const spot = useApp((s) => s.settings.layout === "spotlight")
   return (
     <div className="flex flex-col gap-4">
-      {!spot && <SectionCard><p>{t("settings.ask.layout")}</p></SectionCard>}
-      <SectionCard title={t("settings.ask.how")} description={t("settings.ask.how.desc")}>
-        <Field label={t("settings.ask.key")} hint={t("settings.ask.key.hint")} type="password" dir="ltr" autoComplete="off" value={cfg.key} onChange={(v) => set({ key: v.trim() })} />
-        <Field label={t("settings.ask.url")} hint={t("settings.ask.url.hint")} type="url" dir="ltr" autoComplete="off" value={cfg.tokenUrl} onChange={(v) => set({ tokenUrl: v.trim() })} />
-        <Field label={t("settings.ask.secret")} type="password" dir="ltr" autoComplete="off" value={cfg.secret} onChange={(v) => set({ secret: v.trim() })} />
-      </SectionCard>
+      {!spot && <SectionCard><Row label={t("settings.ask.layout")}><Pill onClick={() => setSettings({ layout: "spotlight" })}>{t("settings.ask.layout.go")}</Pill></Row></SectionCard>}
       <SectionCard>
-        <Row label={t("settings.ask.voice")} stack>
-          <Segmented label={t("settings.ask.voice")} value={cfg.voice} options={[{ value: "", label: t("settings.ask.voice.default") }, ...VOICES.map((v) => ({ value: v as string, label: v }))]} onChange={(voice) => set({ voice })} />
+        <Row icon={History} label={t("settings.ask.chats")} description={fmt.plural("settings.ask.chats.kept", n)}><Pill onClick={() => go("chats")}><History />{t("settings.open")}</Pill></Row>
+        <Row icon={KeyRound} color="#ff5436" label="Gemini Live" description={cfg.key ? t("settings.ask.how.key") : cfg.tokenUrl ? t("settings.ask.how.url", { url: cfg.tokenUrl }) : t("settings.ask.how.none")}>
+          <Pill onClick={voiceForm}><SlidersHorizontal />{t("settings.ask.setup")}</Pill>
         </Row>
-        {micSupported()
-          ? <ToggleRow label={t("settings.ask.mic")} description={t("settings.ask.mic.desc")} checked={cfg.mic} onChange={(mic) => set({ mic })} />
-          : <Row label={t("settings.ask.mic")} description={t("settings.ask.mic.tv")} />}
-        <Row label={t("settings.ask.chats")} description={t("settings.ask.chats.desc")}><Pill onClick={() => go("chats")}>{t("settings.ask.chats.open")}</Pill></Row>
       </SectionCard>
+      <McpCard />
     </div>
   )
 }

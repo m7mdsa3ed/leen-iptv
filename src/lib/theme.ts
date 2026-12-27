@@ -7,7 +7,7 @@ export type Theme = "system" | "dark" | "light"
 /** TVs have no light/dark preference, so "system" means dark there. */
 const resolve = (t: Theme, prefersDark: boolean) => t === "dark" || (t === "system" && (isTv || prefersDark))
 
-/** Keeps <html class="dark"> and the browser theme-color in sync with Settings > Appearance > Light / Dark. index.html does the pre-paint pass. */
+/** Keeps <html class="dark"> and the browser theme-color in sync with the Language and look page (`#/settings/appearance`). index.html does the pre-paint pass. */
 export function useTheme() {
   const theme = useApp((s) => s.settings.theme)
   const color = useApp((s) => s.settings.colorTheme) ?? "default"

@@ -39,7 +39,7 @@ export function duration(l: Lang, sec: number): string {
 
 export const fmtDecimal = (l: Lang, n: number, digits = 1) => new Intl.NumberFormat(LOCALE[l], { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n)
 /** Search key: lowercase, no Arabic diacritics/tatweel, alef/yeh/heh variants folded. */
-export const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u064B-\u0652\u0670\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+export const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\p{M}\u0640]/gu, "").replace(/ى/g, "ي").replace(/ة/g, "ه")
 export const fmtNumber = (l: Lang, n: number) => numFmt(l).format(n)
 /** 29272 -> "29.3K" / "٢٩٫٣ ألف" (compact notation, Chrome 77+). Small numbers stay as they are. */
 export const fmtCompact = (l: Lang, n: number) => new Intl.NumberFormat(LOCALE[l], { notation: "compact", maximumFractionDigits: 1 }).format(n)

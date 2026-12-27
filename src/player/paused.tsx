@@ -59,7 +59,7 @@ function VodPaused({ p }: { p: P }) {
 function Poster({ item }: { item: Item }) {
   return (
     <div className="pl-paused-art">
-      <Art item={item} variant="poster" className="w-full" />
+      <Art item={item} variant="poster" w={224} className="w-full" />
     </div>
   )
 }

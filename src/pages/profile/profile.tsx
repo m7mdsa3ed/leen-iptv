@@ -1,7 +1,6 @@
 import { useRef, useState } from "react"
-import { ConfirmButton, Pill, Row, SectionCard, Field } from "../controls"
+import { ConfirmButton, Pill, Row, SectionCard, Field } from "@/settings/controls"
 import { askPin } from "@/components/tv/ui"
-import { useRoute } from "@/lib/nav"
 import { useT } from "@/lib/i18n"
 import { isTv } from "@/lib/device"
 import { useApp, useProfile } from "@/lib/store"
@@ -9,11 +8,11 @@ import { photoFromFile } from "@/lib/photo"
 import { Avatar } from "@/components/gtv"
 import { logError } from "@/lib/errlog"
 
-export default function ProfilesSection() {
+/** The photo, the PIN and the deletion of the profile last used here (the Who's watching page). */
+export default function ProfileCard({ close }: { close: () => void }) {
   const t = useT()
   const p = useProfile()
   const { updateProfile, removeProfile, profiles } = useApp()
-  const reset = useRoute((s) => s.reset)
   const [pin, setPin] = useState("")
   const file = useRef<HTMLInputElement>(null)
   if (!p) return null
@@ -30,10 +29,9 @@ export default function ProfilesSection() {
           <Pill onClick={() => file.current?.click()}>{t("settings.profiles.photo.change")}</Pill>
           {p.photo && <Pill onClick={() => updateProfile(p.id, { photo: undefined })}>{t("settings.profiles.photo.remove")}</Pill>}
         </Row>
-        <Row label={t("settings.profiles.switch")}><Pill onClick={() => reset("profiles")}>{t("settings.profiles.switch")}</Pill></Row>
         {profiles.length > 1 && (
           <Row label={t("settings.profiles.delete")} description={t("settings.profiles.delete.desc")}>
-            <ConfirmButton onConfirm={async () => { if (p.pin && !(await askPin(p.pin))) return; removeProfile(p.id); reset("profiles") }}>{t("settings.profiles.delete")}</ConfirmButton>
+            <ConfirmButton onConfirm={async () => { if (p.pin && !(await askPin(p.pin))) return; removeProfile(p.id); close() }}>{t("settings.profiles.delete")}</ConfirmButton>
           </Row>
         )}
       </SectionCard>

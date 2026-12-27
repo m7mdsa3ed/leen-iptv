@@ -1,7 +1,7 @@
 /* ================= Spotlight layout (src/layouts/spotlight) =================
    One idea taken from every big TV app: the top of the screen is whatever you are looking at.
    - Google TV / Apple TV: the Home backdrop follows the focused card (ambient art behind the whole page, it stays while rows scroll).
-   - One flat bar of words on the page, the open one marked by the wordmark's own red crossbar.
+   - One flat bar of words on the page, the open one marked by a short bar in the wordmark's red.
    - Netflix: a Top 10 row with big outlined rank numerals.  Disney+: categories as hub tiles (one row of doors, not a rail per genre).
    - Live = channel surfing with a tuned preview beside the list (cable guide feel).
    Look: "night petrol" (deep blue-green ink, warm ivory text) / "daylight" (warm paper, ink), ONE signal-red accent from the brand;
@@ -52,7 +52,7 @@ html[data-layout=spotlight], html[data-layout=spotlight] .dark {
 html[data-layout=spotlight][data-mode] { --rail-w: 0px; } /* no side rail (beats the touch-tablet rail width) */
 html[data-layout=spotlight]:not([data-mode=mobile]) { --gx: max(3.6rem, var(--safe-l), var(--safe-r)); }
 @media (max-width: 1100px) { html[data-layout=spotlight]:not([data-mode=mobile]) { --gx: max(2rem, var(--safe-l), var(--safe-r)); } }
-html[data-layout=spotlight][data-mode=mobile] { --bar-h: 3.5rem; --fade: .75rem; --pill-h: 3.75rem; --nav-b: 0px; --nav-h: calc(var(--pill-h) + var(--safe-b)); }
+html[data-layout=spotlight][data-mode=mobile] { --bar-h: 3.5rem; --fade: .75rem; --pill-h: 3.75rem; --nav-b: max(.75rem, calc(var(--safe-b) * .6 + .35rem)); --nav-h: calc(var(--pill-h) + var(--nav-b)); } /* the floating bar: --pill-h tall, --nav-b above the screen's edge */
 @media (max-height: 500px) { html[data-layout=spotlight][data-mode=mobile] { --pill-h: 2.75rem; } }
 
 /* ---------- type and shape, every page of the layout ---------- */
@@ -74,7 +74,7 @@ html[data-mode=tv] .sp-shell, html:not(.dark) .sp-shell { background: radial-gra
 html[data-mode=tv] .sp-glass { background: var(--surface); }
 
 /* ---------- Bar (desktop, tablet, TV) ----------
-   One flat line on the page (the TV app's screens/header.rs): no capsules. The open tab is told by the wordmark's own crossbar, a short red bar that glides under it. */
+   One flat line on the page (the TV app's screens/header.rs): no capsules. The open tab is told by a short bar in the wordmark's red that glides under it. */
 .sp-bar { gap: 0; }
 /* a shade over the page's art; once the page has moved under the bar it blurs away there */
 .sp-bar::before { background: linear-gradient(to bottom, var(--background) 0, var(--fade-mid) 45%, var(--fade-to)); }
@@ -111,9 +111,10 @@ html[data-mode=tv][data-layout=spotlight] [data-status-panel] > div { background
 .sp-appbar .sp-item > svg { width: 1rem; height: 1rem; }
 .sp-appbar .sp-item-icon { width: 2.25rem; padding: 0; }
 .sp-appbar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.25rem; font-weight: 700; }
-.sp-tabbar { position: absolute; z-index: 29; /* under the bar (30): a status panel the app bar opens must cover it */ inset-inline: 0; bottom: 0; height: var(--nav-h); display: flex; padding-bottom: var(--safe-b); padding-inline: max(.25rem, var(--safe-l)) max(.25rem, var(--safe-r)); border-top: 1px solid var(--edge); background: var(--float-bg); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); box-shadow: 0 -.5rem 2rem -.5rem var(--shade-1); }
-.sp-tabbar-item { position: relative; display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding-inline: .125rem; font-size: 11px; font-weight: 500; color: var(--muted-foreground); transition: color var(--dur-fast) var(--ease); }
-.sp-tabbar-item svg { width: 1.375rem; height: 1.375rem; transition: transform var(--dur-fast) var(--ease); }
+/* a capsule of glass over the page, clear of the screen's edges; the page scrolls on under and round it. A lighter pill slides to the open tab. */
+.sp-tabbar { --glide-cur: var(--fg-14); position: absolute; z-index: 29; /* under the bar (30): a status panel the app bar opens must cover it */ inset-inline: max(1rem, var(--safe-l), var(--safe-r)); bottom: var(--nav-b); height: var(--pill-h); max-width: 30rem; margin-inline: auto; display: flex; padding: .3rem; border: 1px solid var(--edge); border-radius: 9999px; background: var(--float-bg); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: var(--lift-2); }
+.sp-tabbar-item { position: relative; display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; padding-inline: .125rem; border-radius: 9999px; font-size: 11px; font-weight: 500; line-height: 1.2; color: var(--fg-70); transition: color var(--dur-fast) var(--ease); }
+.sp-tabbar-item svg { width: 1.3rem; height: 1.3rem; transition: transform var(--dur-fast) var(--ease); }
 .sp-tabbar-item[aria-current=page] { color: var(--foreground); font-weight: 600; }
 .sp-tabbar-item[aria-current=page] svg { color: var(--accent-blue); }
 .sp-tabbar-item:active svg { transform: scale(.9); }
@@ -224,6 +225,9 @@ html[data-mode=mobile] .sp-count { font-size: .8125rem; }
 .sp-head-act[aria-expanded=true] { background: var(--fg-14); }
 .sp-cat:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; color: var(--foreground); }
 @media (hover: hover) { .sp-cat:hover { color: var(--foreground); } :is(.sp-cat-all, .sp-head-act):hover { background: var(--fg-14); } }
+.sp-src > bdi { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-mode=mobile] .sp-src-any > :is(bdi, svg:last-child) { display: none; }
+html[data-mode=mobile] .sp-src > bdi { max-width: 7rem; }
 html[data-mode=mobile] .sp-cats { gap: .5rem; padding-bottom: .75rem; }
 html[data-mode=mobile] .sp-cat { height: 2.75rem; padding-inline: .9rem; }
 
@@ -252,12 +256,18 @@ html[data-mode=mobile] .sp-door { min-height: 3.5rem; padding-inline: .8rem; }
 .sp-hold { position: absolute; display: flex; width: 21rem; max-width: calc(100vw - 2.5rem); max-height: calc(100vh - 2.5rem); flex-direction: column; overflow-y: auto; padding: .6rem; border-radius: 1.3rem; }
 .sp-hold-head { padding: .5rem .8rem .8rem; margin-bottom: .4rem; border-bottom: 1px solid var(--fg-10); }
 .sp-hold-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; font-weight: 600; }
+.sp-hold[data-about] { width: 27rem; }
+.sp-hold[data-about] .sp-hold-title { white-space: normal; }
+.sp-hold-facts { display: flex; flex-wrap: wrap; gap: .15rem .9rem; margin-top: .7rem; font-size: .9rem; font-weight: 500; color: var(--fg-80); }
+.sp-hold-plot { max-height: 13.5rem; overflow-y: auto; margin-top: .6rem; font-size: .95rem; line-height: 1.5; color: var(--fg-80); }
+.sp-hold-people { margin-top: .5rem; font-size: .85rem; line-height: 1.4; }
+.sp-hold-people > span { color: var(--muted-foreground); }
 .sp-hold-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .15rem; font-size: .85rem; color: var(--muted-foreground); }
 .sp-hold-list { --glide-r: .9rem; display: flex; flex: none; flex-direction: column; }
 .sp-hold-row { display: flex; flex: none; min-height: 2.8rem; align-items: center; gap: .8rem; padding: 0 .9rem; border-radius: .9rem; text-align: start; font-size: 1rem; font-weight: 500; }
 .sp-hold-row > svg { flex: none; width: 1.1rem; height: 1.1rem; }
 .sp-hold-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-html[data-mode=mobile] .sp-hold { inset: auto 0 0; width: auto; max-width: none; max-height: 85vh; border-radius: 1.5rem 1.5rem 0 0; padding-bottom: calc(.6rem + var(--safe-b)); }
+html[data-mode=mobile] .sp-hold { inset: auto 0 0; width: auto !important; max-width: none; max-height: 85vh; border-radius: 1.5rem 1.5rem 0 0; padding-bottom: calc(.6rem + var(--safe-b)); }
 html[data-mode=mobile] .sp-hold-row { min-height: 3.25rem; }
 [data-hold] { -webkit-touch-callout: none; }
 html[data-mode=mobile] [data-hold] { -webkit-user-select: none; user-select: none; }

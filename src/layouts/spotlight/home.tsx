@@ -14,7 +14,11 @@ import { useRoute } from "@/lib/nav"
 import { wantMeta } from "@/lib/meta/queue"
 import { openItemMenu } from "@/components/tv/card-menu"
 import { useProgramme } from "@/player/programme"
+import { fullArt } from "@/lib/art"
+import { mmss } from "@/player/util"
 import { useHomeData, type HeroPick, type HomeRail } from "../home-data"
+import { useActiveFilter } from "../hooks/use-source-filter"
+import { useUpNext, type UpNext } from "../hooks/use-up-next"
 import { useLeft } from "../common/parts"
 import { facts, useLayers } from "../common/stage"
 
@@ -102,9 +106,10 @@ function OnNow({ item }: { item: Item }) {
 /**
  * The spotlight: the top of Home is whatever you are looking at. At rest it cycles the featured picks (dots under it); once a card below is
  * focused (D-pad / keyboard) or hovered (mouse), the backdrop and the copy follow that card, and Play / More info / Watchlist act on it.
+ * A started show plays on from here: the button names the episode and the time in it.
  * The artwork layer sits behind the whole Home (it stays while the rows scroll over it). Phones: the picks only, swipe or tap a dot.
  */
-function Spotlight({ picks, watch, info, isFav, toggleFav }: { picks: HeroPick[]; watch: (i: Item) => void; info: (i: Item) => void; isFav: (i: Item) => boolean; toggleFav: (i: Item) => void }) {
+function Spotlight({ picks, watch, info, isFav, toggleFav }: { picks: HeroPick[]; watch: (i: Item, next?: UpNext | null) => void; info: (i: Item) => void; isFav: (i: Item) => boolean; toggleFav: (i: Item) => void }) {
   const t = useT()
   const { progress } = usePData()
   const byId = useCatalog((s) => s.byId)
@@ -119,7 +124,7 @@ function Spotlight({ picks, watch, info, isFav, toggleFav }: { picks: HeroPick[]
   const setCur = (i: number) => { useSpot.setState({ id: undefined }); setCurId(picks[i]?.item.id) }
   const item = pinned ?? picks[idx]?.item
   const live = item?.kind === "live"
-  const art = item && !live ? item.backdrop ?? item.logo : undefined
+  const art = item && !live ? fullArt(item.backdrop) ?? item.logo : undefined
   const layers = useLayers(art, `${item?.id ?? ""}|${item?.backdrop ? 0 : 1}`)
 
   useEffect(() => {
@@ -130,17 +135,26 @@ function Spotlight({ picks, watch, info, isFav, toggleFav }: { picks: HeroPick[]
     }, ROTATE)
     return () => clearTimeout(id)
   }, [idx, hold, n, picks, pinned])
-  useEffect(() => { const nb = picks[(idx + 1) % n]?.item.backdrop; if (nb && n > 1) new Image().src = nb }, [idx, n, picks])
+  useEffect(() => { const nb = fullArt(picks[(idx + 1) % n]?.item.backdrop); if (nb && n > 1) new Image().src = nb }, [idx, n, picks])
+
+  const up = useUpNext(item)
 
   if (!item) return null
-  const p = progress[item.id]
+  const own = progress[item.id], started = !live && resumable(own)
+  const p = up ? progress[up.ep.item.id] : own // a show: its episode's
   const resume = resumable(p) && !p.next
   const fav = isFav(item)
   const f = facts(item)
-  const kicker = pinned
-    ? live ? t("gtv.home.liveNow") : resume ? t("common.continueWatching") : t(item.kind === "series" ? "sp.kind.series" : "sp.kind.movie")
+  const kicker = started ? t("common.continueWatching") : pinned
+    ? live ? t("gtv.home.liveNow") : t(item.kind === "series" ? "sp.kind.series" : "sp.kind.movie")
     : picks[idx].kicker
-  const main = live ? t("gtv.home.watchLive") : resume ? t("gtv.home.resume") : item.kind === "series" ? t("gtv.home.episodes") : t("common.play")
+  const code = up && t("hooks.detail.code", { s: up.ep.season, e: up.ep.num })
+  const main = live ? t("gtv.home.watchLive")
+    : code ? t(resume ? "gtv.detail.resumeEp" : "gtv.detail.playEp", { code })
+    : up === null ? t(resume ? "gtv.home.resume" : "nav.menu.playNext")
+    : item.kind === "series" ? t("gtv.home.episodes")
+    : t(resume ? "gtv.home.resume" : "common.play")
+  const time = resume && (up || item.kind === "movie") ? mmss(p.pos) : ""
 
   return (
     <>
@@ -170,7 +184,7 @@ function Spotlight({ picks, watch, info, isFav, toggleFav }: { picks: HeroPick[]
           {item.plot && <p dir="auto" className="sp-plot">{item.plot}</p>}
         </div>
         <div data-nav-group className="sp-actions">
-          <Pill variant="primary" onClick={() => watch(item)} className="sp-play">{live ? <Tv /> : <Play className="fill-current" />}{main}</Pill>
+          <Pill variant="primary" onClick={() => watch(item, up)} className="sp-play">{live ? <Tv /> : <Play className="fill-current" />}<span className="truncate">{main}{time && <> · <bdi dir="ltr" className="tabular-nums">{time}</bdi></>}</span></Pill>
           {!live && <Pill onClick={() => info(item)} className="sp-ghost"><Info />{t("common.moreInfo")}</Pill>}
           <RoundButton label={t(fav ? "common.removeFav" : "common.addFav")} aria-pressed={fav} active={fav} onClick={() => toggleFav(item)} className="sp-round">
             <Star className={fav ? "fill-current text-accent-blue" : undefined} />
@@ -223,7 +237,7 @@ function Welcome() {
 
 type Block = { k: string; type: "rail"; r: HomeRail } | { k: string; type: "top"; items: Item[] } | { k: string; type: "hubs"; rails: HomeRail[] }
 
-/** Home's rows, in the user's order (Settings > Display): personal rails, the Top 10 of the newest titles just before Recently added, and every
+/** Home's rows, in the user's order (Settings > Navigation): personal rails, the Top 10 of the newest titles just before Recently added, and every
     category rail folded into ONE row of hub tiles where the first of them stood. */
 function useBlocks(rails: HomeRail[]): Block[] {
   const t = useT()
@@ -235,6 +249,7 @@ function useBlocks(rails: HomeRail[]): Block[] {
     for (const r of rails) {
       if (!OWN.includes(r.key)) { if (cats.length && !out.some((b) => b.type === "hubs")) out.push({ k: "hubs", type: "hubs", rails: cats }); continue }
       if (r.key === "added" && top.length >= 5) out.push({ k: "top", type: "top", items: top })
+      if (r.parts) { for (const x of r.parts) out.push({ k: x.key, type: "rail", r: { ...r, ...x } }); continue }
       if (r.key === "favs") {
         // the TV app's two rows: titles as posters, channels as logo tiles
         const vod = r.items.filter((i) => i.kind !== "live"), live = r.items.filter((i) => i.kind === "live")
@@ -254,7 +269,11 @@ export default function Home() {
   const left = useLeft()
   const flags = useCardFlags()
   const mode = useMode()
-  const ready = h.status === "ready"
+  const empty = !h.featured.length && !h.rails.some((r) => r.items.length)
+  const filter = useActiveFilter()
+  // the picked source has nothing yet while it is still coming: a skeleton, not the "nothing here" doors
+  const coming = useCatalog((c) => empty && filter.some((id) => !!c.sources[id]?.wait?.length))
+  const ready = h.status === "ready" && !coming
   const blocks = useBlocks(h.rails)
   const [all, setAll] = useState(false)
   useEffect(() => {
@@ -263,7 +282,6 @@ export default function Home() {
     return () => cancelAnimationFrame(id)
   }, [ready, all])
   const shown = all ? blocks : blocks.slice(0, FIRST_BLOCKS)
-  const empty = !h.featured.length && !h.rails.some((r) => r.items.length)
   useEffect(() => () => useSpot.setState({ id: undefined }), []) // a fresh Home starts on the featured picks
 
   // focus / hover on any card pins the spotlight to it, after a short settle so a run of D-pad presses does not swap the artwork per card passed
@@ -278,7 +296,7 @@ export default function Home() {
 
   return (
     <Shell page="home" title={h.sourceName ?? t("nav.home")}>
-      {h.status === "loading" && (
+      {(h.status === "loading" || coming) && (
         <div role="status" aria-label={h.msg} className="under-top under-bleed -ms-[var(--gs)] -me-[var(--gx)] overflow-hidden ps-[var(--gs)] pe-[var(--gx)]">
           <SkelSpot />
           <SkelRail variant="wide" n={6} />

@@ -39,15 +39,20 @@ useApp.subscribe((s, p) => {
   const done = Object.keys(u).filter((k) => s.settings.metaMatch?.[k])
   if (done.length) { for (const k of done) delete u[k]; setUnmatched(u) }
 })
-/** Look these titles up again (all when no keys): their cached "nothing found" is dropped and they rejoin the queue. */
-export async function retryUnmatched(keys = Object.keys(unmatched())) {
+/** Look these titles up again: their cached "nothing found" is dropped and they rejoin the queue. */
+export async function retryTitles(list: { key: string; item?: Item }[]) {
   const cfgs = normalizeCfg(useApp.getState().settings.meta)
   const u = { ...unmatched() }
-  const items = keys.map((k) => useCatalog.getState().byId.get(u[k])).filter((i): i is Item => !!i)
-  for (const k of keys) { delete u[k]; seen.delete(k) }
+  const items = list.map((x) => x.item).filter((i): i is Item => !!i)
+  for (const { key } of list) { delete u[key]; seen.delete(key) }
   setUnmatched(u)
   await forget(items.map((i) => titleLookupKey(i, cfgs)))
   for (const i of items) wantMeta(i)
+}
+/** `retryTitles` for titles of the activity panel (all when no keys). */
+export const retryUnmatched = (keys = Object.keys(unmatched())) => {
+  const u = unmatched(), { byId } = useCatalog.getState()
+  return retryTitles(keys.map((key) => ({ key, item: byId.get(u[key]) })))
 }
 let running = false
 const bump = () => useMetaQueue.setState((s) => ({ n: todo.size + now.length, bad: Object.keys(unmatched()).length, rev: s.rev + 1 })) // bad = titles waiting for a manual match
@@ -67,7 +72,7 @@ export function wantMeta(item: Item) {
   const m = st.settings.metaMatch?.[k]
   if (hasPoster(k) || (m && typeof m !== "string" && m.poster)) return
   const src = st.sources.find((s) => s.id === (item.srcId ?? item.id.split("|")[0]))
-  if (src?.type === "plex" || src?.type === "jellyfin") return
+  if (src?.type === "plex" || src?.type === "jellyfin" || src?.type === "stremio") return
   todo.set(k, item)
   if (!bumpQueued) { bumpQueued = true; queueMicrotask(() => { bumpQueued = false; bump() }) } // 300 cards mounting = one store update
   void run()

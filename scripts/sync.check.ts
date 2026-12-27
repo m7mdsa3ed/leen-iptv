@@ -161,3 +161,48 @@ console.log("merge summary ok")
 // duplicate sources: same account on the same server under two ids
 assert.equal(dupSources([{ id: "1", type: "xtream", server: "http://h/", user: "u" }, { id: "2", type: "xtream", server: "http://H", user: "u" }, { id: "3", type: "xtream", server: "http://h", user: "v" }] as never), 1)
 console.log("server pick + dupes ok")
+// a TV's MCP server: the phone's switch and the TV's address are separate entities, so neither undoes the other
+{
+  const dev = { name: "LG webOS TV", url: "http://192.168.1.8:47800/mcp" }
+  const tv = slice({ settings: { mcpAccess: { d1: { on: true, token: "t1" } }, mcpDevices: { d1: dev } } })
+  const stT = stamp({}, flatten(tv), 10)
+  const first = buildSnapshot(tv, stT, {}, 10)
+  const phone = applySnapshot(slice(), first)
+  assert.deepEqual(phone.slice.settings.mcpDevices, { d1: dev })
+  const off = { ...phone.slice, settings: { ...phone.slice.settings, mcpAccess: { d1: { on: false, token: "t1" } } } }
+  const fromPhone = buildSnapshot(off, stamp(phone.stamps, flatten(off), 20), {}, 20)
+  const moved = { ...tv, settings: { ...tv.settings, mcpDevices: { d1: { ...dev, url: "http://192.168.1.9:47800/mcp" } } } }
+  const fromTv = buildSnapshot(moved, stamp(stT, flatten(moved), 30), {}, 30)
+  const got = applySnapshot(moved, merge(fromTv, fromPhone)).slice.settings
+  assert.equal(got.mcpAccess!.d1.on, false)
+  assert.equal(got.mcpDevices!.d1.url, "http://192.168.1.9:47800/mcp")
+  assert.equal(applySnapshot(slice(), buildSnapshot(slice(), stamp({}, flatten(slice()), 1), {}, 1)).slice.settings.mcpAccess, undefined)
+  console.log("mcp sync ok")
+}
+// a Stremio source: under x/, out of the order, without the torrent server; a merge keeps its place and what is this device's
+{
+  const login = { authKey: "K1", email: "a@b.c", addons: ["https://a/manifest.json"] }
+  const st = { id: "st", type: "stremio", name: "Stremio", addons: [], login, torrentServer: "http://127.0.0.1:11470" }
+  const x = slice({ sources: [st as never, { id: "s1", name: "S" } as never] })
+  const ex = stamp({}, flatten(x), 10)
+  const snap = buildSnapshot(x, ex, {}, 10)
+  assert.ok(!("s/st" in snap.e) && !JSON.stringify(snap.e["x/st"].v).includes("torrentServer") && JSON.stringify(snap).includes("K1"))
+  assert.deepEqual(snap.e["c/sourceOrder"].v, ["s1"])
+  const back = applySnapshot(x, snap).slice
+  assert.deepEqual(back.sources.map((y) => y.id), ["st", "s1"])
+  assert.equal((back.sources[0] as never as typeof st).torrentServer, st.torrentServer)
+  // the account's addons read anew are no change; another key is
+  const read = (over: object) => flatten(slice({ sources: [{ ...st, login: { ...login, ...over } } as never] }))["x/st"].h
+  assert.equal(read({ addons: [] }), flatten(x)["x/st"].h)
+  assert.notEqual(read({ authKey: "K2" }), flatten(x)["x/st"].h)
+  // a new device gets it, after its own
+  const fresh = applySnapshot(slice({ sources: [{ id: "own", type: "m3u", name: "O" } as never] }), merge(snap, buildSnapshot(slice(), stamp({}, flatten(slice()), 5), {}, 5)))
+  assert.equal(fresh.slice.sources.at(-1)!.id, "st")
+  assert.equal(fresh.stamps["x/st"].t, 10)
+  // removed on one device: removed on the other
+  const gone = slice({ sources: [{ id: "s1", name: "S" } as never] })
+  const del = merge(snap, buildSnapshot(gone, stamp(ex, flatten(gone), 20), {}, 20))
+  assert.deepEqual(applySnapshot(x, del).slice.sources.map((y) => y.id), ["s1"])
+  assert.equal(mergeSummary(snap, del).sources, 1)
+  console.log("stremio sync ok")
+}

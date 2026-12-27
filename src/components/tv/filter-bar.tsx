@@ -5,9 +5,9 @@ import { catsOf } from "@/lib/merge-pure"
 import { TextInput } from "@/components/tv/text-input"
 import { ActionsMenu, type Act } from "@/components/tv/actions-menu"
 import { SourceMark } from "@/components/source/SourceMark"
-import { RATINGS, decadesOf, moreCount, type More, type Watch } from "@/lib/browse-pure"
+import { RATINGS, decadesOf, genreFacet, moreCount, ratingOf, type More, type Watch } from "@/lib/browse-pure"
 import { useMode } from "@/lib/device"
-import { fmt, useT } from "@/lib/i18n"
+import { fmt, fold, useT } from "@/lib/i18n"
 import { useApp } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { useCatalogView, useSourceFilter } from "@/layouts/hooks/use-source-filter"
@@ -32,20 +32,22 @@ function Opt({ on, onClick, children }: { on: boolean; onClick: () => void; chil
 
 /**
  * Browse filter dock: one framed toolbar (title search, Sort and Grid size menus, a Filters toggle with the number of active filters) that unfolds IN PLACE
- * into a filter tray (no dialog): one labelled row per facet (watch state, decade, rating, sources, categories), each a scrolling line of chips that
+ * into a filter tray (no dialog): one labelled row per facet (watch state, genre, decade, rating, sources, categories), each a scrolling line of chips that
  * apply at once. D-pad: Up/Down walk the rows, Left/Right the chips; phones: the label sits above its row. Under the dock: the match count (announced)
  * and a removable chip per active filter.
  * `shown` = titles in the grid while something narrows it (undefined = the untouched sample, no count).
  */
-export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggleCat, clearCats, label, shown }: {
+export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggleCat, clearCats, label, shown, barSources }: {
   kind: Exclude<Kind, "live">; q: string; setQ: (v: string) => void; sort: Sort; setSort: (s: Sort) => void; sorts: [Sort, string][]
   cats: string[]; toggleCat: (c: string) => void; clearCats: () => void; label: string; shown?: number
+  barSources?: boolean // the layout's bar picks the source: no row or chip for it here, and Clear leaves it
 }) {
   const t = useT()
   const mobile = useMode() === "mobile"
   const [open, setOpen] = useState(false)
   const [find, setFind] = useState("")
-  const { sources, filter, toggle: toggleSource, clear: clearSources, multi } = useSourceFilter()
+  const { sources, filter: picked, toggle: toggleSource, clear: clearSources, multi } = useSourceFilter()
+  const filter = barSources ? [] : picked
   const { byKind, groups } = useCatalogView()
   const nameOf = (id: string) => sources.find((s) => s.id === id)?.title ?? id
   const more = useApp((s) => s.moreFilter[kind])
@@ -54,7 +56,10 @@ export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggl
   const size = useApp((s) => s.settings.gridSize ?? s.settings.cardSize ?? "normal")
   const setSettings = useApp((s) => s.setSettings)
   const decades = useMemo(() => decadesOf(byKind[kind]), [byKind, kind])
-  const hasRating = useMemo(() => byKind[kind].some((i) => parseFloat(i.rating ?? "") > 0), [byKind, kind])
+  const hasRating = useMemo(() => byKind[kind].some((i) => ratingOf(i) > 0), [byKind, kind])
+  // genres: a pass over the whole kind, so only while the tray is open or one is picked
+  const genres = useMemo(() => (open || more.genre ? genreFacet(byKind[kind]) : []), [open, more.genre, byKind, kind])
+  const genreName = genres.find(([key]) => key === more.genre)?.[1] ?? more.genre ?? ""
   // titles per category: only while the tray is open (a pass over the whole kind)
   const counts = useMemo(() => {
     if (!open) return null
@@ -77,17 +82,18 @@ export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggl
     <Opt key="any" on={more[key] == null} onClick={() => set(key, undefined)}>{t("gtv.filters.any")}</Opt>,
     ...list.map(([v, l]) => <Opt key={String(v)} on={more[key] === v} onClick={() => set(key, more[key] === v ? undefined : v)}><bdi className="truncate">{l}</bdi></Opt>),
   ]
-  const needle = find.trim().toLowerCase()
-  const catList = needle ? groups[kind].filter((g) => g.toLowerCase().includes(needle)) : groups[kind]
+  const needle = fold(find.trim())
+  const catList = needle ? groups[kind].filter((g) => fold(g).includes(needle)) : groups[kind]
   const findField = groups[kind].length > 12 && (
     <TextInput data-nav type="search" dir="auto" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} placeholder={t("gtv.filters.search")} aria-label={t("gtv.filters.search")}
       className="h-10 w-full min-w-0 rounded-full text-sm focus-visible:ring-0 max-md:max-w-[12rem] [html[data-mode=mobile]_&]:text-[16px]" />
   )
   const rows: { key: string; name: string; extra?: ReactNode; body: ReactNode }[] = [
     { key: "watch", name: t("gtv.filters.watch"), body: single("watch", watch) },
+    ...(genres.length > 1 ? [{ key: "genre", name: t("gtv.filters.genre"), body: single("genre", genres) }] : []),
     ...(decades.length > 1 ? [{ key: "decade", name: t("gtv.filters.year"), body: single("decade", decades.map((d): [number, string] => [d, ml.decade(d)])) }] : []),
     ...(hasRating ? [{ key: "rating", name: t("gtv.filters.rating"), body: single("rating", RATINGS.map((r): [number, string] => [r, ml.rating(r)])) }] : []),
-    ...(multi ? [{ key: "sources", name: t("gtv.filters.sources"), body: sources.map((s) => (
+    ...(multi && !barSources ? [{ key: "sources", name: t("gtv.filters.sources"), body: sources.map((s) => (
       <Opt key={s.id} on={filter.includes(s.id)} onClick={() => toggleSource(s.id)}><SourceMark type={s.type} color={s.color} /><bdi className="truncate">{s.title}</bdi></Opt>
     )) }] : []),
     { key: "cats", name: t("gtv.filters.categories"), extra: findField, body: catList.length ? catList.map((c) => (
@@ -110,6 +116,7 @@ export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggl
     ...cats.map((c) => chip(`c:${c}`, <bdi className="min-w-0 truncate">{c}</bdi>, c, () => toggleCat(c))),
     ...(more.watch ? [chip("w", ml.watch(more.watch), ml.watch(more.watch), () => set("watch", undefined))] : []),
     ...(more.decade ? [chip("d", ml.decade(more.decade), ml.decade(more.decade), () => set("decade", undefined))] : []),
+    ...(more.genre ? [chip("g", genreName, genreName, () => set("genre", undefined))] : []),
     ...(more.rating ? [chip("r", ml.rating(more.rating), ml.rating(more.rating), () => set("rating", undefined))] : []),
   ]
   const trayId = `filters-${kind}`
@@ -173,7 +180,7 @@ export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggl
           <span role="status" aria-live="polite" className="me-1 shrink-0 text-sm font-medium tabular-nums text-muted-foreground">{shown != null ? fmt.plural("gtv.category.count", shown) : ""}</span>
           {chips}
           {chips.length > 0 && (
-            <button data-nav data-pill onClick={() => { clearSources(); clearCats(); setMore(kind, {}); setQ("") }}
+            <button data-nav data-pill onClick={() => { if (!barSources) clearSources(); clearCats(); setMore(kind, {}); setQ("") }}
               className="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-base font-medium text-accent-blue underline-offset-4 hover:underline">
               {t("gtv.filters.clear")}
             </button>

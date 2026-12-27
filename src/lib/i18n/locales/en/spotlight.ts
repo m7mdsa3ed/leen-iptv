@@ -10,6 +10,8 @@ const d: Dict = {
   "sp.bar.addSource": "Add source",
   "sp.cats.all": "Categories",
   "sp.cats.count": { one: "{n} category", other: "{n} categories" },
+  "sp.cats.allSources": "All sources",
+  "sp.cats.sources": { one: "{n} source", other: "{n} sources" },
   "sp.kind.movie": "Movie",
   "sp.kind.series": "Series",
   "sp.live.channel": "Channel {n}",
@@ -21,9 +23,14 @@ const d: Dict = {
   "sp.detail.extras": "Extras",
   "sp.detail.details": "Details",
   "sp.detail.favorite": "Favorite",
+  "sp.detail.view": "Show episodes as",
+  "sp.detail.viewList": "List",
+  "sp.detail.viewRow": "Row",
+  "sp.detail.viewGrid": "Grid",
   "sp.profiles.kicker": "Leen TV",
   "sp.genre.kicker": "Genre",
   "sp.person.kicker": "Cast & crew",
   "sp.count.titles": { one: "{n} title", other: "{n} titles" },
+  "sp.settings.signIn": "Sign in to sync your sources",
 }
 export default d

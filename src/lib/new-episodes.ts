@@ -6,6 +6,7 @@ import { notify, notifyOn } from "@/lib/notify"
 import { seriesInfo } from "@/lib/xtream"
 import { plexDetail } from "@/lib/plex"
 import { jellyfinDetail } from "@/lib/jellyfin"
+import { stremioDetail } from "@/lib/stremio"
 import { usePlayerHost } from "@/player/host"
 import { fmt, t } from "@/lib/i18n"
 import type { Episode, Item, Source } from "@/lib/types"
@@ -26,6 +27,7 @@ const save = (now: number) => {
 export const episodesOf = (src: Source, proxy: string, item: Item): Promise<Episode[]> =>
   src.type === "plex" ? plexDetail(src, proxy, item).then((r) => r.episodes)
   : src.type === "jellyfin" ? jellyfinDetail(src, proxy, item).then((r) => r.episodes)
+  : src.type === "stremio" ? stremioDetail(src, item).then((r) => r.episodes)
   : src.type === "xtream" && item.sid ? seriesInfo(src, proxy, item).then((r) => r.episodes)
   : Promise.resolve([]) // M3U has no episode lists
 

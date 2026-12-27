@@ -12,7 +12,7 @@ import { Leaves } from "@/components/tv/leaves"
 
 type El = HTMLInputElement | HTMLTextAreaElement
 /** Built-in on-screen keyboard (English + Arabic) for D-pad text entry. Opens on OK / click in a text field when enabled
-    (Settings > Display > On-screen keyboard: auto = TV only); the field keeps focus ownership, the keys write into it. */
+    (`settings.keyboard`, on the Language and look page: auto = TV only); the field keeps focus ownership, the keys write into it. */
 export const useKbd = create<{ el: El | null }>(() => ({ el: null }))
 export const closeKeyboard = () => {
   const el = useKbd.getState().el

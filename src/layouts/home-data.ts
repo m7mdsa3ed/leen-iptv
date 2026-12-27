@@ -13,6 +13,8 @@ import { useSources } from "@/lib/sources"
 import { isTv } from "@/lib/device"
 import { inSource, useActiveFilter, useCatalogView } from "./hooks/use-source-filter"
 import { useStable } from "./hooks/use-category"
+import type { UpNext } from "./hooks/use-up-next"
+import { playNext } from "@/lib/play-next"
 
 // Home is the heaviest screen: every card that mounts paints its artwork and queues a metadata lookup, and the D-pad measures every rail.
 // TV trims each row and the rails on it; desktop keeps the full rows.
@@ -22,7 +24,7 @@ const GENRE_RAILS = isTv ? 2 : 6 // genre rails per kind (movies, series); 0 = n
 const FEATURED = isTv ? 5 : 6 // stage picks (only the shown one paints its full backdrop; the others are thumbnails)
 const PICK_TRIES = 80 // day-stable picks tried for one with a backdrop before taking any
 
-/** Home rows the user can reorder / hide (Settings > Display). A rail key maps to one of these. */
+/** Home rows the user can reorder / hide (Settings > Navigation). A rail key maps to one of these. */
 export const HOME_ROWS = ["cont", "favs", "live", "added", "movies", "series"] as const
 const OWN_ROWS = ["cont", "favs", "live", "added"]
 export const homeRowOf = (key: string) => (OWN_ROWS.includes(key) ? key : key.startsWith("movie") ? "movies" : "series")
@@ -49,6 +51,8 @@ export type HomeRail = {
   /** card shape to draw (defaults to kind): personal rails with movies/shows use posters like every other VOD rail, channels stay wide */
   card?: "wide" | "poster"
   items: Item[]
+  /** Continue watching as two rows, movies and shows, for a layout that draws them apart */
+  parts?: { key: string; title: string; items: Item[] }[]
   /** progress percent for an item (Continue watching only) */
   pct?: (i: Item) => number | undefined
   /** secondary line (live: current programme) */
@@ -78,7 +82,8 @@ function useExpiryWarning(sources: Source[], proxy: string) {
 }
 
 /** The actions a title offers wherever a layout shows one outside its Detail page (a stage, a side pane): Play / More info / Watchlist.
-    watch = a movie plays at once (the player resumes saved progress), a show opens its page (episode pick), live zaps within `queue`. */
+    watch = a movie plays at once (the player resumes saved progress), a show opens its page (episode pick), live zaps within `queue`.
+    A stage that shows the episode a show goes on with (useUpNext) passes it: that episode plays, or is looked up first while it is still null. */
 export function useTitleActions(queue?: Item[]) {
   const profile = useProfile()
   const go = useRoute((s) => s.go)
@@ -87,11 +92,12 @@ export function useTitleActions(queue?: Item[]) {
   const toggleFav = useApp((s) => s.toggleFav)
   const favSet = useMemo(() => new Set(favIds), [favIds])
   return {
-    watch: useStable(async (i: Item) => {
-      if (i.kind !== "movie") return openItem(i, queue)
+    watch: useStable(async (i: Item, next?: UpNext | null) => {
+      if (i.kind !== "movie" && next === undefined) return openItem(i, queue)
       const p = profile
       if (p?.pin && p.locked.includes(`${i.kind}|${i.group}`) && !(await askPin(p.pin))) return
-      go("player", { queue: [i], index: 0 })
+      if (next === null) playNext(i)
+      else go("player", next ? { queue: next.queue, index: next.index } : { queue: [i], index: 0 })
     }),
     info: useStable((i: Item) => openItem(i)),
     toggleFav: useCallback((i: Item) => toggleFav(i.id), [toggleFav]),
@@ -136,10 +142,11 @@ export function useHomeData() {
   const added = useMemo(() => newest([byKind.movie, byKind.series], CAP), [byKind])
 
   const data = useMemo(() => {
-    const get = (ids: string[]) => ids.map((i) => byId.get(i)).filter((x) => x && inSource(x, filter)).slice(0, CAP) as Item[]
+    const all = (ids: string[]) => ids.map((i) => byId.get(i)).filter((x) => x && inSource(x, filter)) as Item[]
+    const get = (ids: string[]) => all(ids).slice(0, CAP)
     const p = Object.entries(progress).filter(([, v]) => resumable(v)).sort((a, b) => b[1].t - a[1].t).map(([k]) => k)
     // the play queue keeps full length: it is not painted, it is the zapping list the player gets
-    const cont = get(p), favs = get(favIds), live = byKind.live.slice(0, Math.max(CAP, LIVE))
+    const begun = all(p), cont = begun.slice(0, CAP), favs = get(favIds), live = byKind.live.slice(0, Math.max(CAP, LIVE))
     const channels = (recents.map((i) => byId.get(i)).filter((x) => x?.kind === "live" && inSource(x, filter)) as Item[]).slice(0, CAP)
     // stage: last continue-watching, a favorite, the newest titles, then day-stable VOD picks; titles with a backdrop first (the stage is one big artwork)
     const mv = byKind.movie, nv = mv.length + byKind.series.length
@@ -156,7 +163,9 @@ export function useHomeData() {
     const pct = (i: Item) => { const p = progress[i.id]; return p && !p.next ? (p.pos / p.dur) * 100 : undefined }
     const rails: HomeRail[] = []
     const card = (l: Item[]) => (l.some((i) => i.kind !== "live") ? "poster" : "wide") as "wide" | "poster"
-    if (cont.length) rails.push({ key: "cont", title: t("common.continueWatching"), kind: "wide", items: cont, pct }) // wide: the backdrop + time left reads as "pick up here"
+    const part = (key: string, title: string, show: boolean) => ({ key, title, items: begun.filter((i) => (i.kind === "series") === show).slice(0, CAP) })
+    const parts = [part("contMovies", t("common.continueMovies"), false), part("contShows", t("common.continueShows"), true)].filter((x) => x.items.length)
+    if (cont.length) rails.push({ key: "cont", title: t("common.continueWatching"), kind: "wide", items: cont, parts, pct }) // wide: the backdrop + time left reads as "pick up here"
     if (favs.length) rails.push({ key: "favs", title: t("gtv.home.watchlist"), kind: "wide", card: card(favs), items: favs })
     if (channels.length) rails.push({ key: "live", title: t("gtv.home.recentChannels"), kind: "wide", items: channels, seeAll: () => go("live") })
     if (added.length) rails.push({ key: "added", title: t("gtv.home.recentlyAdded"), kind: "poster", items: added })

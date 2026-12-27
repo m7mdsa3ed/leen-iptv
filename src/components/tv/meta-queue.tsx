@@ -67,7 +67,7 @@ function Panel({ close }: { close: () => void }) {
   const match = (i: Item) => { close(); if (hasTmdb) openMatch(i); else void open(i) }
   const row = (i: Item, status: ReactNode, key = i.id, onClick = pick) => (
     <button key={key} data-nav data-pill onClick={() => onClick(i)} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-start hover:bg-[var(--fg-10)]">
-      <Art item={i} className="w-8 shrink-0 rounded-md text-[10px]" />
+      <Art item={i} w={32} className="w-8 shrink-0 rounded-md text-[10px]" />
       <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-base">{i.name}</span>{i.year && <span className="block text-xs text-muted-foreground">{fmt.digits(i.year)}</span>}</span>
       {status}
     </button>

@@ -1,13 +1,10 @@
-import { LAYOUTS_META } from "@/lib/layouts"
 import { useEffect, useState } from "react"
-import { LeenWordmark } from "@/components/gtv"
-import { Pill, Row, SectionCard } from "../controls"
+import { CircleCheck, CirclePlay, CircleX, Clock, HardDrive, Info, Monitor, RefreshCw } from "lucide-react"
+import { Group, Pill, Row } from "../controls"
 import pkg from "../../../package.json"
 import { useCatalog } from "@/lib/catalog"
 import { useMode } from "@/lib/device"
 import { fmt, t, useT } from "@/lib/i18n"
-import { useApp } from "@/lib/store"
-import { useRoute } from "@/lib/nav"
 import { useSources } from "@/lib/sources"
 import { usePlaybackPresence, useSync } from "@/lib/sync"
 
@@ -20,45 +17,40 @@ const ua = () => {
 export default function AboutSection() {
   const t = useT()
   const mode = useMode()
-  const layout = useApp((s) => s.settings.layout)
   const sources = useSources()
   const stat = useCatalog((s) => s.sources)
   const sync = useSync()
   const presence = usePlaybackPresence()
-  const go = useRoute((s) => s.go)
   const [store, setStore] = useState("")
   useEffect(() => {
     void navigator.storage?.estimate?.().then((e) => e.usage != null && setStore(e.quota ? t("settings.about.storageOf", { used: mb(e.usage), total: mb(e.quota) }) : mb(e.usage))).catch(() => {})
   }, [])
+  const checking = sources.some((s) => stat[s.id]?.status === "loading")
   return (
     <div className="flex flex-col gap-4">
-      <SectionCard>
-        <div className="flex flex-col gap-2"><LeenWordmark className="h-10 text-foreground" /><div><div className="text-sm text-muted-foreground">{t("settings.about.version", { v: pkg.version })}</div></div></div>
-      </SectionCard>
-      <SectionCard title={t("settings.about.device")}>
-        <Row label={t("settings.about.screenMode")}>{t(`settings.mode.${mode}`)}</Row>
-        <Row label={t("settings.about.layout")}>{LAYOUTS_META.find((l) => l.id === layout)?.name ?? layout}</Row>
-        <Row label={t("settings.about.browser")} description={<span dir="ltr" className="inline-block">{ua()}</span>} />
-        {store && <Row label={t("settings.about.storage")}>{store}</Row>}
-      </SectionCard>
-      {sync.session && <SectionCard title={t("settings.about.activeDevices")} description={presence.error ?? t("settings.about.activeDevices.desc")}>
-        {presence.devices.length ? presence.devices.map((device) => (
-          <Row key={`${device.device_id}:${device.item_id}`} label={`${device.device_name} - ${device.item_name}`} description={`${device.profile_name} - ${t(`sync.presence.${device.status}`)}${device.duration > 0 ? ` · ${fmt.duration(device.position)} / ${fmt.duration(device.duration)}` : ""}`} />
-        )) : <p className="text-sm text-muted-foreground">{t("settings.about.activeDevices.none")}</p>}
-      </SectionCard>}
-      <SectionCard title={t("settings.about.health")} description={t("settings.about.health.desc")}>
+      <Group title={t("settings.about.health")}>
         {sources.map((s) => {
           const st = stat[s.id]
-          return (
-            <Row key={s.id} label={<bdi>{s.name}</bdi>} description={st?.status === "error" ? st.msg : st?.status === "ready" ? t("settings.about.ok", { items: fmt.plural("settings.sources.items", st.count) }) : st?.status === "loading" ? t("settings.about.checking") : t("settings.about.notLoaded")}>
-              <Pill disabled={st?.status === "loading"} onClick={() => void useCatalog.getState().retry(s.id)}>{t("settings.about.check")}</Pill>
-            </Row>
-          )
+          const bad = st?.status === "error"
+          return <Row key={s.id} icon={bad ? CircleX : st?.status === "ready" ? CircleCheck : Clock} tone={bad ? "bad" : st?.status === "ready" ? "ok" : "plain"} label={<bdi>{s.name}</bdi>} description={bad ? st.msg : st?.status === "ready" ? t("settings.about.ok") : st?.status === "loading" ? t("settings.about.checking") : t("settings.about.notLoaded")} bad={bad} />
         })}
-        {!sources.length && <div className="text-sm text-muted-foreground">{t("settings.about.noSources")}</div>}
-      </SectionCard>
-      <SectionCard><Row label={t("diag.title")} description={t("diag.entry.desc")}><Pill onClick={() => go("diagnostics")}>{t("diag.entry")}</Pill></Row></SectionCard>
-      <SectionCard><Row label={t("settings.about.reloadRow")}><Pill onClick={() => location.reload()}>{t("settings.about.reload")}</Pill></Row></SectionCard>
+        <Row icon={RefreshCw} tone="plain" label={t("settings.about.check")} description={t(sources.length ? "settings.about.health.desc" : "settings.about.noSources")}>
+          <Pill disabled={checking || !sources.length} onClick={() => { for (const s of sources) void useCatalog.getState().retry(s.id) }}><RefreshCw />{t("settings.about.checkGo")}</Pill>
+        </Row>
+      </Group>
+      <Group title={t("settings.about.device")}>
+        <Row icon={Info} tone="plain" label={t("settings.about.versionRow")} description={`Leen TV ${pkg.version}`} />
+        <Row icon={Monitor} tone="plain" label={t("settings.about.deviceRow")} description={<span dir="ltr" className="inline-block">{ua()} ({t(`settings.mode.${mode}`)})</span>} />
+        {store && <Row icon={HardDrive} tone="plain" label={t("settings.about.storage")} description={store} />}
+      </Group>
+      {sync.session && (
+        <Group title={t("settings.about.playing")}>
+          {presence.devices.map((d) => (
+            <Row key={`${d.device_id}:${d.item_id}`} icon={CirclePlay} label={`${d.device_name}: ${d.item_name}`} description={[d.profile_name, t(`sync.presence.${d.status}`), d.duration > 0 && `${fmt.duration(d.position)} / ${fmt.duration(d.duration)}`].filter(Boolean).join("  ·  ")} />
+          ))}
+          {!presence.devices.length && <Row icon={Monitor} tone="plain" label={t(presence.error ? "settings.about.playing.unknown" : presence.seen ? "settings.about.playing.none" : "settings.about.playing.asking")} description={presence.error ?? t(presence.seen ? "settings.about.playing.none.desc" : "settings.about.playing.asking.desc")} />}
+        </Group>
+      )}
     </div>
   )
 }

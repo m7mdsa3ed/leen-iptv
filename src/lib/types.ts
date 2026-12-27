@@ -36,6 +36,7 @@ export interface Item {
   imdb?: string // same, IMDb id (tt...)
   srcName?: string // the source's own name, kept when a manual metadata match renamed the item (match keys are built from it)
   stream?: import("./meta/facts-pure").StreamFacts // episode file facts when the source returns them with series data
+  unlisted?: boolean // Stremio: resolves by id (favorites, history, continue) but is on no list
 }
 
 /** One title's watch state on a Plex/Jellyfin server: pos = dur means watched (like markSeen), t = last watched (ms), series = the episode's series item id. */
@@ -47,8 +48,12 @@ export type MetaMatch = string | { id: string; title?: string; year?: string; po
 export interface Source {
   id: string
   name: string
-  type: "m3u" | "xtream" | "plex" | "jellyfin"
+  type: "m3u" | "xtream" | "plex" | "jellyfin" | "stream" | "stremio" // stream = one link, one channel (the TV app's "IPTV stream")
+  addons?: string[] // Stremio: manifest addresses added by hand (they can hold their owner's keys)
+  login?: { authKey: string; email: string; addons: string[] } // Stremio account: its key, and its addons as last read
+  torrentServer?: string // Stremio: a server torrents play through (an address on this device's network, never synced)
   url?: string
+  epgUrl?: string // M3U: the TV guide link typed beside the playlist; the TV app reads it, the web has no playlist guide
   server?: string
   user?: string
   pass?: string

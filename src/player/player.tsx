@@ -12,6 +12,7 @@ import { GestureOsd, HelpSheet, LockOverlay, SkipButton } from "./overlays"
 import { playerApi } from "./host"
 import { Panel } from "./panel"
 import { FITS, prefs } from "./prefs"
+import { Streams } from "./streams"
 import { Subtitles } from "./subtitles"
 import { useGestures } from "./use-gestures"
 import { useKeys } from "./use-keys"
@@ -125,6 +126,7 @@ export default function Player({ queue, index, start }: { queue: Item[]; index: 
       <LockOverlay p={p} />
       {p.layer === "panel" && <Panel p={p} />}
       {p.layer === "help" && <HelpSheet p={p} />}
+      {p.layer === "streams" && <Streams p={p} />}
       {p.layer === "channels" && <Channels item={p.item} onTune={(c, list) => { p.closeLayer(); p.playItem(c, list) }} onClose={p.closeLayer} />}
       {p.E.err && <ErrorView name={p.item.name} msg={p.E.err} canNext={p.queue.length > 1} onRetry={p.E.retry} onNext={() => p.zap(1)} onBack={p.leave} />}
     </div>

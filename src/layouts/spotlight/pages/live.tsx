@@ -4,7 +4,7 @@ import { ALL, CONT, FAV, liveRowMenu, useGroupCount } from "@/components/tv/grou
 import { Empty, Logo, Shell, VList, Pending, groupLabel } from "@/components/tv/ui"
 import { openItemMenu } from "@/components/tv/card-menu"
 import { Pill } from "@/components/gtv"
-import { SourceBadge, SourceFilter } from "../../common/source-ui"
+import { SourceBadge } from "../../common/source-ui"
 import { useLive } from "@/layouts/hooks/use-live"
 import { useProgramme } from "@/player/programme"
 import { useMode } from "@/lib/device"
@@ -96,7 +96,6 @@ export default function Live() {
           <VList items={items} rowH={rowH} className="under-top min-w-0 flex-1 -mx-5" glide head={(
             <div className="flex flex-col gap-2 px-5 pb-3">
               <div className={side ? "sp-list-head" : "sp-page-head"}>{side ? <h3 dir="auto" className="sp-list-title">{groupLabel(g, t)}</h3> : <h2 className="sp-page-title">{t("nav.live")}</h2>}<span className="sp-count">{fmt.plural("sp.count.channels", items.length)}</span></div>
-              <SourceFilter />
               {!side && cats}
               {!items.length && <div className="h-[40vh]"><Empty>{t("gtv.live.empty")}</Empty></div>}
             </div>

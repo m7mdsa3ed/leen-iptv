@@ -3,12 +3,17 @@
 const R = "[redacted]"
 const dec = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 // query/JSON/header names whose value is secret or identifies the install
-const NAMES = "password|passwd|pass|pwd|username|user|token|x-plex-token|x-plex-client-identifier|x-plex-session-identifier|api_key|apikey|api-key|access_token|refresh_token|authtoken|auth|secret|session|sessionid|session_id|playsessionid|deviceid|anonkey|key|sig|signature"
+const NAMES = "password|passwd|pass|pwd|username|user|token|x-plex-token|x-plex-client-identifier|x-plex-session-identifier|api_key|apikey|api-key|access_token|refresh_token|authtoken|authkey|auth|secret|session|sessionid|session_id|playsessionid|deviceid|anonkey|key|sig|signature"
+
+// origins whose addresses carry keys in the path (Stremio addons and their streams): no rule can tell which part is secret
+const hidden = new Set<string>()
+export const hideUrl = (url: string) => { try { const o = new URL(url).origin; if (o !== "null") hidden.add(o) } catch { /* not an address */ } }
 
 export function redact(input: string): string {
   let s = String(input)
   // /p?url=<encoded target>: decode so the rules below see the real path and query
   s = s.replace(/([?&]url=)(https?%3A%2F%2F[^&\s"'<>]*)/gi, (_m, a: string, b: string) => a + dec(b))
+  for (const o of hidden) s = s.replace(new RegExp(`${o.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[/?#])[^\\s"'<>]*`, "gi"), `${o}/${R}`)
   // headers: Authorization / X-Emby-Authorization / Proxy-Authorization / apikey (whole value, incl. Bearer xxx)
   s = s.replace(/\b((?:x-emby-|proxy-)?authorization|apikey|x-plex-token)(\s*[:=]\s*)[^\r\n]*/gi, `$1$2${R}`)
   s = s.replace(/\bBearer\s+[\w.~+/=-]+/gi, `Bearer ${R}`)

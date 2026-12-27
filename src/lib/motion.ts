@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, type RefObject } from "react"
+import { morphIn, morphOut } from "@/lib/morph"
 import { useApp } from "@/lib/store"
 
-/** Keeps <html data-motion="full|reduced|off"> in sync with Settings > Display > Motion. prefers-reduced-motion caps "full" at "reduced". Call once in App. */
+/** Keeps <html data-motion="full|reduced|off"> in sync with Settings > Navigation > Motion. prefers-reduced-motion caps "full" at "reduced". Call once in App. */
 export function useMotion() {
   const motion = useApp((s) => s.settings.motion)
   useEffect(() => {
@@ -38,18 +39,20 @@ function leave(el: HTMLElement, kind: "dialog" | "page") {
     const list = [c, ...c.querySelectorAll<HTMLElement>(SCROLLS)]
     media.forEach((m) => m.remove())
     into.append(c)
+    if (kind === "dialog") morphOut(el, c, LEAVE)?.()
     list.forEach((x, i) => { const p = scrolled[i]; if (p?.[0] || p?.[1]) { x.scrollTop = p[0]; x.scrollLeft = p[1] } })
     setTimeout(() => c.remove(), LEAVE)
   })
 }
 
 /**
- * What closes goes out the way it came in, while the real one is already gone, so focus, Back and the page under it never wait for an animation.
+ * A dialog grows out of what was pressed (lib/morph.ts), and what closes goes out the way it came in, while the real one is already gone, so focus, Back and the page under it never wait for an animation.
  * Look: index.css ".leaving". For the root of a dialog or page that is a component of its own; a dialog whose component stays mounted has <Leaves /> inside it.
  */
 export function useLeave(ref: RefObject<HTMLElement | null>, kind: "dialog" | "page" = "dialog") {
   useLayoutEffect(() => {
     const el = ref.current
+    if (el && kind === "dialog" && moving()) morphIn(el)
     return () => { if (el) leave(el, kind) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 }

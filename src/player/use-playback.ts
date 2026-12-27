@@ -4,25 +4,29 @@ import { loadedEngines, loadHls, loadMpegts } from "@/lib/engines"
 import { useCatalog } from "@/lib/catalog"
 import { useApp } from "@/lib/store"
 import { connInfo } from "@/lib/xtream"
-import { corsHint, statusMsg } from "@/lib/net"
+import { canJoin, corsHint, joinUrl, statusMsg } from "@/lib/net"
 import { logError, logQuiet } from "@/lib/errlog"
 import { rate } from "@/lib/quality"
 import { t as tn } from "@/lib/i18n"
 import type { Item, Source } from "@/lib/types"
 import { attach, release, type Stream, type Track } from "./engine"
-import { bustUrl, engineToLoad, failAction, fileAction, HANDOFF_MS, MAX_AUTO, mpegtsAction, nativeAction, watchdogMs, ZAP_DELAY, type Fail } from "./engine-pure"
+import { bustUrl, engineToLoad, failAction, fileAction, HANDOFF_MS, isHlsUrl, joinAction, JOIN_PAUSE_MS, MAX_AUTO, mpegtsAction, nativeAction, watchdogMs, ZAP_DELAY, type Fail } from "./engine-pure"
 import { audioLabel, type Stats } from "./stats"
 
 export type { Track }
 const MSG: Record<string, string> = { decode: "errors.stream.decode", unavailable: "errors.stream.unavailable", offline: "errors.stream.offline", stuck: "errors.stream.stuck", format: "errors.video.format", corrupt: "errors.video.corrupt", cannot: "errors.video.cannotPlay" }
 const LOAD = { hls: loadHls, mpegts: loadMpegts }
 
-/* hls.js plays most streams: fetch it while the app is idle once the catalog is on screen, so the first play does not wait for it */
+/* hls.js plays most streams (mpegts.js the live ones our proxy joins): fetch it while the app is idle once the catalog is on screen, so the first play does not wait for it */
 if (typeof window !== "undefined") {
-  const warm = () => window.setTimeout(() => void loadHls().catch(logQuiet("Preload hls.js", "network")), 4000) // a failure is retried by the first play that needs it
+  const warm = () => window.setTimeout(() => {
+    void loadHls().catch(logQuiet("Preload hls.js", "network"))
+    if (canJoin()) void loadMpegts().catch(logQuiet("Preload mpegts.js", "network"))
+  }, 4000) // a failure is retried by the first play that needs it
   if (useCatalog.getState().status === "ready") warm()
   else { const off = useCatalog.subscribe((c) => { if (c.status === "ready") { off(); warm() } }) }
 }
+const unjoinable = new Set<string>() // channels the proxy cannot join (encrypted, fMP4, ...): hls.js at once next time
 let closedAt = 0 // when the last stream (any player, any Multiview tile) was stopped: the next one waits HANDOFF_MS after it
 const say = (f: Fail) => (f.why === "http" ? statusMsg(f.code) : f.why === "cors" ? corsHint() : f.why === "blocked" ? tn("errors.http.blocked", { host: f.host }) : tn(MSG[f.why]))
 
@@ -30,7 +34,7 @@ const say = (f: Fail) => (f.why === "http" ? statusMsg(f.code) : f.why === "cors
  * Playback of one item in `vref`: attaches the engine for the current URL and keeps it alive (watchdog, retries, back online / app in front),
  * reports buffering / errors / tracks, and samples connection quality every 2 s. Used by the player and by every Multiview tile.
  */
-export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item: Item; live: boolean; raw: string; url: string; direct: boolean; toProxy: () => void; src?: Source | null; fallback?: () => void; toFile?: () => void; filed?: boolean }) {
+export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item: Item; live: boolean; raw: string; url: string; direct: boolean; toProxy: () => void; src?: Source | null; fallback?: () => void; toFile?: () => void; filed?: boolean; onRestart?: () => void }) {
   const { vref, item, live, raw, url, direct, src } = o
   const proxy = useApp((s) => s.settings.proxy)
   const [eng, setEng] = useState(loadedEngines) // hls.js / mpegts.js each arrive on the first playback that needs them (spinner meanwhile)
@@ -43,12 +47,18 @@ export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item:
   const statsRef = useRef<Stats | null>(null) // a ref, not state: a 2 s re-render of the whole player for numbers only the Info tab shows (it reads them itself)
   const [retryN, setRetryN] = useState(0)
   const [viaHls, setViaHls] = useState("") // URL whose native playback failed: retried through hls.js
+  const [joinOff, setJoinOff] = useState("") // raw URL whose joined stream did not start: played through hls.js
+  // a live playlist through our own proxy plays as one TS stream, as on the TV; a media server's transcoder keeps its playlist
+  const joined = live && isHlsUrl(raw) && viaHls !== url && joinOff !== raw && !unjoinable.has(raw) && src?.type !== "plex" && src?.type !== "jellyfin" ? joinUrl(url) : null
+  const join = !!joined
   const stream = useRef<Stream | null>(null)
   const hls = useRef<Hls | null>(null)
   const auto = useRef(0) // automatic restarts since the last good playback (watchdog, mpegts); capped so a dead stream reaches the error screen
   const gen = useRef(0)
   const timers = useRef<number[]>([])
   const played = useRef(false)
+  const pausedAt = useRef(0)
+  const noWait = useRef(false) // the next attach takes over from a stream that never opened a connection worth waiting for
   const stalls = useRef<number[]>([]) // rebuffer times in the last minute
   const aud = useRef<{ codec?: string; ch?: number }>({})
   const meas = useRef({ stallTotal: 0, errTotal: 0, attachAt: 0, startupMs: undefined as number | undefined }) // read by the watch history
@@ -58,8 +68,8 @@ export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item:
 
   useEffect(() => { setAudio([]); setSubs([]) }, [item.id])
   useEffect(() => { auto.current = 0 }, [url, live])
-  const need = engineToLoad({ raw, live, viaHls: viaHls === url }, { hls: eng.Hls?.isSupported(), mpegts: eng.mpegts?.isSupported() })
-  useEffect(() => { if (need) void LOAD[need]().then(() => setEng(loadedEngines()), (e: unknown) => { logError(e, { kind: "network", ctx: `Load ${need}` }); setErr(tn("errors.stream.unavailable")) }) }, [need, retryN]) // Retry also re-tries a script that failed to load
+  const need = engineToLoad({ raw, live, viaHls: viaHls === url, join }, { hls: eng.Hls?.isSupported(), mpegts: eng.mpegts?.isSupported() })
+  useEffect(() => { if (need) void LOAD[need]().then(() => setEng(loadedEngines()), (e: unknown) => { logError(e, { kind: "network", ctx: `Load ${need}` }); if (join) setJoinOff(raw); else setErr(tn("errors.stream.unavailable")) }) }, [need, retryN]) // Retry also re-tries a script that failed to load
   useEffect(() => {
     if (!err) return
     meas.current.errTotal++
@@ -87,30 +97,42 @@ export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item:
       setErr(shown)
     })
   }
-  const later = (ms: number) => { timers.current.push(window.setTimeout(() => setRetryN((n) => n + 1), ms)) }
+  /** The joined stream gave no picture, or one this browser cannot decode: the same channel through hls.js. */
+  const unjoin = (code?: number, never = false) => {
+    if (never) { unjoinable.add(raw); noWait.current = true }
+    logError(`Joined stream failed (${code ?? "no picture"}): hls.js`, { kind: "playback", level: "warn", ctx: item.name, data: { engine: "mpegts.js", code, url: raw } })
+    setJoinOff(raw)
+  }
+  /** Attaches again. The player first notes where the picture is (onRestart): a stream that breaks after an hour goes on there, not where the title was opened. */
+  const restart = () => { cb.current.onRestart?.(); setRetryN((n) => n + 1) }
+  const later = (ms: number) => { timers.current.push(window.setTimeout(restart, ms)) }
   const engineName = () => (hls.current ? "hls.js" : stream.current?.mp ? "mpegts.js" : "native")
 
   const first = useRef(true)
   const lastUrl = useRef("") // the URL attached last: attaching it again is a retry
   useEffect(() => {
     if (need) return
+    if (!url) { setErr(""); setBuf(true); setStarted(false); return } // a Stremio title whose stream is not picked yet
     const v = vref.current!
     const g = ++gen.current
     setErr(""); setBuf(true); setStarted(false); setPaused(false); statsRef.current = null
-    aud.current = {}; stalls.current = []; played.current = false
+    aud.current = {}; stalls.current = []; played.current = false; pausedAt.current = 0
     meas.current.attachAt = Date.now(); meas.current.startupMs = undefined
     const live_ = () => g === gen.current
     const again = lastUrl.current === url
     lastUrl.current = url
-    const at = again && src?.type === "xtream" ? bustUrl(url, raw, Date.now()) : url // a retry never follows a cached redirect to an expired session (502 until the app restarts)
+    const to = joined ?? url
+    const at = again && src?.type === "xtream" ? bustUrl(to, raw, Date.now()) : to // a retry never follows a cached redirect to an expired session (502 until the app restarts)
     const start = () => {
-      const s = attach(v, eng, { url: at, raw, live, direct, viaHls: viaHls === url, name: item.name }, {
+      const s = attach(v, eng, { url: at, raw, live, direct, viaHls: viaHls === url, join, name: item.name }, {
         tracks: (t) => { if (!live_()) return; if (t.audio) setAudio(t.audio); if (t.subs) setSubs(t.subs) },
         codec: (c) => { aud.current = c },
         fatal: (f) => live_() && fail(f, true),
         proxy: () => live_() && cb.current.toProxy(),
         mpegtsError: (code) => {
           if (!live_()) return
+          const j = join && joinAction(code, played.current)
+          if (j && j.do === "hls") return unjoin(code, j.never)
           const a = mpegtsAction(code, auto.current++)
           if (a.do === "retry") logError(`mpegts.js error ${code ?? "?"}: retrying`, { kind: "playback", level: "warn", ctx: item.name, data: { engine: "mpegts", code, url, attempt: auto.current } })
           if (a.do === "retry") later(a.ms)
@@ -122,10 +144,11 @@ export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item:
     }
     const wasFirst = first.current
     first.current = false
-    const wait = Math.max(live && !wasFirst ? ZAP_DELAY : 0, closedAt + HANDOFF_MS - Date.now())
+    const wait = noWait.current ? 0 : Math.max(live && !wasFirst ? ZAP_DELAY : 0, closedAt + HANDOFF_MS - Date.now())
+    noWait.current = false
     const t = wait > 0 ? window.setTimeout(start, wait) : (start(), 0)
     // a provider that accepts the connection but sends nothing raises no error: restart (twice), then give up
-    const wd = window.setTimeout(() => { if (!played.current) { if (auto.current++ < MAX_AUTO) setRetryN((n) => n + 1); else fail({ why: "stuck", account: true }) } }, watchdogMs(live))
+    const wd = window.setTimeout(() => { if (!played.current && join) unjoin(); else if (!played.current) { if (auto.current++ < MAX_AUTO) restart(); else fail({ why: "stuck", account: true }) } }, watchdogMs(live))
     return () => {
       clearTimeout(t); clearTimeout(wd)
       timers.current.forEach(clearTimeout); timers.current = []
@@ -133,7 +156,7 @@ export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item:
       stream.current = null; hls.current = null
       release(v)
     }
-  }, [url, live, retryN, viaHls, eng, need]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [url, live, retryN, viaHls, join, eng, need]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* back online / app back in front: a dead or still-loading stream restarts after a pause (the provider drops the old connection meanwhile) */
   useEffect(() => {
@@ -171,15 +194,20 @@ export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item:
   /** <video> events owned by playback (the player adds its own). */
   const handlers = {
     onWaiting: () => { setBuf(true); if (played.current) { stalls.current.push(Date.now()); meas.current.stallTotal++ } },
-    onPlaying: () => { auto.current = 0; played.current = true; setBuf(false); setStarted(true); setPaused(false); meas.current.startupMs ??= Date.now() - meas.current.attachAt },
-    onPause: () => setPaused(true),
+    onPlaying: () => {
+      if (join && pausedAt.current && Date.now() - pausedAt.current > JOIN_PAUSE_MS) return setRetryN((n) => n + 1)
+      pausedAt.current = 0
+      auto.current = 0; played.current = true; setBuf(false); setStarted(true); setPaused(false); meas.current.startupMs ??= Date.now() - meas.current.attachAt
+    },
+    onPause: () => { pausedAt.current = Date.now(); setPaused(true) },
     onError: () => {
+      if (join && stream.current) return unjoin() // hls.js can recover from a decode error, and names it when it cannot
       const g = gen.current, code = vref.current?.error?.code, usedHls = !!hls.current
       const decide = (hlsOk: boolean) => {
         if (g !== gen.current) return
         const a = nativeAction({ fallback: !!cb.current.fallback, live, usedHls, triedHls: viaHls === url || !!cb.current.filed, hlsOk, code }) // the file fallback came from a failed playlist: no hls.js try back
         if (a.do === "fallback") cb.current.fallback!()
-        else if (a.do === "hls") setViaHls(url)
+        else if (a.do === "hls") { cb.current.onRestart?.(); setViaHls(url) }
         else fail(a.fail)
       }
       // a native VOD may never have needed hls.js: load it now to know whether the hls.js retry is possible
@@ -188,5 +216,5 @@ export function usePlayback(o: { vref: RefObject<HTMLVideoElement | null>; item:
     },
   }
 
-  return { hls, err, buf, started, paused, audio, subs, statsRef, meas, handlers, retry: () => { auto.current = 0; setRetryN((n) => n + 1) } }
+  return { hls, err, buf, started, paused, audio, subs, statsRef, meas, handlers, retry: () => { auto.current = 0; restart() } }
 }

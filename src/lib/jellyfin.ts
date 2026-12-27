@@ -2,7 +2,7 @@
 // server has it, detail, HLS URL, progress reporting. The token rides as api_key in the query so GETs stay CORS-simple.
 import { AUDIO_CODECS, STREAM_QS, VIDEO_CODECS, type StreamQ } from "./quality"
 import type { Episode, Item, Source, Watch } from "./types"
-import { HttpError, fetchT, mixed, paged, plexFetch, px, scanLan } from "./net"
+import { HttpError, mixed, paged, plexFetch, px } from "./net"
 import { t } from "./i18n"
 import { useApp } from "./store"
 import { clientId } from "./plex"
@@ -234,27 +234,3 @@ export const jellyfinSubtitle = async (s: Source, item: Item, index: number) =>
 /** Tell the server to kill this item's transcode. */
 export const jellyfinStopTranscode = (s: Source, item: Item) =>
   send(s, "DELETE", "/Videos/ActiveEncodings", { deviceId: jfDeviceId(), playSessionId: jfPlaySession(item) })
-
-/** Browsers can't do Jellyfin's UDP discovery, so probe likely addresses (typed host, this page's host, localhost) for a Jellyfin server. */
-export async function detectJellyfin(typed = "", onProgress?: (pct: number) => void): Promise<{ server: string; name: string }[]> {
-  const raw = typed.trim().replace(/^https?:\/\//i, "").replace(/[/?#].*$/, "")
-  const hosts = [...new Set([raw.replace(/:\d+$/, ""), location.hostname, "localhost", "jellyfin.local"].filter(Boolean))]
-  const cands = new Set<string>()
-  if (/^https?:\/\//i.test(typed.trim()) || /:\d+$/.test(raw)) cands.add(normServer(typed))
-  for (const h of hosts) for (const u of [`http://${h}:8096`, `https://${h}:8920`, `http://${h}`, `https://${h}`]) cands.add(u)
-  const found = await Promise.all([...cands].map(async (server) => {
-    try {
-      const r = await plexFetch(jfUrl(server, "/System/Info/Public"), proxy(), { headers: { Accept: "application/json" } }, 2500, { probe: true })
-      const j = await r.json()
-      return j?.Id ? { server, name: String(j.ServerName || "Jellyfin") } : null
-    } catch { return null }
-  }))
-  const seen = new Set<string>() // same server answering on several URLs: keep the first
-  const quick = found.filter((x): x is { server: string; name: string } => !!x).filter((x) => !seen.has(x.name) && !!seen.add(x.name))
-  if (quick.length) return quick
-  // nothing at the usual addresses: sweep the local network
-  return scanLan(8096, async (base) => {
-    const j = await (await fetchT(jfUrl(base, "/System/Info/Public"), 800, { headers: { Accept: "application/json" } }, { probe: true })).json()
-    return j?.Id ? String(j.ServerName || "Jellyfin") : null
-  }, onProgress)
-}

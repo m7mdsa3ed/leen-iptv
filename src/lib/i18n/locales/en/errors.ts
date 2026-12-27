@@ -7,7 +7,7 @@ const d: Dict = {
   "errors.http.tooMany": "Too many requests (429). Wait a moment and retry.",
   "errors.http.server": "The provider's server had an error ({status}). Try again later.",
   "errors.http.other": "Request failed ({status}).",
-  "errors.cors": "Couldn't reach the server. Check the address and your connection. If the browser is blocking it (CORS), set a proxy in Settings > Playback.",
+  "errors.cors": "Couldn't reach the server. Check the address and your connection. If the browser is blocking it (CORS), open Leen from its own server, which passes the request on.",
   "errors.timeout": "The server took too long to answer. Try again.",
   "errors.stream.decode": "This device can't decode the stream.",
   "errors.connsInUse": "{act} of {max} connections in use.",
@@ -28,10 +28,11 @@ const d: Dict = {
   "errors.source.loadingItem": "Loading {name}",
   "errors.source.loadingProgress": "Loading {name} ({done}/{total})",
   "errors.plex.codeExpired": "The code expired. Start again.",
-  "errors.plex.noRouteLocal": "\"{name}\" isn't reachable on your local network. Connect to the same network, or switch the connection mode in Settings > Sources.",
+  "errors.plex.noRouteLocal": "\"{name}\" isn't reachable on your local network. Connect to the same network, or remove the source and add it again in Settings > Sources.",
   "errors.plex.noRouteNoRelay": "Couldn't reach \"{name}\" without Plex's relay. Check that the server is online and remote access is on.",
   "errors.plex.noRouteAny": "Couldn't reach \"{name}\" on any of its addresses. Check that the server is online and remote access is on.",
   "errors.jellyfin.notServer": "That address doesn't look like a Jellyfin server.",
   "errors.jellyfin.wrongLogin": "Wrong username or password.",
+  "errors.source.emptyPlaylist": "The playlist loaded but has no channels in it",
 }
 export default d

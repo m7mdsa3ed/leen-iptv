@@ -1,12 +1,13 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { askPin, useOpen } from "@/components/tv/ui"
 import { catsOf, findLock } from "@/lib/merge-pure"
-import { fold, useLang, useT } from "@/lib/i18n"
+import { useLang, useT } from "@/lib/i18n"
 import { useCatalog } from "@/lib/catalog"
 import { useRoute } from "@/lib/nav"
 import { usePData, useProfile } from "@/lib/store"
 import type { Item } from "@/lib/types"
-import { byName, foldedName, sortList, yearNum, type Sort } from "@/lib/browse-pure"
+import { byName, rankItem, ratingOf, sortList, yearNum, type Sort } from "@/lib/browse-pure"
+import { wanted } from "@/voice/match-pure"
 import { useCatalogView } from "./use-source-filter"
 
 export { byName, type Sort }
@@ -17,7 +18,7 @@ export const SORT0: Sort = "added"
 export const sortIn = (sorts: [Sort, string][], sort: Sort): Sort => (sorts.some(([s]) => s === sort) ? sort : "default")
 /** Sorts this list can offer: Top rated / Newest / Recently added only when some title has a rating / a year / an added date. */
 export const sortsFor = (l: Item[], t: (k: string) => string) => {
-  const has = { rating: l.some((i) => parseFloat(i.rating ?? "") > 0), year: l.some((i) => yearNum(i) > 0), added: l.some((i) => !!i.added) }
+  const has = { rating: l.some((i) => ratingOf(i) > 0), year: l.some((i) => yearNum(i) > 0), added: l.some((i) => !!i.added) }
   return SORTS.filter((s) => (s !== "rating" && s !== "year" && s !== "added") || has[s]).map((s): [Sort, string] => [s, t(`hooks.sort.${s}`)])
 }
 /** Progress percent of an item, undefined when never played. */
@@ -59,8 +60,8 @@ export function useCategory(id: string) {
   const sort = sortIn(sorts, sort0)
   // sort once per order; a query only filters the sorted list (a stable sort, so the order equals sorting the filtered list)
   const sorted = useMemo(() => sortList(all, sort, lang), [all, sort, lang])
-  const f = fold(useDeferredValue(q).trim())
-  const items = useMemo(() => (f ? sorted.filter((i) => foldedName(i).includes(f)) : sorted), [sorted, f])
+  const dq = useDeferredValue(q)
+  const items = useMemo(() => { const w = wanted(dq); return w ? sorted.filter((i) => rankItem(i, w) >= 0) : sorted }, [sorted, dq])
   const pct = useCallback((i: Item) => pctOf(progress, i), [progress])
   return {
     kind, group, status, ok, all, items, sort, setSort, sorts, q, setQ, back,

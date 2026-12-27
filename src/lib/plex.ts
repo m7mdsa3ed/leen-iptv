@@ -3,11 +3,11 @@
 // No live TV for Plex in this version.
 import { AUDIO_CODECS, STREAM_QS, VIDEO_CODECS, type StreamQ } from "./quality"
 import type { Episode, Item, Source, Watch } from "./types"
-import { fetchT, mixed, paged, plexFetch, px, scanLan } from "./net"
+import { mixed, paged, plexFetch, px } from "./net"
 import { t } from "./i18n"
 import { mkvSubtitle } from "./mkv"
 import { useApp } from "./store"
-import { allowedConns, srtToVtt, buildUrl, connKind, directType, fileOf, identity, type SrvTrack, mapDetail, mapMeta, mapStreams, photoUrl, plexWatch, sortConns, plexMode, type Conn, type ConnMode } from "./plex-pure"
+import { allowedConns, srtToVtt, buildUrl, directType, fileOf, identity, type SrvTrack, mapDetail, mapMeta, mapStreams, photoUrl, plexWatch, sortConns, plexMode, type Conn, type ConnMode } from "./plex-pure"
 import { hasStreamFacts, plexStream } from "./meta/facts-pure"
 import { logError, logQuiet } from "./errlog"
 
@@ -37,18 +37,14 @@ export const plexUrl = (base: string, path: string, params: Record<string, strin
   buildUrl(base, path, { ...identity(clientId()), ...params }, token)
 
 /* ---------- sign in ---------- */
-export type Pin = { id: number; code: string; expiresIn: number; strong: boolean }
+export type Pin = { id: number; code: string; expiresIn: number }
 
-/** strong=true: a long code for the QR / app.plex.tv/auth flow (no typing); strong=false: the short code typed at plex.tv/link. */
-export async function createPin(strong = true): Promise<Pin> {
-  const r = await plexFetch(plexUrl("https://plex.tv", "/api/v2/pins", { strong: String(strong) }), proxy(), { method: "POST", headers: JSON_H }, 15000)
+/** The short code typed at plex.tv/link. */
+export async function createPin(): Promise<Pin> {
+  const r = await plexFetch(plexUrl("https://plex.tv", "/api/v2/pins", { strong: "false" }), proxy(), { method: "POST", headers: JSON_H }, 15000)
   const j = await r.json()
-  return { id: j.id, code: j.code, expiresIn: j.expiresIn ?? 900, strong }
+  return { id: j.id, code: j.code, expiresIn: j.expiresIn ?? 900 }
 }
-
-/** Page that approves a strong pin: open it (or scan its QR) on any device, sign in to Plex and approve Leen. */
-export const plexAuthUrl = (code: string) =>
-  `https://app.plex.tv/auth#?clientID=${encodeURIComponent(clientId())}&code=${encodeURIComponent(code)}&context%5Bdevice%5D%5Bproduct%5D=${encodeURIComponent("Leen")}`
 
 /** The account token once the user entered the code at plex.tv/link, else null. An expired pin throws. */
 export async function checkPin(id: number): Promise<string | null> {
@@ -106,12 +102,6 @@ export async function ensureConnection(s: Source, force = false, quiet = false):
 /** Does the saved address answer right now (GET /identity)? Throws when it does not; `ensureConnection` skips this for a hand-typed address. */
 export const pingPlex = (s: Source) => reach((s.server ?? "").replace(/\/+$/, ""), s.token ?? "", 4000)
 
-/** Settings > Sources "Re-test connection": pick again from scratch under the current mode. */
-export async function retestPlex(s: Source): Promise<"Local" | "Remote" | "Relay" | "Custom"> {
-  const r = await ensureConnection(s, true)
-  return connKind(s.conns, r.server)
-}
-
 /* ---------- requests against the chosen server ---------- */
 const base = (s: Source) => s.server!.replace(/\/+$/, "")
 const sUrl = (s: Source, path: string, params: Record<string, string | number> = {}) => plexUrl(base(s), path, params, s.token)
@@ -145,14 +135,6 @@ export async function loadPlex(src: Source, px_: string, step: (m: string) => vo
     for (const i of list) out.push(i)
   }
   return out
-}
-
-/** Ask the server to rescan its movie/show library folders, so files added outside Plex (or that failed before) turn up.
-    Needs an admin token: a shared server answers 403. The scan runs in the background on the server; returns how many sections were asked. */
-export async function plexScan(s: Source): Promise<number> {
-  const secs = ((await get<Container>(s, proxy(), "/library/sections")).MediaContainer?.Directory ?? []).filter((d) => d.type === "movie" || d.type === "show")
-  for (const d of secs) await plexFetch(sUrl(s, `/library/sections/${d.key}/refresh`), proxy(), { headers: JSON_H }, 20000)
-  return secs.length
 }
 
 /** Watch history: watched movies/episodes of every library (newest 500 each) + in progress from On Deck. Pass the source the catalog load connected to. */
@@ -291,26 +273,3 @@ export const plexUnscrobble = (s: Source, item: Item) => ping(s, "/:/unscrobble"
 
 /** Mark as watched. */
 export const plexScrobble = (s: Source, item: Item) => ping(s, "/:/scrobble", { key: item.sid!, identifier: "com.plexapp.plugins.library" })
-
-/** Probe likely addresses (typed host, this page's host, localhost) for a Plex server: GET /identity needs no token. */
-export async function detectPlex(typed = "", onProgress?: (pct: number) => void): Promise<{ server: string; name: string }[]> {
-  const raw = typed.trim().replace(/^https?:\/\//i, "").replace(/[/?#].*$/, "")
-  const hosts = [...new Set([raw.replace(/:\d+$/, ""), location.hostname, "localhost"].filter(Boolean))]
-  const cands = new Set<string>()
-  if (/^https?:\/\//i.test(typed.trim()) || /:\d+$/.test(raw)) cands.add(`${/^https?:\/\//i.test(typed.trim()) ? "" : "http://"}${typed.trim().replace(/\/+$/, "")}`)
-  for (const h of hosts) { cands.add(`http://${h}:32400`); cands.add(`https://${h}:32400`) }
-  const found = await Promise.all([...cands].map(async (server) => {
-    try {
-      const j = await (await plexFetch(plexUrl(server, "/identity"), proxy(), { headers: JSON_H }, 2500, { probe: true })).json()
-      const id = j?.MediaContainer?.machineIdentifier
-      return id ? { server, name: String(id) } : null
-    } catch { return null }
-  }))
-  const seen = new Set<string>()
-  const quick = found.filter((x): x is { server: string; name: string } => !!x).filter((x) => !seen.has(x.name) && !!seen.add(x.name))
-  if (quick.length) return quick
-  return scanLan(32400, async (base) => {
-    const j = await (await fetchT(plexUrl(base, "/identity"), 800, { headers: JSON_H }, { probe: true })).json()
-    return j?.MediaContainer?.machineIdentifier ? String(j.MediaContainer.machineIdentifier) : null
-  }, onProgress)
-}

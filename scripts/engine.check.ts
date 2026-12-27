@@ -1,6 +1,6 @@
 // node scripts/engine.check.ts - player engine decisions (src/player/engine-pure.ts)
 import assert from "node:assert/strict"
-import { bustUrl, engineToLoad, failAction, fileAction, fileUrl, hlsAction, isHlsUrl, mpegtsAction, nativeAction, pickEngine } from "../src/player/engine-pure.ts"
+import { bustUrl, engineToLoad, failAction, fileAction, fileUrl, hlsAction, isHlsUrl, joinAction, mpegtsAction, nativeAction, pickEngine } from "../src/player/engine-pure.ts"
 
 // engine choice: playlists -> hls.js, live TS -> mpegts.js, files -> native; a failed native URL retried through hls.js
 assert.equal(isHlsUrl("http://x/live/a/b/1.m3u8"), true)
@@ -32,6 +32,19 @@ for (const o of [hlsLive, tsLive, mp4, { ...mp4, viaHls: true }]) for (const h o
   assert.equal(pickEngine({ ...o, hls: !!has.hls, mpegts: !!has.mpegts }), both)
 }
 
+// a live playlist our proxy joins into one TS stream -> mpegts.js; without mpegts.js, hls.js as before
+const joined = { ...hlsLive, join: true }
+assert.equal(pickEngine({ ...joined, ...has }), "mpegts")
+assert.equal(pickEngine({ ...joined, hls: true, mpegts: false }), "hls")
+assert.equal(engineToLoad(joined, {}), "mpegts")
+assert.equal(engineToLoad(joined, { mpegts: false }), "hls")
+assert.equal(engineToLoad(joined, { mpegts: true }), null)
+// it failed before the first picture -> hls.js (for good when the server says it cannot be joined); later it is a dropped connection
+assert.deepEqual(joinAction(415, false), { do: "hls", never: true })
+assert.deepEqual(joinAction(403, false), { do: "hls", never: false })
+assert.deepEqual(joinAction(undefined, false), { do: "hls", never: false })
+assert.deepEqual(joinAction(undefined, true), { do: "retry" })
+
 // hls.js: direct manifest unreachable -> proxy once; network/media errors recover 3 times; 4xx fails at once
 const net = { type: "network" as const }
 assert.deepEqual(hlsAction(net, { tries: 0, direct: true, parsed: false }), { do: "proxy" })
@@ -57,6 +70,8 @@ assert.equal(bustUrl("http://x/series/u/p/1.m3u8", "http://x/series/u/p/1.m3u8",
 assert.equal(bustUrl("http://x/play?id=1", "http://x/play?id=1", 7), "http://x/play?id=1&_=7")
 assert.equal(bustUrl(`/p?url=${encodeURIComponent("http://x/1.m3u8")}`, "http://x/1.m3u8", 7), `/p?url=${encodeURIComponent("http://x/1.m3u8?_=7")}`)
 assert.equal(bustUrl("https://px.example/?u=http://x/1.ts", "http://x/1.ts", 7), "https://px.example/?u=http://x/1.ts?_=7")
+
+assert.equal(bustUrl(`/p?url=${encodeURIComponent("http://x/1.m3u8")}&join=1`, "http://x/1.m3u8", 7), `/p?url=${encodeURIComponent("http://x/1.m3u8?_=7")}&join=1`)
 
 // mpegts.js: growing retries, HTTP errors final
 assert.deepEqual(mpegtsAction(undefined, 0), { do: "retry", ms: 1000 })

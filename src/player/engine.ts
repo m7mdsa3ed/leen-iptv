@@ -13,7 +13,7 @@ export const playRefused = (s: { name?: string; raw?: string }) => (e: unknown) 
 
 export type Track = { id: number; label: string; detail?: string; flags?: string[] }
 /** One stream to play. `raw` = the provider URL (decides the engine), `url` = what is fetched (raw, or raw through the proxy). */
-export type Spec = { url: string; raw: string; live: boolean; direct: boolean; viaHls: boolean; name?: string } // name: the title, for the error log
+export type Spec = { url: string; raw: string; live: boolean; direct: boolean; viaHls: boolean; join: boolean; name?: string } // join: `url` is a playlist our proxy joins into one TS stream; name: the title, for the error log
 export type Events = {
   tracks: (t: { audio?: Track[]; subs?: Track[] }) => void
   codec: (c: { codec?: string; ch?: number }) => void
@@ -33,7 +33,7 @@ const flag = (on: boolean, f: string) => (on ? f : "")
  */
 export function attach(v: HTMLVideoElement, eng: Partial<Engines>, s: Spec, on: Events): Stream {
   const { Hls, mpegts } = eng // only the scripts this stream needs are loaded (engineToLoad); a missing one counts as unsupported
-  const kind = pickEngine({ raw: s.raw, live: s.live, viaHls: s.viaHls, hls: !!Hls?.isSupported(), mpegts: !!mpegts?.isSupported() })
+  const kind = pickEngine({ raw: s.raw, live: s.live, viaHls: s.viaHls, join: s.join, hls: !!Hls?.isSupported(), mpegts: !!mpegts?.isSupported() })
 
   if (kind === "hls" && Hls) {
     // bounded buffers: the back buffer defaults to Infinity, which an old TV runs out of memory on during a long live session
@@ -80,14 +80,17 @@ export function attach(v: HTMLVideoElement, eng: Partial<Engines>, s: Spec, on: 
   }
 
   if (kind === "mpegts" && mpegts) {
-    const p = mpegts.createPlayer({ type: "mpegts", isLive: true, url: s.url }, {
-      enableWorker: true, liveBufferLatencyChasing: true,
+    // absolute: its loader runs in a blob worker, where "/p?url=..." has nothing to resolve against
+    // a joined channel arrives a segment at a time: chasing the newest frame would leave nothing to play until the next one
+    const p = mpegts.createPlayer({ type: "mpegts", isLive: true, url: new URL(s.url, location.href).href }, {
+      enableWorker: true, liveBufferLatencyChasing: !s.join,
       autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 30, autoCleanupMinBackwardDuration: 15, // drop played media instead of growing the SourceBuffer
     })
     p.attachMediaElement(v)
     p.load()
     p.on(mpegts.Events.MEDIA_INFO, (mi: { audioCodec?: string; audioChannelCount?: number }) => { if (mi.audioCodec) on.codec({ codec: mi.audioCodec, ch: mi.audioChannelCount }) })
     p.on(mpegts.Events.ERROR, (type: string, detail: string, info: { code?: number; msg?: string }) => { logError(`mpegts.js: ${type} ${detail}`, { kind: "playback", level: "warn", ctx: s.name, data: { engine: "mpegts.js", type, detail, code: info?.code, reason: info?.msg, url: s.raw } }); on.mpegtsError(info?.code) })
+    if (s.join) p.on(mpegts.Events.LOADING_COMPLETE, () => on.mpegtsError()) // the server ends a joined channel where a new stream has to start
     void Promise.resolve(p.play()).catch(playRefused(s))
     return { kind, hls: null, mp: p, stop: () => { p.pause(); p.unload(); p.detachMediaElement(); p.destroy() } } // unload() aborts the open live connection
   }

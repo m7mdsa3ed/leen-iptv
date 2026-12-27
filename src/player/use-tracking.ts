@@ -4,6 +4,7 @@ import { useHistory } from "@/lib/history"
 import { plexScrobble, plexStopTranscode, plexTimeline } from "@/lib/plex"
 import { jellyfinMarkPlayed, jellyfinReport, jellyfinStopTranscode } from "@/lib/jellyfin"
 import { publishPlaybackPresence } from "@/lib/sync"
+import { writeStremio } from "@/lib/stremio"
 import type { Item } from "@/lib/types"
 import type { SourceMeta } from "@/lib/sources"
 import type { Stats } from "./stats"
@@ -30,7 +31,8 @@ function follow(v: HTMLVideoElement) {
 
 /**
  * Everything that records what was watched, one effect each: the resume point and recents, saved progress (every 10 s + on leave),
- * the watch-history session, cross-device "now playing", the Plex timeline (+ scrobble) and the Jellyfin reports (+ mark played).
+ * the watch-history session, cross-device "now playing", the Plex timeline (+ scrobble), the Jellyfin reports (+ mark played)
+ * and the Stremio account's library.
  * Server reports key on the item / source id, so a store update (sync pull, source edit) never stops a transcode mid-play.
  */
 export function useTracking(o: {
@@ -68,7 +70,7 @@ export function useTracking(o: {
     return () => { v.removeEventListener("play", onPlay); v.removeEventListener("pause", onPause); v.removeEventListener("ended", onEnded); send("stopped") }
   }, [item.id, live]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* watch history: one session per playback, +5 s while really playing (paused / buffering time does not count); Settings > History turns it off */
+  /* watch history: one session per playback, +5 s while really playing (paused / buffering time does not count); Who's watching, under the profile, turns it off */
   useEffect(() => {
     const pid = useApp.getState().profileId
     if (!trackHistory || !pid) return
@@ -122,4 +124,26 @@ export function useTracking(o: {
       if (f.at.dur > 0 && f.at.pos / f.at.dur > WATCHED) jellyfinMarkPlayed(jf, item)
     }
   }, [item.id, live, jf?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Stremio: the account is told at the start, on pause and on leaving; in between the client writes every 3 minutes */
+  const stremio = src?.type === "stremio" ? src : null
+  useEffect(() => {
+    const v = vref.current
+    if (!stremio || live || !v) return
+    const f = follow(v)
+    let started = false
+    const send = (type: "start" | "progress" | "stop") => {
+      const e = { type, pos: f.at.pos * 1000, dur: f.at.dur * 1000, paused: v.paused }
+      writeStremio(stremio, (x) => x.report(item, e), true)
+    }
+    const progress = () => { f.tick(); if (started) send("progress") }
+    const onPlaying = () => { f.tick(); if (started || !f.at.dur) return progress(); started = true; send("start") }
+    const id = setInterval(progress, 10000)
+    v.addEventListener("pause", progress); v.addEventListener("playing", onPlaying)
+    return () => {
+      clearInterval(id); f.off()
+      v.removeEventListener("pause", progress); v.removeEventListener("playing", onPlaying)
+      if (started) send("stop")
+    }
+  }, [item.id, live, stremio?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 }

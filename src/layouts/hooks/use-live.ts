@@ -5,7 +5,7 @@ import { useCatalog } from "@/lib/catalog"
 import { useApp, useLists, usePData } from "@/lib/store"
 import type { Item } from "@/lib/types"
 import { useStable } from "./use-category"
-import { useCatalogView } from "./use-source-filter"
+import { inSource, useActiveFilter, useCatalogView } from "./use-source-filter"
 
 export { ALL, CONT, FAV }
 /**
@@ -25,13 +25,16 @@ export function useLive() {
   const toggleFav = useApp((s) => s.toggleFav)
   const open = useOpen()
   const cont = useContinue("live")
-  const [g, setG] = useState(ALL)
-  const [sel, setSel] = useState<Item | null>(null)
+  const [g0, setG] = useState(ALL)
+  const filter = useActiveFilter()
+  const [sel0, setSel] = useState<Item | null>(null)
+  const sel = sel0 && inSource(sel0, filter) ? sel0 : null // not a channel of a source that no longer shows
   // the user's own lists come first; a list whose name matches a provider group replaces it (name is the key)
   const groups = useMemo(() => {
     const names = lists.map((l) => l.name)
     return [...names, ...catGroups.live.filter((x) => !names.includes(x))]
   }, [lists, catGroups.live])
+  const g = g0 === ALL || g0 === CONT || g0 === FAV || groups.includes(g0) ? g0 : ALL // a category gone with its source (the source filter, a refresh) falls back to All
   const items = useMemo(() => {
     if (g === ALL) return byKind.live
     if (g === CONT) return cont

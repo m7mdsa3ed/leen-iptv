@@ -7,8 +7,11 @@ import { t } from "./i18n"
 import { parseM3U } from "./parse"
 import { loadXtreamKind, xtreamAuth, type XtreamKind } from "./xtream"
 import { ensureConnection, loadPlex, pingPlex, plexHistory } from "./plex"
-import { ensureJellyfinConnection, jellyfinHistory, loadJellyfin, pingJellyfin } from "./jellyfin"
+import { ensureJellyfinConnection, jellyfinHistory, jellyfinServerInfo, loadJellyfin, pingJellyfin } from "./jellyfin"
 import { isTv } from "./device"
+import { checkAddon } from "./stremio/client"
+import { closeStremio, stremio, stremioEnv } from "./stremio"
+import { known } from "./sources"
 import { useApp } from "./store"
 import { applyMatches, buildMatchIndex, ItemMap, mergeSources, mergeSourcesAsync, type Found, type Merged } from "./merge-pure"
 import { applyLogos, type LogoIndex } from "./logos-pure"
@@ -53,7 +56,7 @@ const summary = (src: Record<string, SrcState>) => {
     : bad ? { status: "error" as const, msg: bad.msg } : { status: "idle" as const, msg: "" }
 }
 
-const enabled = () => useApp.getState().sources.filter((s) => s.enabled !== false)
+const enabled = () => useApp.getState().sources.filter((s) => s.enabled !== false && known(s))
 
 function patch(id: string, p: Partial<SrcState>) {
   useCatalog.setState((st) => {
@@ -87,7 +90,7 @@ let mergeAbort: { aborted: boolean } | undefined
 const mergeInput = () => {
   const st = useApp.getState().settings
   return {
-    parts: enabled().filter((s) => raw.has(s.id)).map((s) => ({ id: s.id, items: raw.get(s.id)!, self: s.type === "xtream" || s.type === "m3u" })),
+    parts: enabled().filter((s) => raw.has(s.id)).map((s) => ({ id: s.id, items: s.type === "stremio" ? raw.get(s.id)!.filter((i) => !i.unlisted) : raw.get(s.id)!, self: s.type === "xtream" || s.type === "m3u" })),
     opts: { media: st.groupMedia !== false, live: !!st.groupLive },
   }
 }
@@ -98,6 +101,8 @@ function publish(m: Merged, sig: string) {
   pristine = m.items.slice()
   liveRaw = m.byKind.live
   matchIx = undefined
+  // on no list, but found by id (a favorite or a search result no catalog page has)
+  for (const s of enabled()) if (s.type === "stremio") for (const i of raw.get(s.id) ?? []) if (i.unlisted && !m.byId.has(i.id)) m.byId.set(i.id, i)
   logoMemo = undefined
   cur = withLogos(applyMatches(m, useApp.getState().settings.metaMatch, found(), { owned: true }), true)
   // a first merge that ran in slices (TV): the sources were ready before it landed, so the status returns to ready here
@@ -200,7 +205,6 @@ export function addPosters(add: Record<string, Found>) {
   }
   posterTimer ??= window.setTimeout(fire, 2000)
 }
-export const clearPosters = () => { posters = {}; void del(POSTERS).catch(logQuiet("Clear posters", "storage")); if (raw.size) scheduleMerge(false, "all") }
 
 /** Channel logos: manual logo matches, then the source's own, then the bundled index by name (loaded once, then re-applied). */
 let logoIx: LogoIndex | null = null
@@ -240,7 +244,7 @@ const ping = (s: Source) => (s.type === "plex" ? pingPlex(s) : pingJellyfin(s))
  * Xtream has three parts (live / movie / series); M3U and Plex/Jellyfin load in one.
  */
 type Part = XtreamKind | "all"
-const PARTS: Record<Source["type"], readonly Part[]> = { xtream: ["live", "movie", "series"], m3u: ["all"], plex: ["all"], jellyfin: ["all"] }
+const PARTS: Record<Source["type"], readonly Part[]> = { xtream: ["live", "movie", "series"], m3u: ["all"], plex: ["all"], jellyfin: ["all"], stream: ["all"], stremio: ["all"] }
 type Cached = { at: number; v: number; items: Item[]; server?: string }
 const partKey = (id: string, part: Part) => `cat:${id}:${part}`
 const kindsOf = (p: Part): Kind[] => (p === "all" ? ["live", "movie", "series"] : [p])
@@ -249,15 +253,48 @@ async function readPart(id: string, part: Part): Promise<Cached | undefined> {
 }
 const writePart = (id: string, part: Part, c: Cached) => { void set(partKey(id, part), c).catch(logQuiet(`Cache catalog ${id}:${part}`, "storage")) }
 
+/** One stream link: a single live channel named after the source. The TV app knows it as `<source>|live|0` too, so favorites follow (tv/crates/leen-iptv, `single_stream`). */
+const streamItems = (s: Source): Item[] => [{ id: `${s.id}|live|0`, kind: "live", name: s.name, group: s.name, url: s.url!, num: 1 }]
+
+/** A Stremio source's list; titles the profiles keep that no catalog page has are fetched by id (the TV's by_refs). */
+async function stremioItems(src: Source, step: (m: string) => void): Promise<Item[]> {
+  const data = Object.values(useApp.getState().data)
+  const wanted = [...new Set(data.flatMap((d) => [...d.favs, ...d.recents, ...Object.keys(d.progress)]).filter((id) => id.startsWith(src.id + "|")))]
+  const s = await stremio(src, true)
+  return s.items(wanted, (done, total) => step(`${done} / ${total}`))
+}
+
+/** Titles found by asking a source (addon search): they open and can be kept, without joining any list. */
+export function addUnlisted(sourceId: string, items: Item[]) {
+  const have = raw.get(sourceId)
+  if (!have || !cur) return
+  const add = items.filter((i) => !cur!.byId.has(i.id)).map((i) => ({ ...i, unlisted: true }))
+  if (!add.length) return
+  raw.set(sourceId, have.concat(add))
+  const byId = new ItemMap(cur.byId)
+  for (const i of add) byId.set(i.id, i)
+  useCatalog.setState((cur = { ...cur, byId }))
+}
+
 /** Fetch one part of a source's catalog. */
 async function fetchPart(src: Source, part: Part, proxy: string, step: (m: string) => void): Promise<Item[]> {
   if (src.type === "xtream") return loadXtreamKind(src, proxy, part as XtreamKind, step)
+  if (src.type === "stream") return streamItems(src)
+  if (src.type === "stremio") return stremioItems(src, step)
   if (src.type === "m3u") {
     step(t("errors.source.downloading"))
     return parseM3U(await fetchText(px(src.url!, proxy)), src.id)
   }
   const run = (s: Source) => s.type === "plex" ? loadPlex(s, proxy, step) : loadJellyfin(s, proxy, step)
   try { return await run(src) } catch (e) { logError(e, { level: "warn", ctx: `${src.name} (${part}): retrying on another address` }); return await run(await ensure(src, true)) } // one retry on the other address (the second error is the one shown)
+}
+
+/** Ask a source with what was typed before any of it is saved (Add a source, Edit source); throws what is wrong. Plex finds its own address, and a stream's answer is the player's. */
+export async function checkSource(s: Source, proxy: string) {
+  if (s.type === "xtream") await xtreamAuth(s, proxy)
+  else if (s.type === "jellyfin") await jellyfinServerInfo(s.server!)
+  else if (s.type === "stremio") for (const url of s.addons ?? []) await checkAddon(stremioEnv(), url)
+  else if (s.type === "m3u" && !parseM3U(await fetchText(px(s.url!, proxy)), s.id).length) throw new Error(t("errors.source.emptyPlaylist"))
 }
 
 /** Refresh ONE cached part behind the screen (its stale copy is already showing); a failure leaves the cache alone. */
@@ -278,8 +315,6 @@ async function refreshPart(src: Source, part: Part, proxy: string, tk: number) {
  * ponytail: the timer only retries hidden servers; one that drops while connected is noticed on a network event or a load, add a probe of the connected ones if that is too slow.
  */
 function unreachable(id: string, e: unknown) {
-  const { sourceFilter, setSourceFilter } = useApp.getState()
-  if (sourceFilter.includes(id)) setSourceFilter(sourceFilter.filter((x) => x !== id)) // a stale pick must not leave the grid empty
   patch(id, { status: "error", msg: explain(e, useApp.getState().sources.find((s) => s.id === id)?.name), wait: [] })
   if (raw.delete(id)) remerge()
 }
@@ -293,7 +328,7 @@ async function loadOne(s0: Source, proxy: string, force?: boolean) {
   const live = () => tok.get(s0.id) === tk
   patch(s0.id, { status: "loading", msg: t("errors.source.loading") })
   const multi = s0.type === "plex" || s0.type === "jellyfin"
-  const parts = PARTS[s0.type]
+  const parts = PARTS[s0.type] ?? []
   let got: Item[] = []
   // what we have so far goes into the merged catalog straight away (status ready: the rest keeps arriving in the background)
   let done = 0
@@ -329,7 +364,7 @@ async function loadOne(s0: Source, proxy: string, force?: boolean) {
       await rd
       if (!live()) return
       push(parts.flatMap((_, i) => (hit(i) ? cache[i]!.items : [])), parts.filter((_, i) => hit(i)))
-      parts.forEach((part, i) => { if (hit(i) && Date.now() - cache[i]!.at >= TTL) void refreshPart(src, part, proxy, tk) })
+      parts.forEach((part, i) => { if (hit(i) && Date.now() - cache[i]!.at >= (src.type === "stremio" ? TTL / 24 : TTL)) void refreshPart(src, part, proxy, tk) })
     }
     for (const [i, part] of parts.entries()) {
       if (hit(i)) continue
@@ -340,7 +375,7 @@ async function loadOne(s0: Source, proxy: string, force?: boolean) {
       push(items, [part])
     }
     if (!got.length) throw new Error(t("errors.source.noChannels"))
-    if (multi) pullHistory(src, proxy)
+    if (multi || src.type === "stremio") pullHistory(src, proxy)
   } catch (e) {
     if (!live()) return
     if (multi) return unreachable(s0.id, e)
@@ -397,14 +432,14 @@ export const useCatalog = create<C>(() => ({
   primaryOf: new Map(),
   byKind: { live: [], movie: [], series: [] },
   groups: empty,
-  forget: (id) => { for (const p of ["live", "movie", "series", "all"] as Part[]) void del(partKey(id, p)); void del("cat:" + id) },
+  forget: (id) => { closeStremio(id); for (const p of ["live", "movie", "series", "all"] as Part[]) void del(partKey(id, p)); void del("cat:" + id) },
   load: (src, proxy, force) => loadOne(src, proxy, force),
   retry: (id) => {
     const s = useApp.getState().sources.find((x) => x.id === id)
     return s ? loadOne(s, useApp.getState().settings.proxy, true) : Promise.resolve()
   },
   async loadAll(all, proxy, force) {
-    const on = all.filter((s) => s.enabled !== false)
+    const on = all.filter((s) => s.enabled !== false && known(s))
     const keep = new Set(on.map((s) => s.id))
     for (const id of [...raw.keys(), ...Object.keys(useCatalog.getState().sources)]) {
       if (keep.has(id)) continue
@@ -418,7 +453,7 @@ export const useCatalog = create<C>(() => ({
     // channel logos: start the bundled index now, so it is usually ready for the first merge instead of costing a second one
     if (on.some((s) => s.type !== "plex")) void startLogos()
     await pool(on, isTv ? 1 : 2, (s) => {
-      if (!force && raw.has(s.id)) { if (s.type === "plex" || s.type === "jellyfin") pullHistory(s, proxy); return }
+      if (!force && raw.has(s.id)) { if (s.type === "plex" || s.type === "jellyfin" || s.type === "stremio") pullHistory(s, proxy); return }
       if (!force && useCatalog.getState().sources[s.id]?.status === "loading") return
       return loadOne(s, proxy, force)
     })
@@ -427,17 +462,26 @@ export const useCatalog = create<C>(() => ({
 
 /** Nothing of `kind` is in the catalog yet, but some is on its way: a source is still fetching that part, or a merge that brings it in has not landed.
  *  Pages show their loading skeleton instead of an empty state ("Nothing here" while an Xtream panel is still sending its movies). */
-export const useKindPending = (kind: Kind) => useCatalog((s) => !s.byKind[kind].length && (s.merging || Object.values(s.sources).some((x) => x.status !== "error" && !!x.wait?.includes(kind))))
+export const useKindPending = (kind: Kind) => {
+  const picked = useApp((s) => s.sourceFilter)
+  return useCatalog((s) => {
+    const coming = (x?: SrcState) => !!x && x.status !== "error" && !!x.wait?.includes(kind)
+    // kept to picked sources, what the others already have does not count
+    if (picked.some((id) => s.sources[id] && s.sources[id].status !== "error")) return picked.some((id) => coming(s.sources[id]))
+    return !s.byKind[kind].length && (s.merging || Object.values(s.sources).some(coming))
+  })
+}
 /** The progress line of what is still loading: the overall message before anything is ready, then the message of a source still fetching parts. */
 export const useLoadMsg = () => useCatalog((s) => (s.status === "ready" ? Object.values(s.sources).find((x) => x.status !== "error" && x.wait?.length && x.msg)?.msg ?? "" : s.msg))
 
-/** Plex/Jellyfin watch history (watched + in progress, with the server's last-watched time) into the current profile; at most every 5 minutes per source and profile. */
+/** Plex / Jellyfin / Stremio watch history (watched + in progress, with the server's last-watched time) into the current profile; at most every 5 minutes per source and profile. */
 const pulled = new Map<string, number>()
 function pullHistory(s: Source, proxy: string) {
   const pid = useApp.getState().profileId, key = `${s.id}:${pid}`
   if (Date.now() - (pulled.get(key) ?? 0) < 5 * 60_000) return
   pulled.set(key, Date.now())
-  ;(s.type === "plex" ? plexHistory : jellyfinHistory)(s, proxy).then(
+  const history = s.type === "stremio" ? stremio(s).then(async (x) => { await x.refresh(); return x.watches() }) : (s.type === "plex" ? plexHistory : jellyfinHistory)(s, proxy)
+  history.then(
     (w) => { if (useApp.getState().profileId === pid) useApp.getState().pullProgress(w) },
     () => pulled.delete(key), // unreachable now: try again on the next load
   )

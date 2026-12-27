@@ -1,7 +1,6 @@
 import { ArrowLeft } from "lucide-react"
 import { Card, Pill, RoundButton, SkelGrid } from "@/components/gtv"
 import { Empty, Pending, Shell, VGrid, useCardFlags } from "@/components/tv/ui"
-import { SourceFilter } from "../../common/source-ui"
 import { useGenre } from "@/layouts/hooks/use-genre"
 import { isTv } from "@/lib/device"
 import { fmt, useT } from "@/lib/i18n"
@@ -25,7 +24,6 @@ export default function GenrePage({ id }: { id: string }) {
         {available && hasMore && <Pill variant="primary" disabled={loading} onClick={() => void more()} className="ms-auto">{loading ? t("gtv.genre.searching") : t("gtv.genre.findMore")}</Pill>}
       </div>
     )}
-    <SourceFilter />
   </>)
   return (
     <Shell page={kind === "movie" ? "movies" : "series"} title={genre}>

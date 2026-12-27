@@ -55,13 +55,9 @@ const lookupKey = (kind: string, ct: { title: string; year?: string }, xid: stri
 /** no provider knew the title (a lookup that found it has a plot or a cast) */
 export { isEmptyMeta }
 
-/** Settings > Fix matches: look a title up the way Detail would (same cache entry, no panel info) so it counts as checked. true = a provider knew it. */
-export async function checkTitle(item: Item, cfgs: ProviderCfg[]): Promise<boolean> {
-  return !isEmptyMeta(await titleMeta(item, cfgs))
-}
 /** Cache key of titleMeta's lookup (the background queue drops it to try a title again). */
 export const titleLookupKey = (item: Item, cfgs: ProviderCfg[]) => lookupKey(item.kind === "series" ? "series" : "movie", cleanTitle(item.srcName ?? item.name), "", undefined, sigOf(cfgs))
-/** The cached lookup behind checkTitle (and Replace posters, which wants its poster). Panel info is not used, so the panel's own poster never shows up here. */
+/** The cached lookup of the background queue. Panel info is not used, so the panel's own poster never shows up here. */
 export async function titleMeta(item: Item, cfgs: ProviderCfg[]): Promise<Meta> {
   const ct = cleanTitle(item.srcName ?? item.name)
   const kind = item.kind === "series" ? "series" : "movie"

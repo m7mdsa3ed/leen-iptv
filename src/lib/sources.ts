@@ -6,10 +6,11 @@ import { srcOfId } from "./merge-pure"
 
 export { srcOfId }
 
-export const SOURCE_COLORS: Record<Source["type"], string> = { xtream: "#3b82f6", m3u: "#64748b", plex: "#e5a00d", jellyfin: "#aa5cc3" }
-export const SOURCE_LABELS: Record<Source["type"], string> = { xtream: "IPTV", m3u: "M3U", plex: "Plex", jellyfin: "Jellyfin" }
-/** 8 swatches for the color picker (first four = the type defaults). */
-export const SOURCE_SWATCHES = ["#3b82f6", "#64748b", "#e5a00d", "#aa5cc3", "#10b981", "#ef4444", "#ec4899", "#06b6d4"]
+export const SOURCE_COLORS: Record<Source["type"], string> = { xtream: "#3b82f6", m3u: "#64748b", plex: "#e5a00d", jellyfin: "#aa5cc3", stream: "#64748b", stremio: "#e67abd" }
+export const SOURCE_LABELS: Record<Source["type"], string> = { xtream: "IPTV", m3u: "M3U", plex: "Plex", jellyfin: "Jellyfin", stream: "IPTV", stremio: "Stremio" }
+
+/** A source saved by a newer build may be of a type this one cannot open: it is kept, and left alone. */
+export const known = (s: { type: string }) => Object.prototype.hasOwnProperty.call(SOURCE_LABELS, s.type)
 
 export type SourceMeta = Source & { color: string; label: string; enabled: boolean }
 
@@ -37,7 +38,7 @@ export const useSourceOf = (item?: { id: string }): SourceMeta | undefined => {
 /** Enabled sources (priority order) with resolved color/label. */
 export function useSources(): SourceMeta[] {
   const sources = useApp((s) => s.sources)
-  return useMemo(() => sources.filter((s) => s.enabled !== false).map(withMeta), [sources])
+  return useMemo(() => sources.filter((s) => s.enabled !== false && known(s)).map(withMeta), [sources])
 }
 
 /** Readable text color (dark or white) for a chip with 6-digit hex background. */

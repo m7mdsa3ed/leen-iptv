@@ -3,7 +3,6 @@ import { ActionsMenu } from "@/components/tv/actions-menu"
 import { Card, RoundButton } from "@/components/gtv"
 import { Empty, Pending, Shell, VGrid, useCardFlags } from "@/components/tv/ui"
 import { TextInput } from "@/components/tv/text-input"
-import { SourceFilter } from "../../common/source-ui"
 import { useKindPending } from "@/lib/catalog"
 import { useCategory } from "@/layouts/hooks/use-category"
 import { isTv } from "@/lib/device"
@@ -34,7 +33,6 @@ export default function CategoryPage({ id }: { id: string }) {
         )} />
       )}
     </div>
-    <SourceFilter />
   </>)
   return (
     <Shell page={kind === "movie" ? "movies" : "series"} title={group}>

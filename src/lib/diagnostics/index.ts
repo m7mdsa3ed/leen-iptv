@@ -1,4 +1,3 @@
-import type { Source } from "@/lib/types"
 import { useApp } from "@/lib/store"
 import { deviceChecks, networkChecks, playbackChecks, serviceChecks } from "./basic"
 import { sourceChecks, streamChecks } from "./sources"
@@ -27,11 +26,6 @@ function makeEnv(sync: Env["sync"]): Env {
       return v
     },
   }
-}
-
-/** Connection test of a draft (not yet saved) source: only that source's own checks, without the catalog status of the saved one. */
-export function testChecks(draft: Source, sync: Env["sync"]): Check[] {
-  return sourceChecks(draft, makeEnv(sync)).filter((c) => !c.id.endsWith(".catalog"))
 }
 
 export function buildChecks(sync: Env["sync"]): Check[] {

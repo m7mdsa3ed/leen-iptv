@@ -30,9 +30,9 @@ const s = (description: string) => ({ type: "string", description })
 const oneOf = (description: string, of: readonly string[]) => ({ type: "string", description, enum: of })
 
 const SECTION: Record<string, SectionKey> = {
-  account: "account", profiles: "profiles", sources: "sources", add_source: "sources", metadata: "metadata", fix_matches: "fixes", notifications: "notifications",
-  playback_settings: "playback", subtitle_settings: "subtitles", display_settings: "appearance", screen_saver_settings: "appearance", navigation_settings: "browsing",
-  voice_settings: "assistant", device_settings: "device", general_settings: "about",
+  account: "account", sources: "sources", add_source: "sources", metadata: "metadata", fix_matches: "fixes", notifications: "notifications",
+  playback_settings: "playback", subtitle_settings: "subtitles", display_settings: "browsing", screen_saver_settings: "saver", navigation_settings: "browsing",
+  voice_settings: "assistant", device_settings: "about", general_settings: "about",
 }
 const TAB: Record<string, string> = { home: "home", movies: "movies", shows: "series", live: "live", settings: "settings" }
 const PLACES = [...Object.keys(TAB), "search", ...Object.keys(SECTION), "chats", "history", "screen_saver", "back"]

@@ -7,6 +7,8 @@ import { Avatar } from "@/components/gtv"
 import { useT } from "@/lib/i18n"
 import { openPalette } from "@/components/tv/search-palette"
 import { useLayoutDef } from "./index"
+import { useMediaLibraries } from "./hooks/use-media"
+import { TABS_MEDIA } from "./tabs"
 
 /** Common Shell state: tabs = the active layout's def.tabs; go(route) resets the stack (no-op on the current page); search is route "search", profile/settings is route "settings". */
 export function useShellNav(page: string) {
@@ -16,7 +18,11 @@ export function useShellNav(page: string) {
   const mode = useMode()
   const t = useT()
   const def = useLayoutDef()
-  const tabs = useMemo(() => def.tabs.map((x) => ({ ...x, label: t(x.labelKey) })), [def, t]) // localised labels
+  const libs = useMediaLibraries()
+  const tabs = useMemo(() => {
+    const media = def.id === "kids" ? [] : TABS_MEDIA.filter((x) => libs.some((l) => l.media === x.key))
+    return [...def.tabs, ...media].map((x) => ({ ...x, label: t(x.labelKey) })) // localised labels
+  }, [def, t, libs])
   return { tabs, go: (k: string) => (k === "search" ? openPalette() : k !== page && reset(k)), status, profile, mode, mobile: mode === "mobile", tv: mode === "tv" }
 }
 

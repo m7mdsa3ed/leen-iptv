@@ -7,13 +7,19 @@ import { describeError, errorFacts } from "./errlog-pure"
 // or a bare base like "http://lan:8787" (our server/proxy.mjs, /p?url=).
 // True when the server hosting this page also exposes /p (Vite dev/preview, `pnpm proxy`). Probed once at startup.
 let local = false
+let joins = false // ... and it can join a live HLS channel into one TS stream (server/hls-join.mjs)
 export const probeProxy = async () => {
   if (!/^https?:$/.test(location.protocol)) return
   try {
     const r = await fetch("/p", { cache: "no-store" })
     local = r.status === 400 && (await r.text()).includes("bad url")
+    joins = local && r.headers.get("x-leen-join") === "1"
   } catch { /* no local proxy */ }
 }
+
+export const canJoin = () => joins
+/** The joined form of a playlist's proxy URL, or null when it is not fetched through our own proxy or that cannot join. */
+export const joinUrl = (url: string) => (joins && url.startsWith("/p?url=") ? `${url}&join=1` : null)
 
 /** True when this https page can't load the (http) URL directly. */
 export const mixed = (url: string) => location.protocol === "https:" && url.startsWith("http:")
@@ -89,7 +95,7 @@ export function explain(e: unknown, ctx?: string): string {
 const bodyOf = async (r: Response) => { try { return (await r.text()).slice(0, 1500) } catch { return undefined } }
 
 /** fetch with a timeout (AbortSignal.timeout is Chrome 103; webOS 23 is Chromium 94). Throws HttpError on a non-2xx answer.
- *  Every failure is logged as a warning (method, URL, status, start of the body) unless `o.probe`: discovery calls that are expected to miss (LAN scan, address detection). */
+ *  Every failure is logged as a warning (method, URL, status, start of the body) unless `o.probe`: discovery calls that are expected to miss (address detection). */
 export async function fetchT(url: string, ms = 60000, init?: RequestInit, o?: { probe?: boolean }): Promise<Response> {
   const c = new AbortController()
   const t = setTimeout(() => c.abort(), ms)
@@ -148,46 +154,4 @@ export async function plexFetch(url: string, proxy: string, init?: RequestInit, 
     if (!(e instanceof TypeError) || p === url) throw e
     return fetchT(p, ms, init, o)
   }
-}
-
-/** This device's own /24 prefixes via a WebRTC host candidate (webOS and most browsers expose the LAN address; Chrome may hide it behind mDNS, then this is []). */
-function rtcSubnets(): Promise<string[]> {
-  return new Promise((res) => {
-    const out = new Set<string>()
-    let pc: RTCPeerConnection | undefined
-    const done = () => { try { pc?.close() } catch { /* closed */ } res([...out]) }
-    try {
-      pc = new RTCPeerConnection({ iceServers: [] })
-      pc.createDataChannel("")
-      pc.onicecandidate = (e) => {
-        if (!e.candidate) return done()
-        const ip = e.candidate.candidate.split(" ")[4] ?? ""
-        const m = /^(\d+\.\d+\.\d+)\.\d+$/.exec(ip)
-        if (m && !/^(0|127|169)\./.test(m[1])) out.add(m[1])
-      }
-      pc.createOffer().then((o) => pc!.setLocalDescription(o)).catch(done)
-      setTimeout(done, 800)
-    } catch { res([]) }
-  })
-}
-
-/** Sweep the likely home subnets (the page's own /24 first, then the usual router defaults) for a server on `port`.
-    Browsers can't do UDP discovery or read their LAN address, so this is a plain /24 probe: ~250 hosts per subnet, 80 at a time.
-    Direct requests only (an https page can't reach http hosts, and the /p proxy may sit on another network), so it returns [] there. */
-export async function scanLan(port: number, probe: (base: string) => Promise<string | null>, onProgress?: (pct: number) => void): Promise<{ server: string; name: string }[]> {
-  if (location.protocol === "https:") return []
-  const own = /^(\d+\.\d+\.\d+)\.\d+$/.exec(location.hostname)?.[1]
-  const subnets = [...new Set([...(await rtcSubnets()), own, "192.168.1", "192.168.0", "10.0.0", "192.168.68", "10.0.1", "192.168.2"].filter((x): x is string => !!x))]
-  const hosts = subnets.flatMap((s) => Array.from({ length: 254 }, (_, i) => `${s}.${i + 1}`))
-  const out: { server: string; name: string }[] = []
-  let next = 0, done = 0
-  const worker = async () => {
-    while (next < hosts.length) {
-      const h = hosts[next++], server = `http://${h}:${port}`
-      try { const name = await probe(server); if (name) out.push({ server, name }) } catch { /* closed or no route */ }
-      onProgress?.(Math.round((++done / hosts.length) * 100))
-    }
-  }
-  await Promise.all(Array.from({ length: 80 }, worker))
-  return out
 }

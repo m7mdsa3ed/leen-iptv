@@ -21,6 +21,7 @@ import enKids from "./en/kids.ts"
 import enLite from "./en/lite.ts"
 import enReel from "./en/reel.ts"
 import enAsk from "./en/ask.ts"
+import enMedia from "./en/media.ts"
 import arCommon from "./ar/common.ts"
 import arNav from "./ar/nav.ts"
 import arSource from "./ar/source.ts"
@@ -42,6 +43,7 @@ import arKids from "./ar/kids.ts"
 import arLite from "./ar/lite.ts"
 import arReel from "./ar/reel.ts"
 import arAsk from "./ar/ask.ts"
+import arMedia from "./ar/media.ts"
 
-export const en: Dict = { ...enCommon, ...enNav, ...enSource, ...enHooks, ...enGtv, ...enPages, ...enPlayer, ...enErrors, ...enSync, ...enSettings, ...enWelcome, ...enTrailer, ...enDiag, ...enSpotlight, ...enCinema, ...enMosaic, ...enChannel, ...enKids, ...enLite, ...enReel, ...enAsk }
-export const ar: Dict = { ...arCommon, ...arNav, ...arSource, ...arHooks, ...arGtv, ...arPages, ...arPlayer, ...arErrors, ...arSync, ...arSettings, ...arWelcome, ...arTrailer, ...arDiag, ...arSpotlight, ...arCinema, ...arMosaic, ...arChannel, ...arKids, ...arLite, ...arReel, ...arAsk }
+export const en: Dict = { ...enCommon, ...enNav, ...enSource, ...enHooks, ...enGtv, ...enPages, ...enPlayer, ...enErrors, ...enSync, ...enSettings, ...enWelcome, ...enTrailer, ...enDiag, ...enSpotlight, ...enCinema, ...enMosaic, ...enChannel, ...enKids, ...enLite, ...enReel, ...enAsk, ...enMedia }
+export const ar: Dict = { ...arCommon, ...arNav, ...arSource, ...arHooks, ...arGtv, ...arPages, ...arPlayer, ...arErrors, ...arSync, ...arSettings, ...arWelcome, ...arTrailer, ...arDiag, ...arSpotlight, ...arCinema, ...arMosaic, ...arChannel, ...arKids, ...arLite, ...arReel, ...arAsk, ...arMedia }

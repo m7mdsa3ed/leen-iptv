@@ -1,6 +1,6 @@
 // node scripts/diagnostics.check.ts : the diagnostics report must never carry credentials
 import assert from "node:assert/strict"
-import { redact } from "../src/lib/diagnostics/redact.ts"
+import { hideUrl, redact } from "../src/lib/diagnostics/redact.ts"
 
 const gone = (input: string, ...secrets: string[]) => {
   const out = redact(input)
@@ -32,4 +32,9 @@ gone("sb_publishable_AbCdEf123", "AbCdEf123")
 // hostnames and plain facts stay readable
 assert.equal(redact("Plex 192.168.1.20:32400 reachable in 12 ms (HTTP 200)"), "Plex 192.168.1.20:32400 reachable in 12 ms (HTTP 200)")
 assert.equal(redact("https://pms.example:32400/identity"), "https://pms.example:32400/identity")
+assert.equal(redact('{"authKey":"abc123secret"}'), '{"authKey":"[redacted]"}')
+// an addon's keys are part of its path: once its origin is known, nothing after it is shown
+hideUrl("https://addon.example/S3CRET/manifest.json")
+assert.equal(redact("GET https://addon.example/S3CRET/stream/movie/tt1.json failed"), "GET https://addon.example/[redacted] failed")
+assert.equal(redact("https://addon.example.org/open"), "https://addon.example.org/open")
 console.log("diagnostics.check ok")

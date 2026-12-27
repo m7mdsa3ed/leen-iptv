@@ -6,6 +6,8 @@ import { fmt, t } from "@/lib/i18n"
 import { jfActiveKind, jfCands, jfUrl, normServer } from "@/lib/jellyfin-pure"
 import { jellyfinStopTranscode, jellyfinStreamUrl } from "@/lib/jellyfin"
 import { mixed, px, pxStream } from "@/lib/net"
+import { stremioEnv } from "@/lib/stremio"
+import { Stremio } from "@/lib/stremio/client"
 import { plexStopTranscode, plexStreamUrl, plexUrl } from "@/lib/plex"
 import { allowedConns, connKind, plexMode, sortConns } from "@/lib/plex-pure"
 import { srcOfId } from "@/lib/merge-pure"
@@ -124,6 +126,14 @@ export function sourceChecks(src: Source, env: Env): Check[] {
       return res(has ? "ok" : "fail", `HTTP ${r.status} · #EXTM3U: ${has ? t("diag.yes") : t("diag.no")} · ${t("diag.src.m3u.sample", { n })} · ${t(path === "direct" ? "diag.src.viaDirect" : "diag.src.viaProxy")}`, has ? undefined : t("diag.src.m3u.notM3u"), ms(r))
     })
   }
+
+  // names only: an addon's address can hold its owner's keys
+  if (src.type === "stremio") add("addons", t("diag.src.stremio"), async () => {
+    const x = new Stremio(src, stremioEnv())
+    const left = await x.connect() // throws when no addon answers
+    const lines = [t("diag.src.stremio.ok", { n: fmt.number(x.addons.length) }), ...left].join("\n")
+    return x.ended ? res("fail", lines, t("source.stremio.ended")) : res(left.length ? "warn" : "ok", lines)
+  })
 
   if (src.type === "plex") out.push(...plexChecks(src, env))
   if (src.type === "jellyfin") out.push(...jellyfinChecks(src, env))
@@ -282,6 +292,7 @@ function streamCheck(src: Source, item: Item, live: boolean): Check {
 }
 
 export function streamChecks(src: Source): Check[] {
+  if (src.type === "stremio") return [] // its streams are asked for one title at a time, from whoever an addon points to
   const items = [...useCatalog.getState().byId.values()].filter((i) => srcOfId(i.id) === src.id && !i.id.includes("|ep|"))
   const live = src.type === "plex" ? undefined : items.find((i) => i.kind === "live")
   const vod = items.find((i) => i.kind === "movie")

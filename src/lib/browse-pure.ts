@@ -1,12 +1,13 @@
 import type { Item } from "./types"
 import { yearOf } from "./meta/title.ts"
 import { LOCALE, fold, type Lang } from "./i18n/pure.ts"
+import { plain, rank, type Wanted } from "../voice/match-pure.ts"
 
 /** The extra filters of the browse filter panel. Pure (node scripts/browse.check.ts). */
 
 export type Watch = "new" | "started" | "done"
-/** Extra browse filters (unset = any): watch state, decade (1990 = 1990-1999) and minimum rating (out of 10). */
-export type More = { watch?: Watch; decade?: number; rating?: number }
+/** Extra browse filters (unset = any): watch state, decade (1990 = 1990-1999), minimum rating (out of 10) and genre (its key). */
+export type More = { watch?: Watch; decade?: number; rating?: number; genre?: string }
 type Prog = Record<string, { pos: number; dur: number } | undefined>
 
 // a loose year in a name ("Dune 2021", "EN - Dune - 2021 4K"): a standalone 1920..next-year token with a letter before it ("2001: A Space Odyssey" and "1917" are titles, "Blade Runner 2049" is in the future)
@@ -28,13 +29,46 @@ export function yearNum(i: Item) {
   if (y === undefined) years.set(i, (y = parseInt(i.year ?? "", 10) || parseInt(yearOf(i.name) ?? "", 10) || looseYear(i.name)))
   return y
 }
-const decadeOf = (i: Item) => { const y = yearNum(i); return y > 1900 ? Math.floor(y / 10) * 10 : 0 }
+/* A title merged from several sources is filtered by what any copy knows: an IPTV panel often has no year, rating or genre
+   where Plex, Jellyfin or a Stremio addon has them. */
+const copies = (i: Item) => (i.alts ? [i, ...i.alts] : [i])
+const decadeOf = (i: Item) => { let y = yearNum(i); if (!y) for (const a of i.alts ?? []) if ((y = yearNum(a))) break; return y > 1900 ? Math.floor(y / 10) * 10 : 0 }
+export const ratingOf = (i: Item) => { for (const c of copies(i)) { const n = parseFloat(c.rating ?? ""); if (n > 0) return n } return 0 }
+// sources name the same genre differently, and TV listings join two ("Sci-Fi & Fantasy")
+const ALIAS: Record<string, [string, string]> = { "science fiction": ["sci fi", "Sci-Fi"] }
+const genred = new WeakMap<Item, [string, string][]>()
+/** [key, name] of each genre of a title. */
+export function genresOf(i: Item): [string, string][] {
+  let g = genred.get(i)
+  if (g) return g
+  const by = new Map<string, string>()
+  for (const c of copies(i)) for (const raw of c.genres ?? []) for (const part of raw.split(/[&/,]/)) {
+    const p = plain(part)
+    if (!p) continue
+    const [key, name] = ALIAS[p] ?? [p, part.trim()]
+    if (!by.has(key)) by.set(key, name)
+  }
+  genred.set(i, (g = [...by]))
+  return g
+}
+/** The genres that have titles, the most titles first. */
+export function genreFacet(items: Item[]): [string, string][] {
+  const by = new Map<string, { name: string; n: number }>()
+  for (const i of items) for (const [key, name] of genresOf(i)) { const x = by.get(key); if (x) x.n++; else by.set(key, { name, n: 1 }) }
+  return [...by].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0])).map(([key, x]) => [key, x.name])
+}
 /** A series' progress entry is its last played episode, so a series is only ever "new" or "started". */
 export const watchOf = (i: Item, p?: { pos: number; dur: number }): Watch =>
   !p || !(p.pos > 0) ? "new" : i.kind !== "series" && p.pos / p.dur > 0.95 ? "done" : "started"
-export const moreCount = (f: More) => (f.watch ? 1 : 0) + (f.decade ? 1 : 0) + (f.rating ? 1 : 0)
+/** Watched or started on any of its sources counts. */
+const watchedOf = (i: Item, prog: Prog): Watch => {
+  const all = copies(i).map((c) => watchOf(i, prog[c.id]))
+  return all.includes("done") ? "done" : all.includes("started") ? "started" : "new"
+}
+export const moreCount = (f: More) => (f.watch ? 1 : 0) + (f.decade ? 1 : 0) + (f.rating ? 1 : 0) + (f.genre ? 1 : 0)
 export const matchMore = (i: Item, f: More, prog: Prog) =>
-  (!f.watch || watchOf(i, prog[i.id]) === f.watch) && (!f.decade || decadeOf(i) === f.decade) && (!f.rating || parseFloat(i.rating ?? "") >= f.rating)
+  (!f.watch || watchedOf(i, prog) === f.watch) && (!f.decade || decadeOf(i) === f.decade) && (!f.rating || ratingOf(i) >= f.rating) &&
+  (!f.genre || genresOf(i).some(([key]) => key === f.genre))
 /** Decades that have titles, newest first. */
 export const decadesOf = (items: Item[]) => [...new Set(items.map(decadeOf).filter(Boolean))].sort((a, b) => b - a)
 export const RATINGS = [5, 6, 7, 8]
@@ -57,6 +91,17 @@ export function foldedName(i: Item) {
   if (n === undefined) folded.set(i, (n = fold(i.name)))
   return n
 }
+const plains = new WeakMap<Item, [string, string]>() // plain name, and without its spaces
+const spaced = (name: string): [string, string] => { const p = plain(name); return [p, p.replaceAll(" ", "")] }
+/** How well a title answers what was typed (match-pure `rank`; -1 = not at all): by its name, or by the source's own where a match renamed it. */
+export function rankItem(i: Item, w: Wanted): number {
+  let n = plains.get(i)
+  if (!n) plains.set(i, (n = spaced(i.name)))
+  const r = rank(n[0], n[1], w, yearNum(i))
+  if (!i.srcName || r === 0) return r
+  const own = rank(...spaced(i.srcName), w, yearNum(i))
+  return own >= 0 && (r < 0 || own < r) ? own : r
+}
 const names = new Map<Lang, (a: Item, b: Item) => number>()
 /** A-Z title compare for the app language. One Collator per language: localeCompare with options builds a new one per call (~40x slower on big catalogs). */
 export function byName(lang: Lang) {
@@ -65,7 +110,7 @@ export function byName(lang: Lang) {
   return f
 }
 export type Sort = "default" | "az" | "rating" | "year" | "added"
-const byRating = (a: Item, b: Item) => (parseFloat(b.rating ?? "") || 0) - (parseFloat(a.rating ?? "") || 0)
+const byRating = (a: Item, b: Item) => ratingOf(b) - ratingOf(a)
 /** The list in this order (a new array; "default" = the list itself). Stable, so filtering the result keeps the same order as sorting the filtered list. */
 export const sortList = (l: Item[], sort: Sort, lang: Lang) =>
   sort === "az" ? [...l].sort(byName(lang)) : sort === "rating" ? [...l].sort(byRating) : sort === "year" ? [...l].sort(byRelease) : sort === "added" ? [...l].sort(byAdded) : l

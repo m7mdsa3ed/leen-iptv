@@ -26,7 +26,7 @@ export const saverOn = () => useSaver.getState().on
 // (its frame sits still), and any input ends the saver as usual.
 const blocked = () => {
   const p = usePlayerHost.getState()
-  return (!!p.s && !p.paused) || !!useTrailer.getState().cur || document.hidden || useRoute.getState().stack[useRoute.getState().stack.length - 1]?.name === "multi"
+  return (!!p.s && !p.paused) || !!useTrailer.getState().cur || document.hidden || useRoute.getState().stack[useRoute.getState().stack.length - 1]?.name === "multi" || !!document.querySelector("[data-slideshow]")
 }
 
 /**

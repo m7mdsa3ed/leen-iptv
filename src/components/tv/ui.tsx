@@ -9,6 +9,8 @@ import { imageUrl } from "@/lib/net"
 import { focusFirst, useRoute } from "@/lib/nav"
 import { Glide } from "./glide"
 import { catNavOf, useApp, useLists, useProfile } from "@/lib/store"
+import { dots } from "@/lib/art"
+import { tmdbAt } from "@/lib/art-pure"
 import { openListModal } from "./lists"
 import { GRID_K } from "@/lib/cards"
 import { Card, Pill, SkelBar, SkelGrid, SkelRail } from "@/components/gtv"
@@ -75,7 +77,7 @@ export function TvButton({ className, ...p }: React.ComponentProps<typeof Button
 /** Display name of a group chip: the FAV / ALL pseudo groups are localised, real categories are shown as-is. (FAV/ALL live in groups.tsx; literals here avoid an import cycle.) */
 export const groupLabel = (g: string, t: TFn) => (g === "Continue watching" ? t("common.continueWatching") : g === "Favorites" ? t("common.favorites") : g === "All" ? t("common.all") : g === "Other" ? t("common.other") : g)
 
-/** Category lists can be shown as a second side rail (Settings > Display > Categories = Sidebar; not on phones): a column right after the main rail, built
+/** Category lists can be shown as a second side rail (Settings > Navigation > Categories = Sidebar; not on phones): a column right after the main rail, built
  *  like it. Collapsed it is a strip of icons / initials and the page keeps clear of only that (`data-cats` on the page content); it opens over the page
  *  with the names and counts while D-pad / keyboard focus or a mouse is inside it, and on a first visit. Once focus, a press or the wheel goes to the page
  *  it folds back. D-pad: it is a [data-nav-rail] (nav.ts), so Up/Down stay in it and Left goes on to the main rail.
@@ -122,7 +124,7 @@ export const Chips = memo(function Chips({ items, active, onPick, locked, onKey,
   const t = useT()
   const lists = useLists()
   const listNames = useMemo(() => new Set(lists.map((l) => l.name)), [lists])
-  const { ref, side } = useCatSide() // the category list as a second side rail (Settings > Display): beside the page, not a row in it
+  const { ref, side } = useCatSide() // the category list as a second side rail (Settings > Navigation): beside the page, not a row in it
   const row = (
     <div data-nav-group="memory" className="rail !mb-0 !gap-3 !pb-2">
       {items.map((g) => (
@@ -158,11 +160,12 @@ export const Chips = memo(function Chips({ items, active, onPick, locked, onKey,
 })
 
 /** TMDB posters at tile size: panels often link the `original` (about 2000x3000) and metadata uses w500; a TV decodes every one of them on its slow CPU.
-    `w` = the width the tile is painted at: TMDB gets the matching size, anything else is resized by our own proxy when it is available. */
+    `w` = the width the tile is painted at in layout pixels; it gets the dots the screen has for it: TMDB the matching size, anything else resized by our own proxy when it is available. */
 const tileSize = (u?: string, w?: number) => {
   if (!u) return u
-  if (u.includes("/t/p/")) return u.replace(/\/t\/p\/(original|w500|w780|w1280)\//, `/t/p/${w && w <= 185 ? "w185" : w && w <= 342 ? "w342" : "w500"}/`)
-  return w ? imageUrl(u, w) : u
+  const px = w && Math.round(w * dots())
+  if (u.includes("/t/p/")) return tmdbAt(u, px || 500)
+  return px ? imageUrl(u, px) : u
 }
 
 /** 200px margin: a tile starts loading shortly before it scrolls in, so it is never seen empty, but a rail 3 screens down costs nothing. */
@@ -270,7 +273,7 @@ export function useOpen() {
 /** A stacked page is display:none and reports a 0x0 scroller. Keep the last real size instead, so its rows (and the card Back returns focus to) stay mounted. */
 const keepSize: typeof observeElementRect = (inst, cb) => observeElementRect(inst, (r) => { if (r.height > 0 && r.width > 0) cb(r) })
 
-/** TV text scale (Settings > Display). Pixel-sized layouts authored for the 20px base multiply by this. */
+/** TV text scale (Settings > Navigation). Pixel-sized layouts authored for the 20px base multiply by this. */
 export const useK = () => useApp((s) => (isTv ? s.settings.tvScale : 1))
 
 /** `head` scrolls with the grid (above the first row); `className` extends the scroller (e.g. under the mobile top bar).

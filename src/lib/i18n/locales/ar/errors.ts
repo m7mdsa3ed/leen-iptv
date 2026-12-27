@@ -7,7 +7,7 @@ const d: Dict = {
   "errors.http.tooMany": "طلبات كتير أوي (429). استنى شوية وحاول تاني.",
   "errors.http.server": "السيرفر بتاع المزوّد فيه مشكلة ({status}). حاول تاني بعدين.",
   "errors.http.other": "الطلب فشل ({status}).",
-  "errors.cors": "مقدرناش نوصل للسيرفر. اتأكد من العنوان والإنترنت. لو المتصفح بيمنعه (CORS)، حدد بروكسي من الإعدادات > التشغيل.",
+  "errors.cors": "مقدرناش نوصل للسيرفر. اتأكد من العنوان والإنترنت. لو المتصفح بيمنعه (CORS)، افتح ليين من السيرفر بتاعه، وهو بيوصّل الطلب.",
   "errors.timeout": "السيرفر اتأخر في الرد. حاول تاني.",
   "errors.stream.decode": "الجهاز ده مش قادر يشغّل البث ده.",
   "errors.connsInUse": "{act} من {max} اتصالات مستخدمة.",
@@ -28,10 +28,11 @@ const d: Dict = {
   "errors.source.loadingItem": "جاري تحميل {name}",
   "errors.source.loadingProgress": "جاري تحميل {name} ({done}/{total})",
   "errors.plex.codeExpired": "الكود انتهت صلاحيته. ابدأ من الأول.",
-  "errors.plex.noRouteLocal": "\"{name}\" مش متاح على الشبكة المحلية بتاعتك. اتصل بنفس الشبكة، أو غيّر وضع الاتصال من الإعدادات > المصادر.",
+  "errors.plex.noRouteLocal": "\"{name}\" مش متاح على الشبكة المحلية بتاعتك. اتصل بنفس الشبكة، أو شيل المصدر وضيفه من جديد من الإعدادات > المصادر.",
   "errors.plex.noRouteNoRelay": "مقدرناش نوصل لـ \"{name}\" من غير ريلاي Plex. اتأكد إن السيرفر شغال وإن الوصول من بعيد مفعّل.",
   "errors.plex.noRouteAny": "مقدرناش نوصل لـ \"{name}\" على أي عنوان من عناوينه. اتأكد إن السيرفر شغال وإن الوصول من بعيد مفعّل.",
   "errors.jellyfin.notServer": "العنوان ده مش شبه سيرفر Jellyfin.",
   "errors.jellyfin.wrongLogin": "اسم المستخدم أو كلمة السر غلط.",
+  "errors.source.emptyPlaylist": "القايمة اتحمّلت بس مفيهاش قنوات",
 }
 export default d

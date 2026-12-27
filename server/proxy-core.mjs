@@ -1,10 +1,12 @@
 // CORS proxy handler: /p?url=<encoded> (any method; body and x-plex-*/accept/content-type/authorization/x-api-key/range/api-key/x-user-agent headers are forwarded). Shared by `pnpm proxy` and the Vite dev/preview server.
 // A GET's redirect is handed back to the browser as /p?url=<target> (providers 302 streams to other hosts that send no CORS headers,
 // and to per-session token URLs that must be the ones the player keeps hitting); a POST's is followed here. HLS playlists are
-// rewritten so every segment/key goes back through /p too. Returns true when it handled the request.
+// rewritten so every segment/key goes back through /p too. /p?url=<live playlist>&join=1 answers one continuous MPEG-TS stream instead
+// (hls-join.mjs). Returns true when it handled the request.
 import { Readable } from "node:stream"
 import { lookup } from "node:dns/promises"
 import { imageWidth, writeResized } from "./image.mjs"
+import { joinHls, Unjoinable } from "./hls-join.mjs"
 
 // SSRF guard: block loopback / unspecified / link-local (metadata) targets; RFC1918 stays allowed for LAN servers.
 // ponytail: resolve-then-fetch, so DNS rebinding can still race it; pin the resolved IP if that matters.
@@ -20,12 +22,14 @@ async function guard(href) {
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-expose-headers": "*" }
 
-export function proxyHandler(req, res) {
+// `join: false` = a host that cuts long responses (api/p.mjs): the player reads x-leen-join from its startup probe (src/lib/net.ts) and keeps to hls.js
+export function proxyHandler(req, res, { join = true } = {}) {
   const u = new URL(req.url, "http://x")
   if (u.pathname !== "/p") return false
   if (req.method === "OPTIONS") return res.writeHead(204, CORS).end(), true
   const target = u.searchParams.get("url")
-  if (!/^https?:\/\//.test(target ?? "")) return res.writeHead(400, CORS).end("bad url"), true
+  if (!/^https?:\/\//.test(target ?? "")) return res.writeHead(400, join ? { ...CORS, "x-leen-join": "1" } : CORS).end("bad url"), true
+  if (join && req.method === "GET" && u.searchParams.get("join") === "1") return joinThrough(req, res, target), true
   // GET /p?url=...&w=342: a card-sized copy of a poster (server/image.mjs). Not for streams, playlists or anything with a range.
   const width = req.method === "GET" ? imageWidth(u.searchParams.get("w")) : undefined
   if (width && !req.headers.range) {
@@ -40,6 +44,25 @@ export function proxyHandler(req, res) {
   return true
 }
 
+/** Request headers an upstream may need; the rest (cookies, origin, ...) stay here. */
+const FORWARD = /^(x-plex-.*|x-emby-authorization|accept|content-type|range|api-key|x-user-agent|authorization|x-api-key)$/
+const forwarded = (req) => Object.fromEntries(Object.entries(req.headers).filter(([k]) => FORWARD.test(k)))
+
+/** A live playlist as one TS stream. 415 = it cannot be joined: play the playlist itself. */
+async function joinThrough(req, res, target) {
+  const ctl = new AbortController()
+  res.on("close", () => ctl.abort())
+  const { range: _, ...headers } = forwarded(req)
+  try {
+    await joinHls({ res, url: target, headers, guard, signal: ctl.signal, cors: CORS })
+    res.end()
+  } catch (e) {
+    ctl.abort() // whatever is still open upstream
+    if (res.headersSent) return res.destroy()
+    res.writeHead(e instanceof Unjoinable ? 415 : e?.status ?? (/blocked target/.test(String(e)) ? 403 : 502), CORS).end(`${e?.message ?? e}`)
+  }
+}
+
 /** The plain forward: any method/body, redirects followed by hand, HLS playlists rewritten, body streamed back. */
 function streamThrough(req, res, target, CORS) {
   const ctl = new AbortController()
@@ -48,9 +71,7 @@ function streamThrough(req, res, target, CORS) {
   const slow = setTimeout(() => ctl.abort(new Error("upstream timeout")), 20000)
   ;(async () => {
     try {
-      const headers = {}
-      for (const [k, v] of Object.entries(req.headers)) if (/^(x-plex-.*|x-emby-authorization|accept|content-type|range|api-key|x-user-agent|authorization|x-api-key)$/.test(k)) headers[k] = v
-      const init = { method: req.method, headers, redirect: "manual", signal: ctl.signal }
+      const init = { method: req.method, headers: forwarded(req), redirect: "manual", signal: ctl.signal }
       if (req.method !== "GET" && req.method !== "HEAD") {
         const chunks = []
         for await (const c of req) chunks.push(c)

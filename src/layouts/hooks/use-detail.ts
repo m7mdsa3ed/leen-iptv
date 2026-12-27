@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { get, set } from "idb-keyval"
 import { fmt, useT } from "@/lib/i18n"
 import { normalizeCfg, useMeta, useSeasonMeta, useSimilar } from "@/lib/meta"
@@ -12,12 +12,15 @@ import { useRoute } from "@/lib/nav"
 import { useApp, usePData } from "@/lib/store"
 import { withMeta, type SourceMeta } from "@/lib/sources"
 import { srcOfId } from "@/lib/merge-pure"
+import { nextUp } from "@/lib/progress-pure"
+import { fullArt } from "@/lib/art"
 import { useOpen } from "@/components/tv/ui"
 import { openMatch } from "@/components/tv/match"
 import type { Avail, EpisodeMeta, Meta } from "@/lib/meta/types"
 import type { Episode, Item } from "@/lib/types"
 import { plexDetail, plexScrobble, plexUnscrobble } from "@/lib/plex"
 import { jellyfinDetail, jellyfinMarkPlayed, jellyfinMarkUnplayed } from "@/lib/jellyfin"
+import { inLibrary, setInLibrary, stremioDetail, writeStremio } from "@/lib/stremio"
 import { seriesInfo, vodInfo } from "@/lib/xtream"
 import { logError, logQuiet } from "@/lib/errlog"
 
@@ -41,7 +44,7 @@ export type DetailRating = { source: string; value: string; votes?: string }
  *  resumeIdx, resumeLabel (localised "Resume"|"Play"), resuming (true = Resume; compare this, not the label), ratingName(source) (localises the generic "Rating" source name), canPlay (false while a show has no episodes yet; never disable the main button on it, playMain waits), play(queue|null, index) -> opens the player, playMain() (resume/play button; before a show's episodes load it sets `waiting` and plays once they arrive),
  *  trailer ({key,name}|undefined, TMDB/YouTube), trailers (all of them: trailers, teasers, featurettes), trailerLoading,
  *  avail (Avail[]: where to watch in the Watchmode region, [] when the provider is off / keyless / has nothing; looked up once the metadata has its ids), availLoading,
- *  fav, toggleFav(), similar: Item[], open(item) (PIN-aware, live -> player), openCategory(), openGenre(g), openPerson(castMember), back()
+ *  library ({ on, toggle() } for a Stremio title of a signed-in account, else null; also an entry of marks with `library`), fav, toggleFav(), similar: Item[], open(item) (PIN-aware, live -> player), openCategory(), openGenre(g), openPerson(castMember), back()
  * }
  */
 export function useDetail(id: string) {
@@ -74,8 +77,9 @@ export function useDetail(id: string) {
   const [error, setErr] = useState("")
   const [loaded, setLoaded] = useState(false) // Xtream info fetched (or not applicable): metadata providers can start
   const open = useOpen()
+  const [, setAsked] = useState(0)
 
-  // the source's detail (Xtream series/VOD info, Plex/Jellyfin item + episodes), stale-while-revalidate: the copy cached on this device
+  // the source's detail (Xtream series/VOD info, Plex/Jellyfin/Stremio item + episodes), stale-while-revalidate: the copy cached on this device
   // (`det:<item id>`) paints at once and lets the metadata lookup start (it waits for this, and its cache key needs the panel's TMDB id),
   // then the provider is asked anyway; its answer replaces the cached one only when something changed (a new episode), so nothing redraws for nothing
   useEffect(() => {
@@ -98,6 +102,8 @@ export function useDetail(id: string) {
       if (!live) return
       const run: Promise<Got> = src.type === "plex" || src.type === "jellyfin"
         ? (src.type === "plex" ? plexDetail : jellyfinDetail)(src, proxy, selected).then((r) => ({ info: r.info as Info, meta: r.meta, episodes: r.episodes }))
+        : src.type === "stremio"
+        ? stremioDetail(src, selected).finally(() => { if (live) setAsked((n) => n + 1) }) // the account's library state is read with it
         : selected.kind === "series"
         ? seriesInfo(src, proxy, selected).then((r) => ({ info: r.info, episodes: r.episodes }))
         : vodInfo(src, proxy, selected.sid!).then((r) => ({ info: r, episodes: [] }))
@@ -131,19 +137,10 @@ export function useDetail(id: string) {
   const pct = (x: { id: string }) => { const q = progress(x); return q ? Math.round((q.pos / q.dur) * 100) : 0 }
   const watched = (x: { id: string }) => !!progress(x) && progress(x).pos / progress(x).dur > 0.95
   // resume: the last-touched episode if unfinished, otherwise the one after it
-  const resumeIdx = (() => {
-    if (!isSeries) return 0
-    const last = episodes.map((e, i) => [i, progress(e.item)?.t ?? 0] as const).sort((a, b) => b[1] - a[1])[0]
-    return last && last[1] ? Math.min(episodes.length - 1, last[0] + (watched(episodes[last[0]].item) ? 1 : 0)) : 0
-  })()
-  // first load of a show: open the season you are in (the resume episode's), not always the first one
-  const autoSeason = useRef<string | undefined>(undefined)
-  useEffect(() => {
-    if (!rawEps.length || autoSeason.current === selId) return
-    autoSeason.current = selId
-    const s = episodes[resumeIdx]?.season
-    if (s != null && s !== season) setSeason(s)
-  }, [rawEps]) // eslint-disable-line react-hooks/exhaustive-deps
+  const resumeIdx = isSeries ? nextUp(episodes, d.progress) : 0
+  // the season you are in (the resume episode's) is the one open: at first, and when you played on into another; a season picked meanwhile stays
+  const inSeason = isSeries ? episodes[resumeIdx]?.season : undefined
+  useEffect(() => { if (inSeason != null) setSeason(inSeason) }, [selId, inSeason])
   // where the player resumes an item (same rule as player/use-tracking): unfinished local progress, else the server's offset; 0 = from the start
   const resumeOf = (x?: Item) => { const q = x && progress(x); return q && q.pos > 30 && q.pos / q.dur < 0.95 ? q.pos : !q && x?.resume && x.resume > 30 ? x.resume : 0 }
   const play = (queue: Episode[] | null, i: number, fromStart?: boolean) => selected && go("player", { queue: queue ? queue.map((e) => e.item) : [selected], index: i, start: fromStart || undefined })
@@ -178,15 +175,18 @@ export function useDetail(id: string) {
   const markSeen = useApp((s) => s.markSeen)
   const targets = isSeries ? [...episodes.map((e) => e.item), ...(item ? [item] : [])] : selected ? [selected] : []
   // Plex/Jellyfin: tell the server too. A series is one call on the series item (the server cascades to its episodes).
+  // Stremio: the account, where the series item stands for all of its episodes as well.
   const markAll = (seen: boolean) => {
     markSeen(targets, seen)
     if (!selected?.sid || !src) return
     if (src.type === "plex") (seen ? plexScrobble : plexUnscrobble)(src, selected)
     else if (src.type === "jellyfin") (seen ? jellyfinMarkPlayed : jellyfinMarkUnplayed)(src, selected)
+    else if (src.type === "stremio") writeStremio(src, (x) => x.markWatched([selected], seen))
   }
-  /** mark single items (an episode) watched/unwatched, on the Plex/Jellyfin server too */
+  /** mark single items (an episode) watched/unwatched, on the Plex/Jellyfin server or Stremio account too */
   const markItems = (items: Item[], seen: boolean) => {
     markSeen(items, seen)
+    if (src?.type === "stremio") writeStremio(src, (x) => x.markWatched(items, seen))
     if (src?.type === "plex" || src?.type === "jellyfin") for (const i of items) if (i.sid) (src.type === "plex" ? (seen ? plexScrobble : plexUnscrobble) : seen ? jellyfinMarkPlayed : jellyfinMarkUnplayed)(src, i)
   }
   // Remove from Continue: only what is in progress (a series: its unfinished episodes + the series entry), never the watched ones
@@ -196,6 +196,20 @@ export function useDetail(id: string) {
     markSeen([...eps, ...(isSeries && item ? [item] : [])], false)
     if (src?.type === "plex" || src?.type === "jellyfin") for (const e of eps) if (e.sid) (src.type === "plex" ? plexUnscrobble : jellyfinMarkUnplayed)(src, e)
   }
+  // Stremio's library, apart from favorites; null where the title has none
+  const kept = src?.type === "stremio" && selected ? inLibrary(selected) : null
+  const library = kept === null || !selected ? null : { on: kept, toggle: () => setInLibrary(selected, !kept, () => setAsked((n) => n + 1)) }
+  // what of a show can be marked at once: the episode it goes on with, the season shown, all of it
+  const inShown = episodes.filter((e) => e.season === season)
+  const marking: { of: string; items: Item[]; vars: Record<string, string | number> }[] = !isSeries || !episodes.length ? [] : [
+    { of: "Ep", items: [episodes[resumeIdx].item], vars: { code: t("hooks.detail.code", { s: episodes[resumeIdx].season, e: episodes[resumeIdx].num }) } },
+    ...(inShown.length && inShown.length < episodes.length ? [{ of: "Season", items: inShown.map((e) => e.item), vars: { n: season! } }] : []),
+    { of: "Show", items: episodes.map((e) => e.item), vars: {} },
+  ]
+  const markings = marking.map(({ of, items, vars }) => {
+    const seen = !items.every(watched) // what pressing it makes them
+    return { label: t(`hooks.detail.${seen ? "mark" : "unmark"}${of}`, vars), seen, run: () => (of === "Show" ? markAll(seen) : markItems(items, seen)) }
+  })
   const today = new Date().toISOString().slice(0, 10)
   /** a `missing` episode's state: "Airs 30 Oct 2026" / "Not aired yet" (no date) / "Not available yet" (aired, the source lacks it) */
   const missingLabel = (e: Episode) => { const air = epMeta(e)?.air; return !air ? t("hooks.detail.notAired") : air > today ? t("hooks.detail.airs", { date: fmt.date(new Date(`${air}T12:00:00`), { year: "numeric", month: "short", day: "numeric" }) }) : t("hooks.detail.notYet") }
@@ -233,7 +247,7 @@ export function useDetail(id: string) {
     playEp: (e: Episode, fromStart?: boolean) => !e.missing && play(episodes, Math.max(0, episodes.findIndex((x) => x.id === e.id)), fromStart),
     toggleEpWatched: (e: Episode) => !e.missing && markItems([e.item], !watched(e.item)),
     item, selected, title: (matched && meta?.title) || item?.name || "", alternatives, selectSource: (i: Item) => setPickId(i.id), isSeries, meta, loading, error, plot, chips, genres, ratings, poster, backdrop: meta?.backdrop || item?.logo,
-    backdrops: [...new Set([meta?.backdrop || item?.logo, ...(meta?.backdrops ?? [])].filter((x): x is string => !!x))].slice(0, 6),
+    backdrops: [...new Set([fullArt(meta?.backdrop) || item?.logo, ...(meta?.backdrops ?? []).map(fullArt)].filter((x): x is string => !!x))].slice(0, 6),
     cast: meta?.cast ?? [], directors: meta?.directors ?? [], castText: text("cast"), crew,
     tagline: meta?.tagline, original: meta?.original, status: meta?.status ? named("status", meta.status) : undefined, next: meta?.next, languages: meta?.languages ?? [], countries: meta?.countries ?? [], studios: meta?.studios ?? [],
     stream: streamInfo(info),
@@ -251,10 +265,14 @@ export function useDetail(id: string) {
     marks: [
       { label: t(allWatched ? "hooks.detail.markUnwatched" : "hooks.detail.markWatched"), run: () => markAll(!allWatched) },
       ...(hasProgress && !allWatched ? [{ label: t("hooks.detail.removeContinue"), run: removeContinue }] : []),
+      ...(library ? [{ label: t(library.on ? "source.stremio.removeLibrary" : "source.stremio.addLibrary"), run: library.toggle, library: true }] : []),
       ...(canMatch && selected ? [{ label: t("hooks.detail.match"), run: () => openMatch(selected) }] : []),
       ...(online ? [{ label: t("hooks.detail.refreshMeta"), run: () => void refreshMeta() }] : []), // cached for 30 days; this fetches now
     ],
     allWatched, toggleWatched: () => markAll(!allWatched), // the same action as marks[0], for a dedicated button
+    /** a show's: { label, seen (it marks them watched; false = unwatched), run }[] for the episode it goes on with, the season shown (when there are several), the whole show; [] for a movie or before the episodes load */
+    markings,
+    library,
     fav: !!item && d.favs.includes(item.id), toggleFav: () => item && toggleFavStore(item.id),
     avail, availLoading,
     trailers: meta?.trailers ?? [],
