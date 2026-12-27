@@ -31,6 +31,6 @@ pnpm-debug.log*
 .claude/shell-snapshots/
 
 # test scratch
-public/mock/
+web/public/mock/
 playwright-report/
 test-results/

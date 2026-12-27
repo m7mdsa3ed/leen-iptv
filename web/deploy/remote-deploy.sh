@@ -8,7 +8,8 @@
 set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-/home/asterisk-server/www/leen-iptv}"
-cd "$REPO_DIR"
+# The web app lives in web/ of the repo; its .env and dist/ are there too.
+cd "$REPO_DIR/web"
 
 # nvm is initialised from .bashrc, which non-interactive SSH never loads. Source it.
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
@@ -26,7 +27,7 @@ echo ">> node $(node -v), pnpm $(pnpm -v)"
 pnpm install --frozen-lockfile
 pnpm build
 
-# leen-tv is `bash -c "pnpm preview --host --port 5100"` with cwd = this repo,
+# leen-tv is `bash -c "pnpm preview --host --port 5100"` with cwd = $REPO_DIR/web,
 # so a restart republishes the fresh dist/.
 pm2 restart leen-tv --update-env
 

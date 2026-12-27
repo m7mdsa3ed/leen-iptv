@@ -11,6 +11,9 @@ permissions:
 jobs:
   ipk:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,6 +23,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
 
@@ -37,5 +41,5 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          files: out/*.ipk
+          files: web/out/*.ipk
           generate_release_notes: true
