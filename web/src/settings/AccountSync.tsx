@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Clock, CornerDownLeft, Info, KeyRound, Link, Lock, LockOpen, LogOut, Plus, RefreshCw, Repeat, ShieldCheck, Trash2, TriangleAlert, UserRound, Users } from "lucide-react"
+import { Clock, CornerDownLeft, Info, KeyRound, Link, Lock, LockOpen, LogOut, Plus, RefreshCw, Repeat, ShieldCheck, Trash2, TriangleAlert, UserRound } from "lucide-react"
 import { focusFirst, useBackStep, useRoute } from "@/lib/nav"
 import { QrCode } from "@/components/QrCode"
 import { canLink, createLink, linkBase, linkUrl, pollLink, prettyCode, type TvLink } from "@/lib/sync/link"
@@ -8,6 +8,7 @@ import { explain } from "@/lib/net"
 import { logError } from "@/lib/errlog"
 import { fmt, t as tn, useT } from "@/lib/i18n"
 import { useProfile } from "@/lib/store"
+import { Avatar } from "@/components/gtv"
 import { useNotify } from "@/lib/notify"
 import { ConfirmButton, Field, Group, Pill, Row, SectionCard } from "./controls"
 import { closeForm, openForm } from "./form-store"
@@ -177,7 +178,7 @@ function ProfileRows() {
   if (!p) return null
   return (
     <Group title={t("sync.profile")}>
-      <Row icon={Users} label={<bdi>{p.name}</bdi>} description={t("sync.profile.desc")}><Pill onClick={() => reset("profiles")}><Repeat />{t("sync.profile.switch")}</Pill></Row>
+      <Row label={<span className="flex items-center gap-3"><Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className="size-9 text-sm" /><bdi>{p.name}</bdi></span>} description={t("sync.profile.desc")}><Pill onClick={() => reset("profiles")}><Repeat />{t("sync.profile.switch")}</Pill></Row>
     </Group>
   )
 }

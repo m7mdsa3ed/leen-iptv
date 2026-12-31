@@ -251,3 +251,66 @@ end $$;
 
 revoke all on function public.meta_vault_put(text, jsonb, interval) from public, anon;
 grant execute on function public.meta_vault_put(text, jsonb, interval) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- "Play on TV": a signed-in phone asks one of its account's TVs to play a title. The TV calls cast_beat()
+-- every 5 s while Leen is open (marks it alive, hands over a waiting request once); the phone lists the TVs
+-- that are on with cast_targets() and asks with cast_send(). Title ids only, never a link. Own rows only;
+-- every time is the server's, so device clocks do not matter.
+-- ---------------------------------------------------------------------------------------------
+create table if not exists public.cast_devices (
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  device_id text not null check (length(device_id) between 1 and 100),
+  device_name text not null check (length(device_name) <= 40),
+  seen_at timestamptz not null default now(),
+  request jsonb check (request is null or (jsonb_typeof(request) = 'object' and pg_column_size(request) <= 4000)),
+  requested_at timestamptz,
+  primary key (user_id, device_id)
+);
+alter table public.cast_devices enable row level security;
+drop policy if exists "cast_devices_select_own" on public.cast_devices;
+drop policy if exists "cast_devices_insert_own" on public.cast_devices;
+drop policy if exists "cast_devices_update_own" on public.cast_devices;
+drop policy if exists "cast_devices_delete_own" on public.cast_devices;
+create policy "cast_devices_select_own" on public.cast_devices for select to authenticated using (auth.uid() = user_id);
+create policy "cast_devices_insert_own" on public.cast_devices for insert to authenticated with check (auth.uid() = user_id);
+create policy "cast_devices_update_own" on public.cast_devices for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "cast_devices_delete_own" on public.cast_devices for delete to authenticated using (auth.uid() = user_id);
+
+-- TV: "I am on"; returns a waiting request once (and clears it), null when none. A request older than 60 s is dropped.
+create or replace function public.cast_beat(p_device_id text, p_device_name text) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare v_request jsonb; v_at timestamptz;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  -- the row is locked until this commits, so a request sent meanwhile is written after the clear, not lost in it
+  select c.request, c.requested_at into v_request, v_at from public.cast_devices c
+   where c.user_id = auth.uid() and c.device_id = p_device_id for update;
+  insert into public.cast_devices (user_id, device_id, device_name, seen_at)
+  values (auth.uid(), p_device_id, left(p_device_name, 40), now())
+  on conflict (user_id, device_id) do update set device_name = excluded.device_name, seen_at = now(), request = null, requested_at = null;
+  return case when v_at > now() - interval '60 seconds' then v_request end;
+end $$;
+
+-- phone: the TVs that beat in the last 30 s
+create or replace function public.cast_targets() returns table (device_id text, device_name text)
+language sql stable security invoker set search_path = public as $$
+  select c.device_id, c.device_name from public.cast_devices c
+   where c.user_id = auth.uid() and c.seen_at > now() - interval '30 seconds'
+   order by c.device_name, c.device_id;
+$$;
+
+-- phone: ask one of them to play; false = that TV is not on any more. A newer request replaces an unread one.
+create or replace function public.cast_send(p_device_id text, p_item_id text, p_series_id text, p_position double precision) returns boolean
+language plpgsql security invoker set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if coalesce(length(p_item_id), 0) not between 1 and 500 or length(p_series_id) > 500 or p_position < 0 then raise exception 'bad_request'; end if;
+  update public.cast_devices c
+     set request = jsonb_build_object('item_id', p_item_id, 'series_id', p_series_id, 'position', p_position), requested_at = now()
+   where c.user_id = auth.uid() and c.device_id = p_device_id and c.seen_at > now() - interval '30 seconds';
+  return found;
+end $$;
+
+revoke all on function public.cast_beat(text, text), public.cast_targets(), public.cast_send(text, text, text, double precision) from public, anon;
+grant execute on function public.cast_beat(text, text), public.cast_targets(), public.cast_send(text, text, text, double precision) to authenticated;

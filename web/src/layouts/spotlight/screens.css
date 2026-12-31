@@ -125,12 +125,12 @@ html[dir=rtl][data-layout=spotlight] [role=switch][aria-checked=true] [data-trac
 .sp-dhero { position: relative; isolation: isolate; display: flex; min-height: 61vh; flex-direction: column; justify-content: flex-start; padding: calc(var(--content-t) + 1rem) var(--gx) 1.4rem var(--gs); }
 html[data-mode=mobile] .sp-dhero { min-height: 0; padding-top: calc(var(--content-t) + 30vh); }
 .sp-dhero-art { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(70% 70% at 80% 10%, var(--accent-blue-container), var(--fade-to) 70%), var(--surface); }
-.sp-dhero-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 34%, var(--fade-to) 70%), linear-gradient(to right, var(--background) 0, var(--fade-mid) 40%, var(--fade-to) 75%); }
-html[dir=rtl] .sp-dhero-art::after { background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 34%, var(--fade-to) 70%), linear-gradient(to left, var(--background) 0, var(--fade-mid) 40%, var(--fade-to) 75%); }
+.sp-dhero-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 34%, var(--fade-to) 70%), linear-gradient(to right, var(--background) 0, var(--fade-mid) 62%, var(--fade-to) 88%); }
+html[dir=rtl] .sp-dhero-art::after { background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 34%, var(--fade-to) 70%), linear-gradient(to left, var(--background) 0, var(--fade-mid) 62%, var(--fade-to) 88%); }
 html[data-mode=mobile] .sp-dhero-art { bottom: auto; height: calc(var(--content-t) + 55vh); }
 html[data-mode=mobile] .sp-dhero-art::after { background: linear-gradient(to top, var(--background) 0, var(--fade-mid) 30%, var(--fade-to) 65%); }
-/* the poster floats at the far end, the copy keeps the reading side */
-.sp-dhero-inner { display: flex; flex-direction: row-reverse; align-items: flex-start; justify-content: space-between; gap: clamp(2rem, 5vw, 5.5rem); }
+/* the poster first, the copy beside it */
+.sp-dhero-inner { display: flex; align-items: flex-start; gap: clamp(1.5rem, 3vw, 3rem); }
 .sp-dhero-inner > .m-rise { max-width: 57.5rem; }
 .sp-dposter { width: clamp(11rem, 16vw, 15rem); flex: none; overflow: hidden; border-radius: var(--sp-r); box-shadow: var(--lift-3); }
 .sp-dtag { margin-top: .6rem; font-size: 1.1rem; font-weight: 500; color: var(--fg-70); }

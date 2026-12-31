@@ -121,7 +121,7 @@ function Me({ current, select }: { current: string | null; select: (k: SectionDe
   if (!p) return null
   return (
     <button type="button" data-nav data-pill data-sec="account" aria-current={current === "account" ? "page" : undefined} data-autofocus={current === null || current === "account" ? "" : undefined} onClick={() => select("account")} className="rl-set-me">
-      <Avatar name={p.name} color={p.color} photo={p.photo} className="rl-set-avatar" />
+      <Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className="rl-set-avatar" />
       <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-lg font-semibold">{p.name}</span><span className="block truncate text-sm text-muted-foreground">{email || t("gtv.settings.signIn")}</span></span>
       <ChevronRight aria-hidden className="rtl-flip size-5 shrink-0 opacity-50" />
     </button>

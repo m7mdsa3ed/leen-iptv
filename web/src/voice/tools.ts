@@ -238,14 +238,14 @@ export async function play(e: Entry, host: Host, pick?: { season?: number; episo
   const cannot = (error: string): Json => { host.view([{ type: "titles", heading: "", list: [e] }]); return { error } }
   if (e.out) return cannot(NO_SUCH)
   if (i.kind === "series") {
-    const ep = await playShow(i, pick, start)
+    const ep = await playShow(i, pick, start, true)
     if (!ep) return cannot(pick?.season != null || pick?.episode != null ? "The source does not have that episode" : "The source has no episodes of it yet")
     host.view(null); host.leave()
     return { playing: i.name, season: ep.season, episode: ep.num, episode_title: ep.title }
   }
   const queue: Item[] = i.kind === "live" ? useCatalog.getState().byKind.live.filter((x) => x.group === i.group) : [i]
   const at = queue.findIndex((x) => x.id === i.id)
-  startPlayer(at < 0 ? [i] : queue, Math.max(0, at), start)
+  startPlayer(at < 0 ? [i] : queue, Math.max(0, at), start, true)
   host.view(null); host.leave()
   return { playing: i.name }
 }

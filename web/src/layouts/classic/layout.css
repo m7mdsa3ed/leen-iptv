@@ -259,7 +259,8 @@ html[data-layout=classic] .gtv-ep { border-radius: var(--cl-r); }
 .cl-who-title { margin-top: 1rem; font-size: clamp(3rem, 6vw, 5.5rem); font-weight: 600; text-transform: uppercase; }
 html[data-lang=ar] .cl-who-title { text-transform: none; font-size: clamp(2.5rem, 4.5vw, 4rem); }
 .cl-who-clock { font-family: var(--cl-display); font-size: 2rem; font-weight: 300; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
-.cl-who-list { display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: max(2rem, var(--safe-t)) 2rem max(2rem, var(--safe-b)); }
+.cl-who-list { display: flex; justify-content: center; overflow-y: auto; padding: max(2rem, var(--safe-t)) 2rem max(2rem, var(--safe-b)); }
+.cl-who-list > * { margin-block: auto; } /* centred, but a tall list is not cut off at the top (Chrome 94 has no `safe center`) */
 .cl-who-row { display: flex; align-items: center; gap: 1.25rem; min-height: 5rem; padding: .75rem 1.25rem .75rem .75rem; border: 1px solid var(--border); border-radius: var(--cl-r) !important; background: var(--surface); }
 .cl-who-add { border-style: dashed; background: transparent; color: var(--muted-foreground); }
 @media (hover: hover) { .cl-who-row:hover { border-color: var(--accent-blue); } }
@@ -268,3 +269,4 @@ html[data-mode=mobile] .cl-who-side { gap: 1rem; padding: max(1.25rem, var(--saf
 html[data-mode=mobile] .cl-who-title { font-size: 2.5rem; }
 html[data-mode=mobile] .cl-who-clock { display: none; }
 html[data-mode=mobile] .cl-who-list { align-items: flex-start; padding: 1.25rem var(--gx) max(1.25rem, var(--safe-b)); }
+html[data-mode=mobile] .cl-who-list > * { margin-block: 0; }

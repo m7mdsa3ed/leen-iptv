@@ -27,7 +27,8 @@ import { useSkip } from "./use-skip"
 import { useScreen } from "./use-screen"
 import { useMediaSession } from "./use-media-session"
 import { useProgramme } from "./programme"
-import { useView } from "./use-view"
+import { useView, type Tab } from "./use-view"
+import type { PlayerPart } from "./studio"
 import { describe, isEpisode, mmss } from "./util"
 
 export type { Layer, Tab } from "./use-view"
@@ -51,7 +52,7 @@ export function useGuard() {
  * What is on screen lives in useView, the screen around the video in useScreen, server extras (skip markers, thumbnails) in
  * useExtras + useSkip. The screen (player.tsx) only renders this; keys (use-keys.ts) and touch (use-gestures.ts) only call it.
  */
-export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vref: RefObject<HTMLVideoElement | null> }) {
+export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; stream?: "keep" | "list"; vref: RefObject<HTMLVideoElement | null> }) {
   const { vref } = o
   const t = useT()
   const back = useRoute((s) => s.back)
@@ -70,7 +71,7 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   const picked: Picked = pick.id === item.id ? pick : {}
   const [shift, setShift] = useState<Shift | null>(null) // live catch-up of the playing channel
   const opened = useRef(o.queue[o.index]?.id) // the title Play was pressed on: the one whose streams are offered
-  const S = useSource(item, q, picked, shift, item.id === opened.current && item.kind !== "live")
+  const S = useSource(item, q, picked, shift, item.id === opened.current && item.kind !== "live" ? o.stream ?? true : false)
   const resume = useRef(0)
   /** The next stream of this title starts where this one is. */
   const stay = () => { const v = vref.current; if (!S.live && v && v.currentTime > 0) resume.current = v.currentTime }
@@ -86,12 +87,15 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   const live = S.live
   const episode = !live && isEpisode(item.id)
   const hasNext = episode && idx < queue.length - 1
+  const hidden = useApp((s) => s.settings.playerHide) // Player studio (studio.ts)
+  const shows = (part: PlayerPart) => !hidden?.includes(part)
+  const tabs = (["episodes", "av", "playback", "info"] as Tab[]).filter((k) => (k === "av" ? true : shows(k) && (k !== "episodes" || episode))) // "av" hides its button only
   const nextBanner = useApp((s) => s.settings.nextBanner ?? true), autoAll = useApp((s) => s.settings.autoNext ?? true)
   const noAuto = useApp((s) => s.settings.noAutoShows) ?? [], showKey = item.series ?? item.group
   const autoNext = autoAll && !noAuto.includes(showKey)
   const [dur, setDur] = useState(0) // the title's length, for the credits-timed Next card
   const advance = () => { setIdx((i) => Math.min(i + 1, qref.current.length - 1)); V.showBanner() }
-  const nu = useNextUp({ vref, enabled: hasNext && nextBanner, itemId: item.id, onNext: advance, auto: autoNext, at: creditsAt(X.markers, dur) })
+  const nu = useNextUp({ vref, enabled: hasNext && nextBanner && shows("nextUp"), itemId: item.id, onNext: advance, auto: autoNext, at: creditsAt(X.markers, dur) })
   const nextOn = hasNext && nu.show
   const skip = useSkip({
     vref, itemId: item.id, server: X.markers, episode, live, auto: autoSkip, hasNext, onNext: () => nu.skip(),
@@ -99,7 +103,7 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   })
 
   /* ---------- what is on screen ---------- */
-  const V = useView({ itemId: item.id, episode, hold: E.paused, err: !!E.err })
+  const V = useView({ itemId: item.id, tabs, hold: E.paused, err: !!E.err })
   const listing = useRef(false)
   useEffect(() => {
     if (S.stream.needs) { listing.current = true; V.openLayer("streams") }
@@ -339,9 +343,9 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
   }
 
   return {
-    item, queue, idx, live, episode, S, E, T, X,
+    item, queue, idx, live, episode, shows, tabs, S, E, T, X,
     /* a pause with nothing over the picture: the dock shows the title's metadata instead of its head (paused.tsx) */
-    stopped: E.paused && V.layer === "none" && !E.err && !nextOn,
+    stopped: shows("pausedInfo") && E.paused && V.layer === "none" && !E.err && !nextOn,
     ...V,
     /* closing the streams with none picked leaves: there is nothing to play */
     closeLayer: () => (S.stream.needs ? back() : V.closeLayer()),
@@ -354,7 +358,7 @@ export function usePlayer(o: { queue: Item[]; index: number; start?: boolean; vr
     isFav, toggleFav, autoAll, autoNext, toggleShowAuto, variants, pickVariant,
     ...scr, multi, details, person,
     // a server marker floats over clean video (and takes TV focus); the fixed intro guess only shows with the controls, as before
-    nextOn, nextItem: queue[idx + 1], nu, skip: !nextOn && skip.marker && (!skip.marker.guess || V.chrome) ? skip : null,
+    nextOn, nextItem: queue[idx + 1], nu, skip: shows("skip") && !nextOn && skip.marker && (!skip.marker.guess || V.chrome) ? skip : null,
     video, guard,
   }
 }

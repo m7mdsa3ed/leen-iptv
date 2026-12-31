@@ -52,7 +52,7 @@ export default function Shell({ page, title, children }: ShellProps) {
           <div className="cl-rail-foot">
             <MetaQueueButton rail /><HealthButton rail /><InboxButton rail />
             <RailItem label={profile?.name ?? t("common.settings")} aria-label={profile?.name ? `${t("common.settings")} (${profile.name})` : t("common.settings")} current={page === "settings"} onClick={() => go("settings")} className="cl-rail-me">
-              <Avatar name={profile?.name ?? "?"} color={profile?.color ?? "#5f6368"} photo={profile?.photo} className="gtv-rail-avatar" />
+              <Avatar name={profile?.name ?? "?"} color={profile?.color ?? "#5f6368"} photo={profile?.photo} icon={profile?.icon} className="gtv-rail-avatar" />
             </RailItem>
           </div>
         </nav>
@@ -74,7 +74,7 @@ export default function Shell({ page, title, children }: ShellProps) {
         <MetaQueueButton /><HealthButton /><InboxButton />
         <button data-nav data-pill data-nav-home={inMore || page === "settings" ? "" : undefined} aria-current={inMore || page === "settings" ? "page" : undefined}
           aria-haspopup="dialog" aria-expanded={menu} aria-label={profile?.name ? `${t("gtv.shell.menu")} (${profile.name})` : t("gtv.shell.menu")} onClick={() => setMenu(true)} className="cl-avatar">
-          <Avatar name={profile?.name ?? "?"} color={profile?.color ?? "#5f6368"} photo={profile?.photo} className="size-8 text-sm" />
+          <Avatar name={profile?.name ?? "?"} color={profile?.color ?? "#5f6368"} photo={profile?.photo} icon={profile?.icon} className="size-8 text-sm" />
         </button>
       </header>
       {main}
@@ -89,7 +89,7 @@ export default function Shell({ page, title, children }: ShellProps) {
           <div className="cl-sheet m-rise w-full ps-[var(--gx)] pe-[var(--gx)] pb-[calc(var(--safe-b)+1rem)] pt-3">
             <div aria-hidden className="mx-auto mb-4 h-1 w-10 rounded-full bg-[var(--fg-30)]" />
             <div className="cl-sheet-card">
-              <Avatar name={profile?.name ?? "?"} color={profile?.color ?? "#5f6368"} photo={profile?.photo} className="size-12 text-lg" />
+              <Avatar name={profile?.name ?? "?"} color={profile?.color ?? "#5f6368"} photo={profile?.photo} icon={profile?.icon} className="size-12 text-lg" />
               <div className="min-w-0 flex-1">
                 <div dir="auto" className="truncate text-lg font-semibold">{profile?.name}</div>
                 <div className="truncate text-sm text-muted-foreground">{status === "loading" ? t("gtv.shell.updating") + " " : ""}<Clock /></div>

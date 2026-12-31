@@ -64,7 +64,7 @@ export type AppSlice = {
   settings: { theme?: unknown; trackHistory?: unknown; meta?: unknown; metaMatch?: Record<string, string | { id: string }>; logoMatch?: Record<string, string>; unmatched?: Record<string, string>; mcpAccess?: Record<string, McpAccess>; mcpDevices?: Record<string, McpDevice> } & Partial<Record<DisplayKey, unknown>>
 }
 /** Display preferences that follow the account. Only written once set (an untouched device never overwrites a customised one); "reset" stores an empty value, not undefined. */
-export const DISPLAY_KEYS = ["cardSize", "gridSize", "cardInfo", "epView", "startPage", "homeOrder", "homeHide", "catNav", "nextBanner", "autoNext", "noAutoShows", "colorTheme", "subs", "notify", "autoMeta", "metaPosters", "sharedMeta"] as const
+export const DISPLAY_KEYS = ["cardSize", "gridSize", "cardInfo", "epView", "startPage", "homeOrder", "homeHide", "catNav", "nextBanner", "autoNext", "noAutoShows", "playerHide", "playerSize", "playerBar", "colorTheme", "subs", "notify", "autoMeta", "metaPosters", "sharedMeta"] as const
 type DisplayKey = (typeof DISPLAY_KEYS)[number]
 export const RECENTS_MAX = 40
 

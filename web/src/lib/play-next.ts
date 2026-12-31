@@ -31,19 +31,19 @@ export function showEpisodes(show: Item): Promise<Episode[]> {
 }
 
 /** Plays a queue from `index`: in the player on screen when there is one, else on a new page. */
-export function startPlayer(queue: Item[], index: number, start?: boolean) {
+export function startPlayer(queue: Item[], index: number, start?: boolean, quiet?: boolean) {
   if (playerApi.cur) playerApi.cur.playItem(queue[index], queue, start)
-  else useRoute.getState().go("player", { queue, index, start: start || undefined })
+  else useRoute.getState().go("player", { queue, index, start: start || undefined, quiet: quiet || undefined })
 }
 
 /** Plays a show without opening its page: `pick` an episode, else where the viewer is. Returns what plays, or null when the source has no such episode; throws when it cannot be reached. */
-export async function playShow(show: Item, pick?: { season?: number; episode?: number }, start?: boolean): Promise<Episode | null> {
+export async function playShow(show: Item, pick?: { season?: number; episode?: number }, start?: boolean, quiet?: boolean): Promise<Episode | null> {
   const eps = await showEpisodes(show)
   const { data, profileId } = useApp.getState()
   const wanted = pick?.season != null || pick?.episode != null
   const i = wanted ? eps.findIndex((e) => (pick!.season == null || e.season === pick!.season) && (pick!.episode == null || e.num === pick!.episode)) : nextUp(eps, (profileId && data[profileId]?.progress) || {})
   if (!eps[i]) return null
-  startPlayer(eps.map((e) => e.item), i, start)
+  startPlayer(eps.map((e) => e.item), i, start, quiet)
   return eps[i]
 }
 

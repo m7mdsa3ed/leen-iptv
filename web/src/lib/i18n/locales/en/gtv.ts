@@ -79,6 +79,8 @@ const d: Dict = {
   "gtv.filters.watch.done": "Watched",
   "gtv.filters.year": "Decade",
   "gtv.filters.decade": "{d}s",
+  "gtv.filters.quality": "Quality",
+  "gtv.filters.language": "Language",
   "gtv.filters.rating": "Rating",
   "gtv.filters.none": "No categories",
   "gtv.filters.any": "Any",

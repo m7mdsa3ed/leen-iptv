@@ -1,14 +1,15 @@
-import { useEffect, useLayoutEffect } from "react"
+import { useEffect, useLayoutEffect, useState } from "react"
 import { create } from "zustand"
 import { opensFull } from "@/lib/hero"
 import { useRoute } from "@/lib/nav"
 import type { Item } from "@/lib/types"
 import Player from "./player"
+import { elsewhere, ResumeSource, type Session } from "./resume-source"
 import type { P } from "./use-player"
 
 type Q = { queue: Item[]; index: number }
 type Host = {
-  s: (Q & { key: number; start?: boolean }) | null // the running playback session (one Player instance per key)
+  s: (Session & { key: number }) | null // the running playback session (one Player instance per key)
   cur: Q | null // what that Player is on now (it can zap / change episode)
   paused: boolean // the player shows a still frame (paused, no sheet over it): the screen saver may take the screen
 }
@@ -21,12 +22,15 @@ let n = 0
 export const closePlayer = () => usePlayerHost.setState({ s: null, cur: null, paused: false })
 
 /** The `player` route: starts a session in the host; leaving the route stops it. */
-export function PlayerRoute({ queue, index, start }: Q & { start?: boolean }) {
+export function PlayerRoute({ queue, index, start, quiet }: Q & { start?: boolean; quiet?: boolean }) {
+  const [asked] = useState(() => { const session: Session = { queue, index, start }; return { session, ask: quiet ? undefined : elsewhere(session) } }) // quiet: asked for in words (Ask Leen)
+  const [play, setPlay] = useState(asked.ask ? undefined : asked.session)
   useEffect(() => {
-    usePlayerHost.setState({ s: { key: ++n, queue, index, start }, cur: { queue, index }, paused: false })
+    if (!play) return
+    usePlayerHost.setState({ s: { ...play, key: ++n }, cur: { queue: play.queue, index: play.index }, paused: false })
     return closePlayer
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  return null
+  }, [play])
+  return play || !asked.ask ? null : <ResumeSource session={asked.session} ask={asked.ask} onPlay={setPlay} />
 }
 
 /** What was pressed opens into the player. */
@@ -42,5 +46,5 @@ export function PlayerHost() {
   const full = useRoute((r) => r.stack[r.stack.length - 1]?.name === "player")
   useEffect(() => { if (s && !full) closePlayer() }, [s, full])
   if (!s || !full) return null
-  return <div className="fixed inset-0"><OpensFull /><Player key={s.key} queue={s.queue} index={s.index} start={s.start} /></div>
+  return <div className="fixed inset-0"><OpensFull /><Player key={s.key} queue={s.queue} index={s.index} start={s.start} stream={s.stream} /></div>
 }

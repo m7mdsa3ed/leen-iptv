@@ -72,6 +72,22 @@ console.log("sync ok")
 }
 console.log("display settings ok")
 
+// player studio: the keys follow the account, a part id this build does not know rides along, showing everything again (empty list) propagates
+{
+  const bare = slice({ settings: { theme: "system", trackHistory: true } })
+  for (const k of ["playerHide", "playerSize", "playerBar"]) assert.equal(flatten(bare)[`c/${k}`], undefined)
+  const a = slice({ settings: { theme: "system", trackHistory: true, playerHide: ["info", "laterPart"], playerSize: "large", playerBar: "ivory" } })
+  const eA = stamp({}, flatten(a), 10)
+  const M = merge(buildSnapshot(a, eA, {}, 20), buildSnapshot(bare, stamp({}, flatten(bare), 5), {}, 20))
+  const ap = applySnapshot(bare, M)
+  assert.deepEqual([ap.slice.settings.playerHide, ap.slice.settings.playerSize, ap.slice.settings.playerBar], [["info", "laterPart"], "large", "ivory"])
+  assert.equal(stamp(ap.stamps, flatten(ap.slice), 99), ap.stamps) // no echo
+  const a2 = slice({ settings: { ...a.settings, playerHide: [] } })
+  const M2 = merge(M, buildSnapshot(a2, stamp(eA, flatten(a2), 30), {}, 40))
+  assert.deepEqual(applySnapshot(ap.slice, M2).slice.settings.playerHide, [])
+}
+console.log("player studio ok")
+
 // manual TMDB matches: one entity per title, so different titles matched on two devices both survive; a reset propagates
 {
   const K1 = "movie:el fil el azraq:2014", K2 = "series:la totfe2 el shams:"

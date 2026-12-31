@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react"
-import { CircleCheck, CirclePlay, CircleX, Clock, HardDrive, Info, Monitor, RefreshCw } from "lucide-react"
+import { CircleCheck, CirclePlay, CircleX, Clock, Download, HardDrive, Info, Monitor, RefreshCw } from "lucide-react"
 import { Group, Pill, Row } from "../controls"
+import tmdbLogo from "@/assets/tmdb.svg"
 import pkg from "../../../package.json"
 import { useCatalog } from "@/lib/catalog"
 import { useMode } from "@/lib/device"
 import { fmt, t, useT } from "@/lib/i18n"
+import { applyUpdate, canCheck, checkForUpdate, usePwa } from "@/lib/pwa"
 import { useSources } from "@/lib/sources"
 import { usePlaybackPresence, useSync } from "@/lib/sync"
 
@@ -12,6 +14,26 @@ const mb = (n: number) => t("settings.about.mb", { n: fmt.number(Math.round(n / 
 const ua = () => {
   const u = navigator.userAgent
   return (u.match(/(Web0S|webOS|SmartTV|Android|iPhone|iPad|Windows|Macintosh|Linux)[^;)]*/i)?.[0] ?? "") + " / " + (u.match(/(Edg|Chrome|Firefox|Safari)\/[\d.]+/)?.[0] ?? "")
+}
+
+/** "Check for updates": the installed web app's new builds come through its worker. */
+function Updates() {
+  const t = useT()
+  const phase = usePwa((s) => s.phase)
+  const [state, setState] = useState<"idle" | "checking" | "current" | "failed">("idle")
+  const busy = state === "checking" || phase === "downloading" || phase === "applying"
+  const check = () => {
+    setState("checking")
+    checkForUpdate().then((found) => setState(found ? "idle" : "current"), () => setState("failed"))
+  }
+  const text = phase === "ready" ? "settings.about.update.ready" : phase !== "idle" ? "settings.about.update.downloading" : `settings.about.update.${state}` as const
+  return (
+    <Row icon={Download} tone="plain" label={t("settings.about.update")} description={t(text)} bad={state === "failed" && phase === "idle"}>
+      {phase === "ready"
+        ? <Pill onClick={applyUpdate}><RefreshCw />{t("settings.about.update.reload")}</Pill>
+        : <Pill disabled={busy} onClick={check}><RefreshCw />{t("settings.about.checkGo")}</Pill>}
+    </Row>
+  )
 }
 
 export default function AboutSection() {
@@ -42,6 +64,14 @@ export default function AboutSection() {
         <Row icon={Info} tone="plain" label={t("settings.about.versionRow")} description={`Leen TV ${pkg.version}`} />
         <Row icon={Monitor} tone="plain" label={t("settings.about.deviceRow")} description={<span dir="ltr" className="inline-block">{ua()} ({t(`settings.mode.${mode}`)})</span>} />
         {store && <Row icon={HardDrive} tone="plain" label={t("settings.about.storage")} description={store} />}
+        {canCheck() && <Updates />}
+      </Group>
+      <Group title={t("settings.about.credits")}>
+        {/* TMDB's own logo and wording, which their terms ask for */}
+        <div dir="ltr" lang="en" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <img src={tmdbLogo} alt="TMDB" className="h-4 w-auto" />
+          <p className="text-sm text-muted-foreground">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        </div>
       </Group>
       {sync.session && (
         <Group title={t("settings.about.playing")}>

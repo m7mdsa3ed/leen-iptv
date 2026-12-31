@@ -135,6 +135,9 @@ export const ratingSource = (image: string) =>
   image.startsWith("imdb:") ? "IMDb" : image.startsWith("rottentomatoes:") ? "Rotten Tomatoes" : image.startsWith("themoviedb:") ? "TMDB" : ""
 
 /** GET /library/metadata/{key} entry -> Xtream-like `info` + normalized meta fields. */
+/** The path of a title's logo art, when the server lists one. */
+export const clearLogo = (m: J): string | undefined => (m.Image as J[] | undefined)?.find((x) => x.type === "clearLogo")?.url || undefined
+
 export function mapDetail(m: J, img: (path: string, w: number, h: number) => string) {
   const genres = tagList(m.Genre)
   const cast = ((m.Role ?? []) as J[]).map((r) => ({ name: String(r.tag), role: r.role ? String(r.role) : undefined, photo: r.thumb ? img(r.thumb, 200, 200) : undefined }))

@@ -106,7 +106,7 @@ export function useKeys(p: P & { root: () => HTMLElement | null }) {
         if (key === "c" && p.live) return take(), p.openLayer("channels")
         if (key === "s") return take(), p.openPanel("av")
         if (key === "v") return take(), p.toggleSubs()
-        if (key === "i") return take(), p.openPanel("info")
+        if (key === "i" && p.shows("info")) return take(), p.openPanel("info")
         if (key === "z") return take(), p.cycleFit()
         if (key === "r" && p.live) return take(), p.shifted ? p.toLive() : p.startOver()
         if (e.key === "?") return take(), p.openLayer("help")

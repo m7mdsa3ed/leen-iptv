@@ -16,6 +16,17 @@ export function applyUpdate() {
 }
 export const dismissUpdate = () => usePwa.setState({ phase: "idle" })
 
+/** Whether this build has a worker to ask for a newer one (not on TVs, not in dev). */
+export const canCheck = () => !!reg
+
+/** Asks the server for a newer build now. True when there is one: the toast takes it from there. */
+export async function checkForUpdate() {
+  if (!reg) return false
+  await reg.update()
+  if (reg.waiting) usePwa.setState({ phase: "ready" })
+  return !!(reg.installing || reg.waiting)
+}
+
 function watch(w: ServiceWorker | null) {
   // first install: nothing to replace, so nothing to announce
   if (!w || !navigator.serviceWorker.controller) return

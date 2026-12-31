@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Lock, Plus, UserRoundPen } from "lucide-react"
 import { TextInput } from "@/components/tv/text-input"
-import { Avatar, LeenWordmark, Pill } from "@/components/gtv"
+import { Avatar, IconPicker, LeenWordmark, Pill } from "@/components/gtv"
 import { askPin } from "@/components/tv/ui"
 import { useT } from "@/lib/i18n"
 import { useApp, useProfile } from "@/lib/store"
@@ -16,6 +16,7 @@ export default function Profiles() {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState("")
   const [pin, setPin] = useState("")
+  const [icon, setIcon] = useState<string>()
 
   // the profile last used on this device: its photo, PIN and history (each in its own card below)
   const me = useProfile()
@@ -38,7 +39,7 @@ export default function Profiles() {
         {profiles.map((p, i) => (
           <button key={p.id} data-nav data-card data-autofocus={i === 0 ? "" : undefined} onClick={() => pick(p.id)} className="flex flex-col items-center gap-4 rounded-2xl p-4">
             <div data-tile className="relative rounded-full">
-              <Avatar name={p.name} color={p.color} photo={p.photo} className="size-24 text-4xl md:size-36 md:text-6xl" />
+              <Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className="size-24 text-4xl md:size-36 md:text-6xl" />
               {p.pin && <span className="absolute bottom-1 end-1 grid size-8 place-items-center rounded-full bg-black/70 text-white"><Lock className="size-4" /></span>}
             </div>
             <span dir="auto" className="text-lg md:text-2xl">{p.name}</span>
@@ -59,8 +60,9 @@ export default function Profiles() {
         <div className="flex w-full max-w-[34rem] flex-col gap-3 rounded-[28px] bg-surface p-6">
           <TextInput data-nav dir="auto" className="h-12 rounded-2xl text-base md:h-14 md:text-xl" placeholder={t("pages.profiles.name")} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
           <TextInput data-nav dir="ltr" className="h-12 rounded-2xl text-base md:h-14 md:text-xl" placeholder={t("pages.profiles.pin")} type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
+          <IconPicker value={icon} onChange={setIcon} />
           <div className="flex gap-3 pt-1">
-            <Pill variant="primary" disabled={!name.trim()} onClick={() => { addProfile(name.trim(), pin.length === 4 ? pin : undefined); setAdding(false); setName(""); setPin("") }}>{t("common.save")}</Pill>
+            <Pill variant="primary" disabled={!name.trim()} onClick={() => { addProfile(name.trim(), pin.length === 4 ? pin : undefined, icon); setAdding(false); setName(""); setPin(""); setIcon(undefined) }}>{t("common.save")}</Pill>
             <Pill variant="ghost" onClick={() => setAdding(false)}>{t("common.cancel")}</Pill>
           </div>
         </div>

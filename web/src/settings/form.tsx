@@ -28,7 +28,7 @@ function FormPage({ def }: { def: FormDef }) {
   const send = () => {
     if (a.busy || !def.run) return
     void a.run(async () => {
-      const missing = def.fields.find((f, i) => !f.optional && !values[i].trim())
+      const missing = def.fields.find((f, i) => !f.optional && !f.own && !values[i].trim())
       if (missing) throw new Error(t("settings.form.needed", { field: missing.label }))
       const next = await def.run(values.map((v) => v.trim()))
       if (useForm.getState().def !== def) return // left while it was being checked
@@ -60,6 +60,7 @@ function FormPage({ def }: { def: FormDef }) {
             {a.busy ? <Clock /> : <Check />}{a.busy ? t("settings.form.checking") : def.submit}
           </Pill>
         )}
+        {def.also && <Pill variant="ghost" className="self-start" onClick={() => { closeForm(); def.also!.open() }}>{def.also.label}</Pill>}
         {a.err && <p role="alert" className="flex items-start gap-3 text-base text-destructive md:text-xl"><TriangleAlert aria-hidden className="mt-1 size-5 shrink-0" />{a.err}</p>}
       </div>
     </div>

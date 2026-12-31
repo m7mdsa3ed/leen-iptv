@@ -1,6 +1,6 @@
 import { Children, memo, useEffect, useMemo, useState } from "react"
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, SyntheticEvent, WheelEvent } from "react"
-import { ChevronRight, Info, Lock, Play, Star } from "lucide-react"
+import { Bird, Cat, ChevronRight, Crown, Dog, Gamepad2, Ghost, Heart, Info, Lock, Music, Play, Popcorn, Rocket, Star, Sun, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useApp } from "@/lib/store"
 import { fmt, useT } from "@/lib/i18n"
@@ -125,12 +125,41 @@ export function ChipButton({ label, className, type = "button", children, ...p }
   )
 }
 
-/** Coloured initial circle (not interactive; wrap in a button). Size via className, default size-10. */
-export const Avatar = ({ name, color, photo, className }: { name: string; color: string; photo?: string; className?: string }) => (
-  <div style={{ background: color }} className={cn("grid size-10 shrink-0 place-items-center overflow-hidden rounded-full font-medium text-white", className)}>
-    {photo ? <img src={photo} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : (name.trim()[0] || "?").toUpperCase()}
-  </div>
-)
+/** The icons a profile can have in place of its initial. The names are saved with the profile and shared with the TV app. */
+const PROFILE_ICONS = new Map<string, LucideIcon>([["cat", Cat], ["dog", Dog], ["bird", Bird], ["ghost", Ghost], ["rocket", Rocket], ["star", Star], ["heart", Heart], ["crown", Crown], ["gamepad-2", Gamepad2], ["music", Music], ["popcorn", Popcorn], ["sun", Sun]])
+
+/** A profile's face (not interactive; wrap in a button): its photo, else its icon on its colour, else its initial. Size via className, default size-10. */
+export const Avatar = ({ name, color, photo, icon, className }: { name: string; color: string; photo?: string; icon?: string; className?: string }) => {
+  const Icon = PROFILE_ICONS.get(icon ?? "")
+  return (
+    <div style={{ background: color }} className={cn("grid size-10 shrink-0 place-items-center overflow-hidden rounded-full font-medium text-white", className)}>
+      {photo ? <img src={photo} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+        // sized by the avatar's font size, like the initial; inline so that a layout's `svg` rules do not resize it
+        : Icon ? <Icon aria-hidden style={{ width: "1.25em", height: "1.25em" }} />
+        : (name.trim()[0] || "?").toUpperCase()}
+    </div>
+  )
+}
+
+/** "No icon" or one of the profile icons. A saved name this build does not know leaves all unchecked and stays until another is picked. */
+export function IconPicker({ value, onChange, bare }: { value?: string; onChange: (icon?: string) => void; bare?: boolean /* under a caption of its own */ }) {
+  const t = useT()
+  const option = (name: string | undefined, label: string, children: ReactNode) => (
+    <button key={name ?? ""} type="button" role="radio" aria-checked={value === name} aria-label={label} title={label} data-nav data-pill onClick={() => onChange(name)}
+      className="grid h-11 min-w-11 shrink-0 place-items-center rounded-full border-2 border-transparent bg-surface-2 text-sm font-medium text-foreground aria-checked:border-accent-blue [&_svg]:size-5">
+      {children}
+    </button>
+  )
+  return (
+    <div className="flex flex-col gap-1.5">
+      {!bare && <span className="text-sm text-muted-foreground">{t("common.icon")}</span>}
+      <div role="radiogroup" aria-label={t("common.icon")} data-nav-group className="flex flex-wrap gap-2">
+        {option(undefined, t("common.icon.none"), <span className="px-3">{t("common.icon.none")}</span>)}
+        {[...PROFILE_ICONS].map(([name, Icon]) => option(name, t(`common.icon.${name}`), <Icon aria-hidden />))}
+      </div>
+    </div>
+  )
+}
 
 /** The two artwork shapes of the app, used by every card, skeleton and detail poster: poster = 2:3 (VOD), wide = 16:9 (live, continue watching, episodes). */
 export type ArtVariant = "poster" | "wide"

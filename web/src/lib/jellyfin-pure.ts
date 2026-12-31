@@ -6,7 +6,7 @@ import { day } from "./browse-pure.ts"
 
 type J = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 /** (item id, image type, max width, tag) -> image URL. */
-export type Img = (id: string, type: "Primary" | "Backdrop", w: number, tag?: string) => string
+export type Img = (id: string, type: "Primary" | "Backdrop" | "Logo", w: number, tag?: string) => string
 
 /** "jf.lan:8096/" -> "http://jf.lan:8096" (scheme added when missing, trailing slashes dropped). */
 export const normServer = (s: string) => {
@@ -133,7 +133,7 @@ export function mapDetail(m: J, img: Img) {
       rating: m.CommunityRating ?? "",
       stream: jfStream(m),
     } as Record<string, unknown>,
-    meta: { plot: m.Overview || undefined, genres, runtime: sec || undefined, year, ratings, poster: poster(m, img, 600), backdrop: backdrop(m, img), cast, directors, ids },
+    meta: { ...(m.ImageTags?.Logo ? { logo: img(m.Id, "Logo", 500, m.ImageTags.Logo) } : {}), plot: m.Overview || undefined, genres, runtime: sec || undefined, year, ratings, poster: poster(m, img, 600), backdrop: backdrop(m, img), cast, directors, ids },
   }
 }
 

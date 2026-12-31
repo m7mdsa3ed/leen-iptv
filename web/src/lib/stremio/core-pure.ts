@@ -244,9 +244,9 @@ export function showOrder(videos: Video[]): Video[] {
 
 /* ---------- streams ---------- */
 export type Found = { stream: Stream; url: string; addon: number; from: string; torrent?: Torrent }
-/** What was left out of a title's streams: torrents, ones that need headers a browser cannot send, others, and addons that did not answer. */
-export type Left = { torrents: number; headers: number; others: number; silent: string[] }
-export const nothingLeft = (): Left => ({ torrents: 0, headers: 0, others: 0, silent: [] })
+/** What was left out of a title's streams: torrents, ones that need headers a browser cannot send, others, ones the stream filter drops, and addons that did not answer. */
+export type Left = { torrents: number; headers: number; others: number; filtered: number; silent: string[] }
+export const nothingLeft = (): Left => ({ torrents: 0, headers: 0, others: 0, filtered: 0, silent: [] })
 
 /* Torrents play through a Stremio server the person runs, which serves each file as an ordinary http link
    (tv/crates/leen-stremio/src/torrent.rs). `file` undefined = the addon does not say which one plays. */
@@ -257,6 +257,30 @@ export function torrentOf(s: Stream): Torrent | undefined {
   // The server drops a source without its kind, and asks the DHT only if told to.
   const sources = s.infoSources.length ? [...new Set([`dht:${hash}`, ...s.infoSources.map((x) => (/^(tracker|dht):/.test(x) ? x : `tracker:${x}`))])] : []
   return { hash, file: s.fileIdx, sources }
+}
+/** How near a torrent is to starting (0..99), by Stremio's own measure (stremio-web, `getLoadingProgress`; the TV's `ready`), from the
+    server's stats.json: 8 peers are a fifth, the first 0.8% of the file (2 to 8 MB) seven tenths, 1 MB/s the last tenth. */
+export function torrentReady(s: { peers?: number; downloaded?: number; downloadSpeed?: number; streamLen?: number } | null): number {
+  if (!s) return 0 // the server does not have the torrent yet
+  const MB = 1024 * 1024
+  const need = Math.min(8 * MB, Math.max(2 * MB, (s.streamLen ?? 0) * 0.008))
+  const part = (of: number) => Math.min(1, Math.max(0, of || 0))
+  return Math.floor(Math.min(99, part((s.peers ?? 0) / 8) * 20 + part((s.downloaded ?? 0) / need) * 70 + part((s.downloadSpeed ?? 0) / MB) * 10))
+}
+/** What a stream is known again by, safe to keep: never its link, which can hold a key. "" = nothing to go by. */
+export function streamMark(f: Found): string {
+  const m = { from: f.from, hash: f.torrent?.hash, file: f.stream.fileIdx, name: f.stream.filename, group: f.stream.bingeGroup }
+  return m.hash || m.name || m.group ? JSON.stringify(m) : ""
+}
+/** The one of `list` that `mark` names (the TV's `same`): the very file, else the same torrent (a season's pack), the same file
+    name, or the same release. */
+export function markedStream(list: Found[], mark: string): Found | undefined {
+  if (!mark) return
+  const m = JSON.parse(mark) as { from: string; hash?: string; file?: number; name?: string; group?: string }
+  const torrent = (f: Found) => !!m.hash && f.torrent?.hash === m.hash
+  return list.find((f) => torrent(f) && f.stream.fileIdx === m.file) ?? list.find(torrent)
+    ?? list.find((f) => !!m.name && f.from === m.from && f.stream.filename === m.name)
+    ?? list.find((f) => !!m.group && f.from === m.from && f.stream.bingeGroup === m.group)
 }
 /** `{server}/{hash}/{file}`; -1 where the server is to take the largest. */
 export function torrentLink(t: Torrent, server: string): string {
@@ -332,6 +356,9 @@ export function facts(s: Stream): Facts {
   if (has("atmos")) tags.push("Atmos")
   const audio = begins("truehd") ? "TrueHD" : begins("dts") ? "DTS" : low.includes("dd+") || begins("ddp") || has("eac3") ? "DD+" : has("ac3", "dd", "dd5") ? "DD" : begins("aac") ? "AAC" : ""
   if (audio) tags.push(audio)
+  // the speaker layout: not a part of another number, nor a size ("5.1 GB")
+  const speakers = ["7.1", "5.1"].find((l) => new RegExp(`(?<!\\d)${l.replace(".", "\\.")}(?!\\d)(?!\\s*[gm]b)`).test(low))
+  if (speakers) tags.push(speakers)
   const after = (mark: string) => { const i = text.indexOf(mark); return i < 0 ? undefined : text.slice(i + mark.length) }
   const seeders = /^\s*(\d+)/.exec(after(SEEDERS) ?? "")?.[1]
   const site = after(SITE)?.split("\n")[0].replace(PICTO, "").trim()
@@ -340,6 +367,19 @@ export function facts(s: Stream): Facts {
     size: writtenSize(after(SIZE) ?? "") || writtenSize(text) || (s.videoSize ? size(s.videoSize) : ""),
     ...(seeders === undefined ? {} : { seeders: Number(seeders) }), ...(site ? { site } : {}), langs: flags(text),
   }
+}
+/** The chips that narrow a list by what its streams are made of (tv/crates/leen/src/screens/streams.rs, `FILTERS`): a row each, holding
+    kinds. A stream must have one of those picked in every kind. */
+export const TAG_ROWS = [
+  { name: "video", kinds: [["H.265", "H.264", "AV1"], ["HDR", "Dolby Vision"]] },
+  { name: "audio", kinds: [["Atmos", "TrueHD", "DTS", "DD+", "DD", "AAC"], ["7.1", "5.1"]] },
+] as const
+/** Whether a stream's tags pass the chips picked. A pick no stream of the list has says nothing. */
+export function passesTags(tags: readonly string[], list: readonly (readonly string[])[], picked: readonly string[]) {
+  return TAG_ROWS.every((row) => row.kinds.every((kind: readonly string[]) => {
+    const wanted = kind.filter((t) => picked.includes(t) && list.some((l) => l.includes(t)))
+    return !wanted.length || wanted.some((t) => tags.includes(t))
+  }))
 }
 const words = (f: Found) => allText(f.stream)
 function troubles(f: Found, c: Caps) {

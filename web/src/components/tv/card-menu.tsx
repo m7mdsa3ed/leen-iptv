@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { create } from "zustand"
-import { Check, EyeOff, Image, Info, ListPlus, Play, Plus, RotateCcw, Sparkles, Star, StarOff, Tv, X } from "lucide-react"
+import { Check, EyeOff, Image, Info, ListPlus, MonitorPlay, Play, Plus, RotateCcw, Sparkles, Star, StarOff, Tv, X } from "lucide-react"
 import { Pill } from "@/components/gtv"
 import { askPin } from "@/components/tv/ui"
 import { openListModal } from "@/components/tv/lists"
@@ -13,6 +13,8 @@ import { useMode } from "@/lib/device"
 import { fmt, t as tn, useT } from "@/lib/i18n"
 import { normalizeCfg } from "@/lib/meta"
 import { markWatched, playNext } from "@/lib/play-next"
+import { useNotify } from "@/lib/notify"
+import { castSend, useCast, type CastRequest, type CastTarget } from "@/lib/sync"
 import { inLibrary, setInLibrary } from "@/lib/stremio"
 import { useApp } from "@/lib/store"
 import { resumable } from "@/lib/progress-pure"
@@ -31,8 +33,18 @@ export const openMenu = (cur: Cur) => useCardMenu.setState({ cur })
 export const openCardMenu = (item: Item, acts: MenuAct[]) => openMenu({ title: item.name, acts })
 export const closeCardMenu = () => useCardMenu.setState({ cur: null })
 
+/** Play on TV (Spotlight): the one TV that is on gets the title at once; with several a menu at `at` asks which. `tvs` is never empty. */
+export function playOnTv(tvs: CastTarget[], title: string, req: CastRequest, at: DOMRect) {
+  const send = async (tv: CastTarget) => {
+    const ok = await castSend(tv.device_id, req)
+    useNotify.getState().push({ title: tn(ok ? "nav.cast.sent" : "nav.cast.failed", { name: tv.device_name }) })
+  }
+  if (tvs.length === 1) void send(tvs[0])
+  else openMenu({ title: tn("nav.menu.playOnTv"), sub: title, at, acts: tvs.map((tv) => ({ label: tv.device_name, icon: <Tv />, run: () => void send(tv) })) })
+}
+
 /** What can be done with a title or channel without opening its page (tv/crates/leen/src/screens/menu.rs). `open` plays a channel in the list it came from. */
-function actsOf(i: Item, open: (i: Item) => void): MenuAct[] {
+function actsOf(i: Item, open: (i: Item) => void, rect: DOMRect): MenuAct[] {
   const s = useApp.getState()
   const d = s.profileId ? s.data[s.profileId] : undefined
   const profile = s.profiles.find((x) => x.id === s.profileId)
@@ -47,12 +59,15 @@ function actsOf(i: Item, open: (i: Item) => void): MenuAct[] {
   const hasTmdb = normalizeCfg(s.settings.meta).some((c) => c.id === "tmdb" && c.enabled && !!c.key)
   const media = s.sources.find((x) => x.id === i.id.split("|")[0])?.type
   const kept = media === "stremio" ? inLibrary(i) : null
+  const tvs = useCast.getState().targets
   const out: (MenuAct | false)[] = [
     live && { label: tn("nav.menu.watch"), icon: <Tv />, run: () => open(i) },
     series && { label: tn("nav.menu.playNext"), icon: <Play />, run: gated(() => playNext(i)) },
     at > 0 && { label: tn("nav.menu.resumeAt", { time: mmss(at) }), icon: <Play />, run: play() },
     at > 0 && { label: tn("nav.menu.fromStart"), icon: <RotateCcw />, run: play(true) },
     !live && !series && !at && { label: tn("common.play"), icon: <Play />, run: play(seen) },
+    // a show's card has none: which episode is only known once its episodes are loaded (its title page does it)
+    !series && tvs.length > 0 && { label: tn("nav.menu.playOnTv"), icon: <MonitorPlay />, run: gated(() => playOnTv(tvs, i.name, { item_id: i.id, series_id: null, position: at || null }, rect)) },
     !live && { label: tn("nav.menu.details"), icon: <Info />, run: () => open(i) },
     { label: tn(fav ? "common.removeFav" : "common.addFav"), icon: fav ? <StarOff /> : <Star />, run: () => s.toggleFav(i.id) },
     live && { label: tn("nav.menu.lists"), icon: <ListPlus />, run: () => openListModal(i) },
@@ -68,7 +83,8 @@ function actsOf(i: Item, open: (i: Item) => void): MenuAct[] {
 /** Opens the Spotlight menu for a title or channel beside `el`. */
 export const openItemMenu = (i: Item, el: Element, open: (i: Item) => void) => {
   pressed(el)
-  openMenu({ title: i.name, sub: [i.year && fmt.digits(i.year), i.group].filter(Boolean).join(" · "), at: el.getBoundingClientRect(), acts: actsOf(i, open) })
+  const at = el.getBoundingClientRect()
+  openMenu({ title: i.name, sub: [i.year && fmt.digits(i.year), i.group].filter(Boolean).join(" · "), at, acts: actsOf(i, open, at) })
 }
 
 /** Long-press handler of a card. Spotlight: the full menu. Other layouts: only a card in progress (Continue watching) has one, to remove it; undefined = no menu. */
@@ -155,7 +171,7 @@ function Beside({ cur, at }: { cur: Cur; at: DOMRect }) {
         <Glide />
         {cur.acts.map((a, n) => (
           // closed at once: an act that opens the player freezes this page
-          <button key={a.label} type="button" role="menuitem" data-nav data-pill data-autofocus={n === 0 ? "" : undefined} onClick={() => { flushSync(closeCardMenu); a.run() }} className="sp-hold-row">{a.icon}<span dir="auto" className="truncate">{a.label}</span></button>
+          <button key={`${n}:${a.label}`} type="button" role="menuitem" data-nav data-pill data-autofocus={n === 0 ? "" : undefined} onClick={() => { flushSync(closeCardMenu); a.run() }} className="sp-hold-row">{a.icon}<span dir="auto" className="truncate">{a.label}</span></button>
         ))}
         </div>
       </div>

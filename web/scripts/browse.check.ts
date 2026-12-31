@@ -1,6 +1,6 @@
 // node scripts/browse.check.ts - the extra browse filters
 import assert from "node:assert/strict"
-import { genreFacet, rankItem, byAdded, byName, byRelease, day, decadesOf, foldedName, matchMore, sortList, watchOf } from "../src/lib/browse-pure.ts"
+import { genreFacet, rankItem, byAdded, byName, byRelease, day, decadesOf, foldedName, languagesOf, qualitiesOf, matchMore, sortList, watchOf } from "../src/lib/browse-pure.ts"
 import { fold } from "../src/lib/i18n/pure.ts"
 import { wanted } from "../src/voice/match-pure.ts"
 import type { Item } from "../src/lib/types.ts"
@@ -16,6 +16,12 @@ assert.ok(matchMore(m("a", "1994", "8.1"), { watch: "done", decade: 1990, rating
 assert.ok(!matchMore(m("a", "2001", "8.1"), { decade: 1990 }, prog))
 assert.ok(!matchMore(m("c", "1994"), { rating: 5 }, prog))
 assert.deepEqual(decadesOf([m("a", "1994"), m("b", "2021"), m("c"), m("d", "1999")]), [2020, 1990])
+// quality and language, read from the names any copy has
+const tagged = [m("|AR| Heat 4K"), m("EN - Alien"), { ...m("Dune"), alts: [m("Dune 1080p")] } as Item]
+assert.deepEqual(qualitiesOf(tagged), ["4K", "1080p"])
+assert.deepEqual(languagesOf(tagged), ["AR", "EN"])
+assert.deepEqual(tagged.map((i) => matchMore(i, { quality: "1080p" }, {})), [false, false, true])
+assert.deepEqual(tagged.map((i) => matchMore(i, { lang: "AR" }, {})), [true, false, false])
 // no year field (Xtream): the bracketed year in the name counts; no year at all sorts last
 assert.deepEqual([m("Old (1999)"), m("x"), m("New [2024]"), m("Mid", "2010")].sort(byRelease).map((i) => i.name), ["New [2024]", "Mid", "Old (1999)", "x"])
 assert.deepEqual(decadesOf([m("A (1985)")]), [1980])

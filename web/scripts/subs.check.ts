@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { deflateRawSync, crc32 } from "node:zlib"
 import {
-  assToVtt, cueHtml, decodeSub, episodeOf, gzipWrap, mapOs, mapSubdl, mergeHits, osSearchUrl, pickEntry, readZip, subdlSearchUrl, toWebVtt,
+  assToVtt, cueHtml, decodeSub, episodeOf, groupByLang, gzipWrap, mapOs, mapSubdl, mergeHits, osSearchUrl, pickEntry, readZip, subdlSearchUrl, toWebVtt,
 } from "../src/lib/subs-pure.ts"
 
 assert.deepEqual(episodeOf("Severance S2E10"), { season: 2, episode: 10 })
@@ -80,4 +80,11 @@ assert.equal(cleanCue(".مرحبا\n؟إزيك", { rtlFix: true }), "مرحبا.
 assert.equal(cleanCue("<i>!يلا</i>", { rtlFix: true }), "<i>يلا</i>!")
 assert.equal(cleanCue("...and then", { rtlFix: true }), "...and then") // English untouched
 assert.equal(cleanCue("[x] Hi", {}), "[x] Hi") // both off: unchanged
+// a long list by language: Settings languages first, then by name, the unnamed last
+const tracks = ["eng", "fre", "en-US", "ara", undefined, "de", "ger", "spa", "und"].map((lang, id) => ({ id, lang }))
+const byLang = groupByLang(tracks, ["ar", "en"], (c) => c)!
+assert.deepEqual(byLang.map((g) => [g.code, g.items.map((x) => x.id)]), [["ar", [3]], ["en", [0, 2]], ["de", [5, 6]], ["es", [7]], ["fr", [1]], ["", [4, 8]]])
+assert.equal(groupByLang(tracks.slice(0, 8), ["ar"], (c) => c), null) // short
+assert.equal(groupByLang(Array.from({ length: 12 }, () => ({ lang: "eng" })), ["ar"], (c) => c), null) // one language
+
 console.log("subs ok")

@@ -7,7 +7,7 @@ import { mixed, paged, plexFetch, px } from "./net"
 import { t } from "./i18n"
 import { mkvSubtitle } from "./mkv"
 import { useApp } from "./store"
-import { allowedConns, srtToVtt, buildUrl, directType, fileOf, identity, type SrvTrack, mapDetail, mapMeta, mapStreams, photoUrl, plexWatch, sortConns, plexMode, type Conn, type ConnMode } from "./plex-pure"
+import { allowedConns, srtToVtt, buildUrl, directType, fileOf, identity, type SrvTrack, mapDetail, mapMeta, clearLogo, mapStreams, photoUrl, plexWatch, sortConns, plexMode, type Conn, type ConnMode } from "./plex-pure"
 import { hasStreamFacts, plexStream } from "./meta/facts-pure"
 import { logError, logQuiet } from "./errlog"
 
@@ -152,7 +152,7 @@ export async function plexDetail(s: Source, px_: string, item: Item): Promise<{ 
   const img = (p: string, w: number, h: number) => plexImg(s, p, w, h)
   const key = item.sid!
   const [d, sim, leaves] = await Promise.all([
-    get<Container>(s, px_, `/library/metadata/${key}`),
+    get<Container>(s, px_, `/library/metadata/${key}`, { includeImages: 1 }),
     get<Container>(s, px_, `/library/metadata/${key}/similar`).catch(() => ({}) as Container), // optional
     item.kind === "series" ? get<Container>(s, px_, `/library/metadata/${key}/allLeaves`) : Promise.resolve({} as Container),
   ])
@@ -185,7 +185,10 @@ export async function plexDetail(s: Source, px_: string, item: Item): Promise<{ 
     }
   })
   episodes.sort((a, b) => a.season - b.season || a.num - b.num)
-  return { info: r.info, meta: { ...r.meta, similar }, episodes }
+  // the file as it is: resized it may come back without its clear ground
+  const art = clearLogo(m)
+  const logo = art && (art.startsWith("http") ? art : sUrl(s, art))
+  return { info: r.info, meta: { ...r.meta, ...(logo ? { logo: mixed(logo) ? px(logo, proxy()) : logo } : {}), similar }, episodes }
 }
 
 /* ---------- playback ---------- */

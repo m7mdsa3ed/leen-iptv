@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react"
 import { isTv, useTouch } from "@/lib/device"
 import { navState } from "@/lib/nav"
-import type { Item } from "@/lib/types"
-import { useT } from "@/lib/i18n"
+import type { Session } from "./resume-source"
 import { useAsk } from "@/voice/store"
+import { useApp } from "@/lib/store"
 import { ErrorView, NextCard } from "./cards"
 import { Chrome, VideoClock } from "./chrome"
-import { Flash, NumberEntry, Spinner } from "./indicators"
+import { Flash, NumberEntry } from "./indicators"
+import { Loading } from "./loading"
 import { Channels } from "./live"
 import { GestureOsd, HelpSheet, LockOverlay, SkipButton } from "./overlays"
 import { playerApi } from "./host"
@@ -28,16 +29,16 @@ import "./player.css"
  * gesture level, the spinner, and the touch lock. Keys: use-keys.ts; touch: use-gestures.ts; mouse: here.
  * `start` = from the beginning.
  */
-export default function Player({ queue, index, start }: { queue: Item[]; index: number; start?: boolean }) {
-  const t = useT()
+export default function Player({ queue, index, start, stream }: Session) {
   const vref = useRef<HTMLVideoElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const touch = useTouch() && !isTv
-  const p = usePlayer({ queue, index, start, vref })
+  const p = usePlayer({ queue, index, start, stream, vref })
   const getRoot = () => root.current
   playerApi.cur = p
   useEffect(() => () => { playerApi.cur = null }, [])
   const asking = useAsk((s) => s.open)
+  const size = useApp((s) => s.settings.playerSize ?? "normal"), bar = useApp((s) => s.settings.playerBar ?? "red") // Player studio
   useEffect(() => { p.duck(asking) }, [asking, p.E.started]) // eslint-disable-line react-hooks/exhaustive-deps -- started: a title that begins under it too
   // the dock: what is playing (paused: the title's metadata, paused.tsx), + the controls while they are up
   const dock = p.stopped || (p.layer === "none" && !p.E.err && (p.chrome || p.banner))
@@ -92,6 +93,8 @@ export default function Player({ queue, index, start }: { queue: Item[]; index: 
     <div
       ref={root}
       data-dock={dock ? "" : undefined}
+      data-btn={size}
+      data-bar={bar}
       className={`dark pl-root fixed inset-0 overflow-hidden bg-black text-white${!p.chrome && p.layer === "none" && !isTv ? " cursor-none" : ""}`}
       onMouseMove={() => { if (ptr.current === "mouse") p.poke() }}
       onWheel={onWheel}
@@ -111,7 +114,7 @@ export default function Player({ queue, index, start }: { queue: Item[]; index: 
         {...p.video}
       />
       <Subtitles vref={vref} lift={dock && !p.stopped} />{/* paused: the panel covers them */}
-      {p.E.buf && !p.E.err && <Spinner title={p.item.name} started={p.E.started} label={t("player.loading")} />}
+      <Loading p={p} />
       <Flash f={p.flash} />
       <GestureOsd hud={G.hud} />
       {p.num && <NumberEntry n={p.num} />}

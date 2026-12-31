@@ -18,7 +18,7 @@ import type { GridSize } from "./cards"
 /** A user-made group of live channels (name is its key within a profile). */
 export type LiveList = { name: string; items: string[] }
 type PData = { favs: string[]; recents: string[]; progress: Record<string, { pos: number; dur: number; t: number; next?: 1 }>; lists?: LiveList[] }
-export type Settings = { proxy: string; proxyStreams: boolean; liveExt: "m3u8" | "ts"; tvScale: number; trackHistory: boolean; accountChoice: "unset" | "guest" | "account"; theme: "system" | "dark" | "light"; colorTheme?: ColorThemeId; layout: LayoutId; motion: "full" | "reduced" | "off"; sourceBadges: boolean; language: "auto" | "en" | "ar"; keyboard?: "auto" | "on" | "off"; catNav?: "bar" | "sidebar"; pickOnFocus?: boolean; screensaver?: number; saverStyle?: "art" | "clock"; splashSound?: boolean; cardSize?: "small" | "normal" | "large" | "xl"; gridSize?: GridSize; cardInfo?: "show" | "hide"; epView?: "list" | "row" | "grid"; startPage?: "home" | "live" | "movies" | "series"; homeOrder?: string[]; homeHide?: string[]; nextBanner?: boolean; autoNext?: boolean; noAutoShows?: string[]; meta?: ProviderCfg[]; metaMatch?: Record<string, MetaMatch>; logoMatch?: Record<string, string>; sharedMeta?: boolean; metaPosters?: boolean; autoMeta?: boolean; unmatched?: Record<string, string>; mcpAccess?: Record<string, McpAccess>; mcpDevices?: Record<string, McpDevice>; groupMedia?: boolean; groupLive?: boolean; notifyOff?: boolean; errorUpload?: boolean; notify?: { episodes?: boolean }; subs?: SubsCfg }
+export type Settings = { proxy: string; proxyStreams: boolean; liveExt: "m3u8" | "ts"; tvScale: number; trackHistory: boolean; accountChoice: "unset" | "guest" | "account"; theme: "system" | "dark" | "light"; colorTheme?: ColorThemeId; layout: LayoutId; motion: "full" | "reduced" | "off"; sourceBadges: boolean; language: "auto" | "en" | "ar"; keyboard?: "auto" | "on" | "off"; catNav?: "bar" | "sidebar"; pickOnFocus?: boolean; screensaver?: number; saverStyle?: "art" | "clock"; splashSound?: boolean; cardSize?: "small" | "normal" | "large" | "xl"; gridSize?: GridSize; cardInfo?: "show" | "hide"; epView?: "list" | "row" | "grid"; startPage?: "home" | "live" | "movies" | "series"; homeOrder?: string[]; homeHide?: string[]; nextBanner?: boolean; autoNext?: boolean; noAutoShows?: string[]; playerHide?: string[]; playerSize?: "small" | "normal" | "large"; playerBar?: "red" | "ivory"; meta?: ProviderCfg[]; metaMatch?: Record<string, MetaMatch>; logoMatch?: Record<string, string>; sharedMeta?: boolean; metaPosters?: boolean; autoMeta?: boolean; unmatched?: Record<string, string>; mcpAccess?: Record<string, McpAccess>; mcpDevices?: Record<string, McpDevice>; groupMedia?: boolean; groupLive?: boolean; notifyOff?: boolean; errorUpload?: boolean; notify?: { episodes?: boolean }; subs?: SubsCfg }
 
 /** Where the categories of Movies, Shows and Live are when nobody chose: down the side in Spotlight (as in the TV app), a bar in the other layouts. */
 export const catNavOf = (s: Settings) => s.catNav ?? (s.layout === "spotlight" ? "sidebar" : "bar")
@@ -37,7 +37,7 @@ interface S {
   moreFilter: { movie: More; series: More } // session only; watch state / decade / rating per browse page
   data: Record<string, PData>
   settings: Settings
-  addProfile: (name: string, pin?: string) => void
+  addProfile: (name: string, pin?: string, icon?: string) => void
   updateProfile: (id: string, p: Partial<Profile>) => void
   removeProfile: (id: string) => void
   setProfile: (id: string | null) => void
@@ -101,8 +101,8 @@ export const useApp = create<S>()(
       moreFilter: { movie: {}, series: {} },
       data: {},
       settings: { proxy: "", proxyStreams: false, liveExt: "m3u8", tvScale: 1, trackHistory: true, accountChoice: "unset", theme: "system", layout: DEFAULT_LAYOUT, motion: isTv ? "reduced" : "full", sourceBadges: true, language: "auto" },
-      addProfile: (name, pin) =>
-        set((s) => ({ profiles: [...s.profiles, { id: uid(), name, pin, color: COLORS[s.profiles.length % COLORS.length], locked: [] }] })),
+      addProfile: (name, pin, icon) =>
+        set((s) => ({ profiles: [...s.profiles, { id: uid(), name, pin, icon, color: COLORS[s.profiles.length % COLORS.length], locked: [] }] })),
       updateProfile: (id, p) => set((s) => ({ profiles: s.profiles.map((x) => (x.id === id ? { ...x, ...p } : x)) })),
       removeProfile: (id) => set((s) => ({ profiles: s.profiles.filter((x) => x.id !== id), profileId: s.profileId === id ? null : s.profileId })),
       setProfile: (id) => {

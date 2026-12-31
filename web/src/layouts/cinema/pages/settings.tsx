@@ -70,7 +70,7 @@ function Contents({ groups, select }: { groups: Groups; select: (k: SectionDef["
       </div>
       {p && (
         <button type="button" data-nav data-pill data-autofocus="" data-sec="account" onClick={() => select("account")} className="cn-toc-me">
-          <Avatar name={p.name} color={p.color} photo={p.photo} className={tv ? "size-16 text-2xl" : "size-14 text-xl"} />
+          <Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className={tv ? "size-16 text-2xl" : "size-14 text-xl"} />
           <span className="min-w-0 flex-1">
             <span className="cn-label block">{t("cn.settings.signedIn")}</span>
             <span dir="auto" className="block truncate font-[family-name:var(--cn-serif)] text-2xl">{p.name}</span>

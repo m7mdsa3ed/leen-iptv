@@ -8,6 +8,7 @@ import {
   required, resourceUrl, sift, sortStreams, splitKey, takes, torrentLink, usable, watchOrder,
   type Caps, type Catalog, type Found, type Left, type Manifest, type Meta, type Obj, type Stream, type Sub,
 } from "./core-pure.ts"
+import { activeFilter, allowed, arranged, effective, filtered, lists, readCollection, readUser, readWeights, type Entry, type Io, type Kept, type Placed, type User } from "./account-pure.ts"
 import { EVERY, left, markTitle, markVideos, newEntry, played, readTitle, readWatched, Watching, type Playing, type Title } from "./library-pure.ts"
 
 export type Env = {
@@ -18,6 +19,8 @@ export type Env = {
   api?: string
   link?: string
   now?: () => number
+  /** What this device keeps of the account's rights, catalog order and stream filters; `keep` saves what was just read (null: it could not be). */
+  prefs?: { load: (who: string) => (Kept & { id: string }) | undefined; keep: (who: string, user: User | null) => void }
 }
 type Addon = { url: string; manifest: Manifest }
 export type Account = { authKey: string; email: string; addons: string[] }
@@ -110,6 +113,9 @@ export async function approved(env: Env, link: Link): Promise<string | null> {
   if (a.message !== undefined) throw new StremioError(`Stremio says: ${a.message}`)
   return a.result?.authKey ?? null
 }
+/** How account-pure.ts reaches the account. */
+export const accountCall = (env: Env, authKey: string): Io["call"] => (path, body) => call(env, authKey, path, body)
+
 export async function signIn(env: Env, authKey: string): Promise<Account> {
   const user = await call<{ _id: string; email?: string }>(env, authKey, "getUser", { type: "GetUser" })
   return { authKey, email: user.email || user._id, addons: [] }
@@ -124,6 +130,8 @@ export class Stremio {
   addons: Addon[] = []
   /** The account's addons as they were read now (to be saved on the source). */
   accountAddons: string[]
+  /** The account's collection as read now: what a saved catalog order counts in. */
+  private collection: Entry[] = []
   /** Stremio does not know the key any more. */
   ended = false
   private titles = new Map<string, Title>()
@@ -152,15 +160,20 @@ export class Stremio {
   async connect(): Promise<string[]> {
     const failed: string[] = []
     if (this.source.login) {
+      const who = this.source.login.email, prefs = this.env.prefs
+      // the rights, order and filters as they are now; while Stremio does not say, the ones kept stand
+      const user = prefs && this.api("getUser", { type: "GetUser" }).then(readUser, () => null).then((u) => prefs.keep(who, u))
       try {
         const c = await this.api<{ addons?: { transportUrl?: string }[] }>("addonCollectionGet", { type: "AddonCollectionGet", update: true })
         if (!Array.isArray(c?.addons)) throw new StremioError("Stremio: no list of addons")
+        this.collection = readCollection(c) ?? []
         this.accountAddons = usable(c.addons.flatMap((a) => (typeof a.transportUrl === "string" ? [a.transportUrl] : [])))
       } catch (e) {
         // as they were last; with none at all there is nothing to go on with
         if (!this.accountAddons.length && !this.source.addons?.length) throw e
         failed.push((e as Error).message)
       }
+      await user
     }
     const urls = [...new Set([...this.accountAddons, ...(this.source.addons ?? [])])]
     const got = await each(urls, (u) => loadAddon(this.env, u))
@@ -217,6 +230,16 @@ export class Stremio {
   private catalogs(): { addon: Addon; cat: Catalog }[] {
     return this.addons.flatMap((addon) => addon.manifest.catalogs.filter((c) => required(c, "")).map((cat) => ({ addon, cat })))
   }
+  private kept() {
+    return this.signedIn ? this.env.prefs?.load(this.source.login!.email) : undefined
+  }
+  /** The account's order of the Home or search catalogs; undefined where none is saved or it has no right to one. */
+  private order(group: "board" | "search"): Placed[] | undefined {
+    const kept = this.kept()
+    if (!kept || !allowed(kept, this.now()).order) return
+    const saved = readWeights(kept.weights)?.[group]
+    return saved?.length ? effective(lists(this.collection), group, saved).items : undefined
+  }
   private async page(addon: Addon, cat: Catalog, extra: [string, string][]) {
     const a = await json(this.env, resourceUrl(addon.url, "catalog", cat.type, cat.id, extra), addon.manifest.name)
     const metas = isObj(a) && Array.isArray(a.metas) ? a.metas.flatMap((m) => readMeta(m) ?? []) : []
@@ -248,10 +271,12 @@ export class Stremio {
   async items(wanted: string[], step: (done: number, total: number) => void): Promise<Item[]> {
     const src = this.source.id, out = new Map<string, Item>()
     try { await this.refresh() } catch (e) { if (!this.ended) throw e }
-    const cats = this.catalogs()
+    const all = this.catalogs(), order = this.order("board")
+    const cats = order ? arranged(all, ({ addon, cat }) => ({ url: addon.url, type: cat.type, id: cat.id }), order) : all
+    const rank = new Map<string, number>() // `kind|category` -> its catalog's place
     const called = (x: { addon: Addon; cat: Catalog }) => x.cat.name ?? x.addon.manifest.name
     const group = (x: { addon: Addon; cat: Catalog }) =>
-      cats.some((y) => y !== x && kindOf(y.cat.type) === kindOf(x.cat.type) && called(y) === called(x) && y.addon !== x.addon) ? `${called(x)} · ${x.addon.manifest.name}` : called(x)
+      all.some((y) => y !== x && kindOf(y.cat.type) === kindOf(x.cat.type) && called(y) === called(x) && y.addon !== x.addon) ? `${called(x)} · ${x.addon.manifest.name}` : called(x)
     let done = 0
     const got = await each(cats, async (x) => {
       const metas = await this.titlesOf(x.addon, x.cat, [], PAGES)
@@ -277,7 +302,12 @@ export class Stremio {
     cats.forEach((x, n) => {
       const r = got[n]
       if (r.status !== "fulfilled") return
-      for (const m of r.value) { const i = itemOf(src, m, group(x)); if (i) add(i, i.group) }
+      for (const m of r.value) {
+        const i = itemOf(src, m, group(x))
+        if (!i) continue
+        add(i, i.group)
+        if (order && !rank.has(`${i.kind}|${i.group}`)) rank.set(`${i.kind}|${i.group}`, n)
+      }
     })
     for (const t of this.mine((t) => t.goingOn && this.known(t)).slice(0, WANTED)) {
       const i = bare(t, true)
@@ -290,6 +320,10 @@ export class Stremio {
     for (const r of await each(missing, async ([type, id]) => itemOf(src, await this.meta(type, id), "Library"))) {
       if (r.status === "fulfilled" && r.value) out.set(r.value.id, { ...r.value, unlisted: true })
     }
+    if (order) for (const i of out.values()) {
+      const at = (i.cats ?? [i.group]).map((c) => rank.get(`${i.kind}|${c}`) ?? -1)
+      if (at.some((n) => n >= 0)) i.catAt = at
+    }
     if (!out.size) {
       const why = got.find((r) => r.status === "rejected")
       if (why) throw why.reason
@@ -299,7 +333,9 @@ export class Stremio {
 
   /** Every catalog that searches, in the addons' order, each title once. */
   async search(q: string): Promise<Item[]> {
-    const ask = this.addons.flatMap((addon) => addon.manifest.catalogs.filter((c) => takes(c, "search") && required(c, "search")).map((cat) => ({ addon, cat })))
+    const all = this.addons.flatMap((addon) => addon.manifest.catalogs.filter((c) => takes(c, "search") && required(c, "search")).map((cat) => ({ addon, cat })))
+    const order = this.order("search")
+    const ask = order ? arranged(all, ({ addon, cat }) => ({ url: addon.url, type: cat.type, id: cat.id }), order) : all
     if (!q.trim() || !ask.length) return []
     const got = await each(ask, ({ addon, cat }) => this.titlesOf(addon, cat, [["search", q.trim()]], 1))
     const out = new Map<string, Item>()
@@ -375,7 +411,15 @@ export class Stremio {
     const { type, id, own } = await this.video(item)
     const out = nothingLeft()
     const server = this.source.torrentServer
-    if (own.length) return { list: sortStreams(sift(own, 0, this.source.name, out, server), caps), left: out }
+    const kept = this.kept(), filter = kept && activeFilter(kept, this.now())
+    // the account's filter goes over each addon's answer, before the app's own order
+    const pass = (found: Found[]) => {
+      if (!filter) return found
+      const got = filtered(found, (f) => f.stream, filter)
+      out.filtered += found.length - got.length
+      return got
+    }
+    if (own.length) return { list: sortStreams(pass(sift(own, 0, this.source.name, out, server)), caps), left: out }
     const ask = this.addons.map((a, n) => ({ a, n })).filter(({ a }) => has(a.manifest, "stream", type, id))
     if (!ask.length) throw new StremioError("None of your addons has streams for it")
     const got = await each(ask, async ({ a }) => {
@@ -383,7 +427,7 @@ export class Stremio {
       return isObj(r) && Array.isArray(r.streams) ? r.streams.flatMap((s) => readStream(s) ?? []) : []
     })
     const list = got.flatMap((r, i) => {
-      if (r.status === "fulfilled") return sift(r.value, ask[i].n, ask[i].a.manifest.name, out, server)
+      if (r.status === "fulfilled") return pass(sift(r.value, ask[i].n, ask[i].a.manifest.name, out, server))
       out.silent.push(ask[i].a.manifest.name)
       return []
     })

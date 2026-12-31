@@ -9,7 +9,7 @@ import { jellyfinStreamUrl, jellyfinSubtitle, jellyfinTracks } from "@/lib/jelly
 import type { SrvTrack } from "@/lib/plex-pure"
 import { vodExt, withVodExt, xtreamShiftUrl, xtreamUrl } from "@/lib/xtream"
 import { fileUrl } from "./engine-pure"
-import { useStream } from "./use-stream"
+import { useStream, type Ask } from "./use-stream"
 
 /** Audio / subtitle picked on a media server (its own track ids). */
 export type Picked = { audio?: number; sub?: number }
@@ -25,14 +25,14 @@ const NONE = { audio: [] as SrvTrack[], subs: [] as SrvTrack[] }
  * (`sidecar`), anything else is burned into a new stream. A Stremio title plays the stream picked of its addons' (`stream`,
  * use-stream.ts; `ask` = let the viewer pick), https ones direct like a media server's: `url` is empty until then.
  */
-export function useSource(item: Item, q: StreamQ, picked: Picked, shift?: Shift | null, ask?: boolean) {
+export function useSource(item: Item, q: StreamQ, picked: Picked, shift?: Shift | null, ask?: Ask) {
   const settings = useApp((s) => s.settings)
   const live = item.kind === "live"
   const src = useSourceOf(item)
   const plex = src?.type === "plex" ? src : null
   const jf = src?.type === "jellyfin" ? src : null
   const mediaServer = !!(plex || jf)
-  const stream = useStream(item, src, !!ask)
+  const stream = useStream(item, src, ask ?? false)
   const stremio = src?.type === "stremio"
 
   const [srv, setSrv] = useState({ id: "", ...NONE }) // tagged with the item it belongs to

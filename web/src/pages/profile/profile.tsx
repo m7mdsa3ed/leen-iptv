@@ -5,7 +5,7 @@ import { useT } from "@/lib/i18n"
 import { isTv } from "@/lib/device"
 import { useApp, useProfile } from "@/lib/store"
 import { photoFromFile } from "@/lib/photo"
-import { Avatar } from "@/components/gtv"
+import { Avatar, IconPicker } from "@/components/gtv"
 import { logError } from "@/lib/errlog"
 
 /** The photo, the PIN and the deletion of the profile last used here (the Who's watching page). */
@@ -20,7 +20,7 @@ export default function ProfileCard({ close }: { close: () => void }) {
     <div className="flex flex-col gap-4">
       <SectionCard title={<>{t("settings.profiles.profile")} <bdi>{p.name}</bdi></>}>
         <Row label={t("settings.profiles.photo")} description={t("settings.profiles.photo.desc")}>
-          <Avatar name={p.name} color={p.color} photo={p.photo} className="size-12 text-xl" />
+          <Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className="size-12 text-xl" />
           <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => {
             const f = e.target.files?.[0]
             e.target.value = ""
@@ -28,6 +28,9 @@ export default function ProfileCard({ close }: { close: () => void }) {
           }} />
           <Pill onClick={() => file.current?.click()}>{t("settings.profiles.photo.change")}</Pill>
           {p.photo && <Pill onClick={() => updateProfile(p.id, { photo: undefined })}>{t("settings.profiles.photo.remove")}</Pill>}
+        </Row>
+        <Row label={t("settings.profiles.icon")} description={t("settings.profiles.icon.desc")} stack>
+          <IconPicker bare value={p.icon} onChange={(icon) => updateProfile(p.id, { icon })} />
         </Row>
         {profiles.length > 1 && (
           <Row label={t("settings.profiles.delete")} description={t("settings.profiles.delete.desc")}>

@@ -65,7 +65,7 @@ export function LockOverlay({ p }: { p: P }) {
 /** Keyboard shortcuts (`?`), a sheet over the video. */
 export function HelpSheet({ p }: { p: P }) {
   const t = useT()
-  const rows = SHORTCUTS.filter(([, , w]) => w === "both" || (w === "live") === p.live)
+  const rows = SHORTCUTS.filter(([, key, w]) => (w === "both" || (w === "live") === p.live) && (key !== "player.tab.info" || p.shows("info")))
   return (
     <Sheet side="bottom" label={t("player.help.title")} onClose={p.closeLayer} head={<h2 className="pl-title pl-trunc min-w-0 flex-1">{t("player.help.title")}</h2>}>
       <div className="pl-sheet-body no-scrollbar">

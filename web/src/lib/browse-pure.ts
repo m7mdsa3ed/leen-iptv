@@ -1,4 +1,5 @@
 import type { Item } from "./types"
+import { langOf, versionTags } from "./merge-pure.ts"
 import { yearOf } from "./meta/title.ts"
 import { LOCALE, fold, type Lang } from "./i18n/pure.ts"
 import { plain, rank, type Wanted } from "../voice/match-pure.ts"
@@ -6,8 +7,8 @@ import { plain, rank, type Wanted } from "../voice/match-pure.ts"
 /** The extra filters of the browse filter panel. Pure (node scripts/browse.check.ts). */
 
 export type Watch = "new" | "started" | "done"
-/** Extra browse filters (unset = any): watch state, decade (1990 = 1990-1999), minimum rating (out of 10) and genre (its key). */
-export type More = { watch?: Watch; decade?: number; rating?: number; genre?: string }
+/** Extra browse filters (unset = any): watch state, decade (1990 = 1990-1999), minimum rating (out of 10), genre (its key), picture quality and the language a playlist names. */
+export type More = { watch?: Watch; decade?: number; rating?: number; genre?: string; quality?: string; lang?: string }
 type Prog = Record<string, { pos: number; dur: number } | undefined>
 
 // a loose year in a name ("Dune 2021", "EN - Dune - 2021 4K"): a standalone 1920..next-year token with a letter before it ("2001: A Space Odyssey" and "1917" are titles, "Blade Runner 2049" is in the future)
@@ -57,6 +58,27 @@ export function genreFacet(items: Item[]): [string, string][] {
   for (const i of items) for (const [key, name] of genresOf(i)) { const x = by.get(key); if (x) x.n++; else by.set(key, { name, n: 1 }) }
   return [...by].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0])).map(([key, x]) => [key, x.name])
 }
+/** The picture qualities offered, best first. */
+const QUALITIES = ["4K", "1080p", "720p", "HD", "SD", "Dolby Vision", "HDR"]
+// cached per item: items are immutable once merged, and a pass over a big catalog reads them often
+const tagged = new WeakMap<Item, { q: string[]; l: string[] }>()
+function tagsOf(i: Item) {
+  let t = tagged.get(i)
+  if (!t) {
+    const q = new Set<string>(), l = new Set<string>()
+    for (const c of copies(i)) {
+      for (const x of versionTags(c)) if (QUALITIES.includes(x)) q.add(x)
+      const lang = langOf(c.srcName ?? c.name)
+      if (lang) l.add(lang)
+    }
+    tagged.set(i, (t = { q: [...q], l: [...l] }))
+  }
+  return t
+}
+/** The qualities that have titles. */
+export const qualitiesOf = (items: Item[]) => { const there = new Set(items.flatMap((i) => tagsOf(i).q)); return QUALITIES.filter((q) => there.has(q)) }
+/** The languages that have titles, A to Z. */
+export const languagesOf = (items: Item[]) => [...new Set(items.flatMap((i) => tagsOf(i).l))].sort()
 /** A series' progress entry is its last played episode, so a series is only ever "new" or "started". */
 export const watchOf = (i: Item, p?: { pos: number; dur: number }): Watch =>
   !p || !(p.pos > 0) ? "new" : i.kind !== "series" && p.pos / p.dur > 0.95 ? "done" : "started"
@@ -65,10 +87,11 @@ const watchedOf = (i: Item, prog: Prog): Watch => {
   const all = copies(i).map((c) => watchOf(i, prog[c.id]))
   return all.includes("done") ? "done" : all.includes("started") ? "started" : "new"
 }
-export const moreCount = (f: More) => (f.watch ? 1 : 0) + (f.decade ? 1 : 0) + (f.rating ? 1 : 0) + (f.genre ? 1 : 0)
+export const moreCount = (f: More) => (f.watch ? 1 : 0) + (f.decade ? 1 : 0) + (f.rating ? 1 : 0) + (f.genre ? 1 : 0) + (f.quality ? 1 : 0) + (f.lang ? 1 : 0)
 export const matchMore = (i: Item, f: More, prog: Prog) =>
   (!f.watch || watchedOf(i, prog) === f.watch) && (!f.decade || decadeOf(i) === f.decade) && (!f.rating || ratingOf(i) >= f.rating) &&
-  (!f.genre || genresOf(i).some(([key]) => key === f.genre))
+  (!f.genre || genresOf(i).some(([key]) => key === f.genre)) &&
+  (!f.quality || tagsOf(i).q.includes(f.quality)) && (!f.lang || tagsOf(i).l.includes(f.lang))
 /** Decades that have titles, newest first. */
 export const decadesOf = (items: Item[]) => [...new Set(items.map(decadeOf).filter(Boolean))].sort((a, b) => b - a)
 export const RATINGS = [5, 6, 7, 8]

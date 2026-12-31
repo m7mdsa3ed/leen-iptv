@@ -1,6 +1,6 @@
 // node scripts/plex.check.ts
 import assert from "node:assert/strict"
-import { buildUrl, mapDetail, mapMeta, photoUrl, sortConns, allowedConns, connKind } from "../src/lib/plex-pure.ts"
+import { buildUrl, mapDetail, mapMeta, photoUrl, sortConns, allowedConns, connKind, clearLogo } from "../src/lib/plex-pure.ts"
 
 assert.equal(buildUrl("http://h:32400/", "/library/sections", { a: "x y" }, "T"), "http://h:32400/library/sections?a=x%20y&X-Plex-Token=T")
 assert.equal(buildUrl("http://h", "/identity"), "http://h/identity")
@@ -102,3 +102,7 @@ assert.deepEqual(plexWatch({ type: "episode", ratingKey: 9, grandparentRatingKey
 assert.equal(plexWatch({ type: "movie", ratingKey: 7, duration: 6000000 }, "s1"), undefined) // never played
 assert.equal(plexWatch({ type: "clip", ratingKey: 7, duration: 6000000, viewCount: 1 }, "s1"), undefined)
 console.log("plex watch ok")
+
+// a title's logo art, when the server lists one
+assert.equal(clearLogo({ Image: [{ type: "background", url: "/b" }, { type: "clearLogo", url: "/l" }] }), "/l")
+assert.equal(clearLogo({}), undefined)

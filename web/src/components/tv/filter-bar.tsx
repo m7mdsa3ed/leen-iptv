@@ -5,7 +5,7 @@ import { catsOf } from "@/lib/merge-pure"
 import { TextInput } from "@/components/tv/text-input"
 import { ActionsMenu, type Act } from "@/components/tv/actions-menu"
 import { SourceMark } from "@/components/source/SourceMark"
-import { RATINGS, decadesOf, genreFacet, moreCount, ratingOf, type More, type Watch } from "@/lib/browse-pure"
+import { RATINGS, decadesOf, genreFacet, languagesOf, moreCount, qualitiesOf, ratingOf, type More, type Watch } from "@/lib/browse-pure"
 import { useMode } from "@/lib/device"
 import { fmt, fold, useT } from "@/lib/i18n"
 import { useApp } from "@/lib/store"
@@ -56,6 +56,9 @@ export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggl
   const size = useApp((s) => s.settings.gridSize ?? s.settings.cardSize ?? "normal")
   const setSettings = useApp((s) => s.setSettings)
   const decades = useMemo(() => decadesOf(byKind[kind]), [byKind, kind])
+  // a pass over every name: only while the tray is open or one is picked
+  const qualities = useMemo(() => (open || more.quality ? qualitiesOf(byKind[kind]) : []), [open, more.quality, byKind, kind])
+  const languages = useMemo(() => (open || more.lang ? languagesOf(byKind[kind]) : []), [open, more.lang, byKind, kind])
   const hasRating = useMemo(() => byKind[kind].some((i) => ratingOf(i) > 0), [byKind, kind])
   // genres: a pass over the whole kind, so only while the tray is open or one is picked
   const genres = useMemo(() => (open || more.genre ? genreFacet(byKind[kind]) : []), [open, more.genre, byKind, kind])
@@ -93,6 +96,8 @@ export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggl
     ...(genres.length > 1 ? [{ key: "genre", name: t("gtv.filters.genre"), body: single("genre", genres) }] : []),
     ...(decades.length > 1 ? [{ key: "decade", name: t("gtv.filters.year"), body: single("decade", decades.map((d): [number, string] => [d, ml.decade(d)])) }] : []),
     ...(hasRating ? [{ key: "rating", name: t("gtv.filters.rating"), body: single("rating", RATINGS.map((r): [number, string] => [r, ml.rating(r)])) }] : []),
+    ...(qualities.length ? [{ key: "quality", name: t("gtv.filters.quality"), body: single("quality", qualities.map((q): [string, string] => [q, q])) }] : []),
+    ...(languages.length ? [{ key: "lang", name: t("gtv.filters.language"), body: single("lang", languages.map((l): [string, string] => [l, l])) }] : []),
     ...(multi && !barSources ? [{ key: "sources", name: t("gtv.filters.sources"), body: sources.map((s) => (
       <Opt key={s.id} on={filter.includes(s.id)} onClick={() => toggleSource(s.id)}><SourceMark type={s.type} color={s.color} /><bdi className="truncate">{s.title}</bdi></Opt>
     )) }] : []),
@@ -117,6 +122,8 @@ export function BrowseFilters({ kind, q, setQ, sort, setSort, sorts, cats, toggl
     ...(more.watch ? [chip("w", ml.watch(more.watch), ml.watch(more.watch), () => set("watch", undefined))] : []),
     ...(more.decade ? [chip("d", ml.decade(more.decade), ml.decade(more.decade), () => set("decade", undefined))] : []),
     ...(more.genre ? [chip("g", genreName, genreName, () => set("genre", undefined))] : []),
+    ...(more.quality ? [chip("u", more.quality, more.quality, () => set("quality", undefined))] : []),
+    ...(more.lang ? [chip("l", more.lang, more.lang, () => set("lang", undefined))] : []),
     ...(more.rating ? [chip("r", ml.rating(more.rating), ml.rating(more.rating), () => set("rating", undefined))] : []),
   ]
   const trayId = `filters-${kind}`

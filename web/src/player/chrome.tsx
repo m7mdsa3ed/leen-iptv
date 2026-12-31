@@ -94,13 +94,13 @@ export function Chrome({ p, vref, tv, touch, dock, root }: { p: P; vref: RefObje
         <div data-on={on && !p.stopped ? "" : undefined} dir="ltr" data-ltr className="pl-layer pl-center">
           {p.live
             ? <IconBtn label={t("player.previous")} onClick={() => p.zap(-1)}><ChevronDown /></IconBtn>
-            : p.episode && <IconBtn label={t("player.prevEpisode")} onClick={p.prev} disabled={!hasPrev} className="pl-side"><SkipBack className="fill-current" /></IconBtn>}
-          {!p.live && <IconBtn label={t("player.back10")} onClick={() => p.seek(-10)}><RotateCcw /></IconBtn>}
+            : p.episode && p.shows("prevEp") && <IconBtn label={t("player.prevEpisode")} onClick={p.prev} disabled={!hasPrev} className="pl-side"><SkipBack className="fill-current" /></IconBtn>}
+          {!p.live && p.shows("back10") && <IconBtn label={t("player.back10")} onClick={() => p.seek(-10)}><RotateCcw /></IconBtn>}
           <IconBtn size="lg" label={playLabel} onClick={p.toggle}>{play}</IconBtn>
-          {!p.live && <IconBtn label={t("player.forward10")} onClick={() => p.seek(10)}><RotateCw /></IconBtn>}
+          {!p.live && p.shows("fwd10") && <IconBtn label={t("player.forward10")} onClick={() => p.seek(10)}><RotateCw /></IconBtn>}
           {p.live
             ? <IconBtn label={t("player.next")} onClick={() => p.zap(1)}><ChevronUp /></IconBtn>
-            : p.episode && <IconBtn label={t("player.nextEpisode")} onClick={p.next} disabled={!hasNext} className="pl-side"><SkipForward className="fill-current" /></IconBtn>}
+            : p.episode && p.shows("nextEp") && <IconBtn label={t("player.nextEpisode")} onClick={p.next} disabled={!hasNext} className="pl-side"><SkipForward className="fill-current" /></IconBtn>}
         </div>
       )}
 
@@ -117,11 +117,11 @@ export function Chrome({ p, vref, tv, touch, dock, root }: { p: P; vref: RefObje
                   <IconBtn label={t("player.previous")} onClick={() => p.zap(-1)}><ChevronDown /></IconBtn>
                   <IconBtn label={t("player.next")} onClick={() => p.zap(1)}><ChevronUp /></IconBtn>
                 </> : <>
-                  <IconBtn label={t("player.back10")} onClick={() => p.seek(-10)}><RotateCcw /></IconBtn>
-                  <IconBtn label={t("player.forward10")} onClick={() => p.seek(10)}><RotateCw /></IconBtn>
+                  {p.shows("back10") && <IconBtn label={t("player.back10")} onClick={() => p.seek(-10)}><RotateCcw /></IconBtn>}
+                  {p.shows("fwd10") && <IconBtn label={t("player.forward10")} onClick={() => p.seek(10)}><RotateCw /></IconBtn>}
                 </>}
-                {hasPrev && <IconBtn label={t("player.prevEpisode")} onClick={p.prev}><SkipBack className="fill-current" /></IconBtn>}
-                {hasNext && <IconBtn label={t("player.nextEpisode")} onClick={p.next}><SkipForward className="fill-current" /></IconBtn>}
+                {hasPrev && p.shows("prevEp") && <IconBtn label={t("player.prevEpisode")} onClick={p.prev}><SkipBack className="fill-current" /></IconBtn>}
+                {hasNext && p.shows("nextEp") && <IconBtn label={t("player.nextEpisode")} onClick={p.next}><SkipForward className="fill-current" /></IconBtn>}
               </div>
             )}
             {desk && (
@@ -139,13 +139,13 @@ export function Chrome({ p, vref, tv, touch, dock, root }: { p: P; vref: RefObje
               </div>
             )}
             <div data-nav-group className="pl-cluster pl-chips">
-              {!p.live && <Chip aria-label={`${t("player.speed")} ${speedLabel(p.speed)}`} on={p.speed !== 1} icon={<Gauge />} onClick={nextSpeed}>{lbl(speedLabel(p.speed))}</Chip>}
-              {p.episode && <Chip data-tabchip="episodes" aria-label={t("player.more.episodes")} icon={<ListVideo />} onClick={() => p.openPanel("episodes")}>{lbl(t("player.more.episodes"))}</Chip>}
+              {!p.live && p.shows("speed") && <Chip aria-label={`${t("player.speed")} ${speedLabel(p.speed)}`} on={p.speed !== 1} icon={<Gauge />} onClick={nextSpeed}>{lbl(speedLabel(p.speed))}</Chip>}
+              {p.tabs.includes("episodes") && <Chip data-tabchip="episodes" aria-label={t("player.more.episodes")} icon={<ListVideo />} onClick={() => p.openPanel("episodes")}>{lbl(t("player.more.episodes"))}</Chip>}
               {p.live && <Chip data-tabchip="channels" aria-label={t("player.channels")} icon={<ListVideo />} onClick={() => p.openLayer("channels")}>{lbl(t("player.channels"))}</Chip>}
-              <Chip data-tabchip="av" aria-label={t("player.av")} icon={<AudioLines />} dot={!!p.T.ext || p.T.subSel >= 0} onClick={() => p.openPanel("av")}>{lbl(t("player.av"))}</Chip>
-              <Chip data-tabchip="playback" aria-label={t("player.tab.playback")} icon={<SlidersHorizontal />} onClick={() => p.openPanel("playback")}>{lbl(t("player.tab.playback"))}</Chip>
-              <Chip data-tabchip="info" aria-label={t("player.tab.info")} icon={<Info />} onClick={() => p.openPanel("info")}>{lbl(t("player.tab.info"))}</Chip>
-              {p.sleepMin !== 0 && <Chip data-tabchip="playback" aria-label={t("player.sleep.title")} icon={<MoonStar />} dot onClick={() => p.openPanel("playback")}>{lbl(p.sleepMin > 0 ? t("player.sleep.min", { n: p.sleepMin }) : t("player.sleep.end"))}</Chip>}
+              {p.shows("av") && <Chip data-tabchip="av" aria-label={t("player.av")} icon={<AudioLines />} dot={!!p.T.ext || p.T.subSel >= 0} onClick={() => p.openPanel("av")}>{lbl(t("player.av"))}</Chip>}
+              {p.shows("playback") && <Chip data-tabchip="playback" aria-label={t("player.tab.playback")} icon={<SlidersHorizontal />} onClick={() => p.openPanel("playback")}>{lbl(t("player.tab.playback"))}</Chip>}
+              {p.shows("info") && <Chip data-tabchip="info" aria-label={t("player.tab.info")} icon={<Info />} onClick={() => p.openPanel("info")}>{lbl(t("player.tab.info"))}</Chip>}
+              {p.sleepMin !== 0 && p.shows("playback") && <Chip data-tabchip="playback" aria-label={t("player.sleep.title")} icon={<MoonStar />} dot onClick={() => p.openPanel("playback")}>{lbl(p.sleepMin > 0 ? t("player.sleep.min", { n: p.sleepMin }) : t("player.sleep.end"))}</Chip>}
             </div>
             {desk && (
               <div className="pl-cluster">

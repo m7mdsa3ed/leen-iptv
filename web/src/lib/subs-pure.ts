@@ -189,11 +189,33 @@ export function cueHtml(text: string): string {
 const ISO3: Record<string, string[]> = {
   ar: ["ara"], en: ["eng"], fr: ["fre", "fra"], es: ["spa"], de: ["ger", "deu"], it: ["ita"], tr: ["tur"], pt: ["por"], ru: ["rus"], nl: ["dut", "nld"],
   fa: ["per", "fas"], he: ["heb"], hi: ["hin"], id: ["ind"], ja: ["jpn"], ko: ["kor"], zh: ["chi", "zho"], pl: ["pol"], ro: ["rum", "ron"], el: ["gre", "ell"], sv: ["swe"],
+  uk: ["ukr"], bg: ["bul"], sr: ["srp"], ur: ["urd"],
+  cs: ["cze", "ces"], da: ["dan"], fi: ["fin"], no: ["nor", "nob"], hu: ["hun"], hr: ["hrv"], th: ["tha"], vi: ["vie"],
 }
 /** Does a track's language tag (en, eng, en-US, pt-BR...) mean the ISO 639-1 `code`? */
 export function sameLang(code: string, tag?: string): boolean {
   const x = (tag ?? "").toLowerCase()
   return !!x && (x === code || x.startsWith(`${code}-`) || (ISO3[code] ?? []).includes(x))
+}
+/** The one spelling of a tag to group by ("eng", "en-US" -> "en"); "" when there is none. */
+const langKey = (tag?: string) => {
+  const x = (tag ?? "").toLowerCase()
+  return x === "und" ? "" : Object.keys(ISO3).find((c) => sameLang(c, x)) ?? x.split(/[-_]/)[0]
+}
+
+/** A list of subtitles this long is shown by language. */
+export const MANY_SUBS = 8
+/** A long list by language: `first` (the Settings languages) in their order, then by name, the unnamed last. null: show it flat. */
+export function groupByLang<T extends { lang?: string }>(list: T[], first: readonly string[], name: (code: string) => string): { code: string; items: T[] }[] | null {
+  if (list.length <= MANY_SUBS) return null
+  const by = new Map<string, T[]>()
+  for (const x of list) {
+    const k = langKey(x.lang), g = by.get(k)
+    if (g) g.push(x); else by.set(k, [x])
+  }
+  if (by.size < 2) return null
+  const rank = (c: string) => { const i = first.indexOf(c); return i >= 0 ? i : c ? first.length : first.length + 1 }
+  return [...by].map(([code, items]) => ({ code, items })).sort((a, b) => rank(a.code) - rank(b.code) || name(a.code).localeCompare(name(b.code)))
 }
 
 /* ---------- text clean-up (applied when drawing) ---------- */

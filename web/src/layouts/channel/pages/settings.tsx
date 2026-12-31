@@ -83,7 +83,7 @@ function Menu({ groups, lit, open, onLight, onPick, select }: { groups: Groups; 
       <div className="ch-label ch-set-colhead">{t("ch.settings.menu")}</div>
       {p && (
         <button type="button" data-nav data-pill data-sec="account" aria-current={open === "account" ? "page" : undefined} onClick={() => select("account")} className="ch-set-me">
-          <Avatar name={p.name} color={p.color} photo={p.photo} className="size-10 text-base" />
+          <Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className="size-10 text-base" />
           <span className="min-w-0 flex-1"><span dir="auto" className="block truncate font-semibold">{p.name}</span><span className="block truncate text-sm text-muted-foreground">{email || t("gtv.settings.signIn")}</span></span>
         </button>
       )}

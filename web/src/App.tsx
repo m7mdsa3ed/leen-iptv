@@ -86,7 +86,7 @@ const Page = memo(function Page({ r }: { r: { name: string; p?: Record<string, u
   switch (r.name) {
     case "sources": return <Sources />
     case "home": return <Home />
-    case "player": return p.queue ? <PlayerRoute queue={p.queue as never} index={p.index as number} start={!!p.start} /> : <RestorePlayer id={p.id as string} />
+    case "player": return p.queue ? <PlayerRoute queue={p.queue as never} index={p.index as number} start={!!p.start} quiet={!!p.quiet} /> : <RestorePlayer id={p.id as string} />
   }
   const C = over?.[r.name as keyof typeof over] ?? DEFAULT_PAGES[r.name]
   if (!C) return null

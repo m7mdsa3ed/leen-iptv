@@ -1,12 +1,14 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowLeft, Check, CircleCheck, Clapperboard, EyeOff, GalleryHorizontal, LayoutGrid, List, MoreHorizontal, Play, Plus, RefreshCw, RotateCcw, Star, X } from "lucide-react"
+import { ArrowLeft, Check, CircleCheck, Clapperboard, EyeOff, GalleryHorizontal, LayoutGrid, List, MonitorPlay, MoreHorizontal, Play, Plus, RefreshCw, RotateCcw, Star, X } from "lucide-react"
 import { Backdrop } from "@/components/Backdrop"
 import { ActionsMenu } from "@/components/tv/actions-menu"
 import { Empty, Shell } from "@/components/tv/ui"
 import { Art, Card, Pill, RoundButton, SkelBar } from "@/components/gtv"
 import { Awards, TitleArt } from "@/components/tv/title-art"
 import { WhereToWatch } from "@/components/tv/where-to-watch"
-import { openMenu } from "@/components/tv/card-menu"
+import { openMenu, playOnTv } from "@/components/tv/card-menu"
+import { useCast } from "@/lib/sync"
+import { pressed } from "@/lib/morph"
 import { openTrailer } from "@/components/TrailerModal"
 import { useCatalog } from "@/lib/catalog"
 import { isTv, useMode } from "@/lib/device"
@@ -55,6 +57,7 @@ export default function Detail({ id }: { id: string }) {
   const cur = tabs.some(([k]) => k === tab) ? tab : tabs[0][0]
   const rest = useRest(250)
   const root = useRef<HTMLDivElement>(null), art = useRef<HTMLDivElement>(null)
+  const tvs = useCast((s) => s.targets)
   useLeave(root, "page")
   useHero(art, (mobile || !!poster) && !!item, mobile)
 
@@ -73,6 +76,13 @@ export default function Detail({ id }: { id: string }) {
   const lead = (D.meta?.crew ?? []).filter((c) => (c.role ?? "").split(", ").some((r) => (isSeries ? CREATE : DIRECT).includes(r))).map((c) => c.name)
   const leads = lead.length ? lead : isSeries ? [] : D.directors
   const madeBy = [leads.length ? `${t(isSeries ? "gtv.detail.createdBy" : "gtv.detail.directedBy")} ${leads.slice(0, 3).join(", ")}` : "", D.studios.slice(0, 2).join(", ")].filter(Boolean)
+  // Play on TV sends what the main button plays here (a show: its episode, once loaded) and from where
+  const castId = isSeries ? re?.item.id : D.selected?.id
+  const castOnTv = (el: Element) => {
+    if (!castId) return
+    pressed(el)
+    playOnTv(tvs, D.title, { item_id: castId, series_id: isSeries ? D.selected!.id : null, position: item.kind === "live" ? null : D.resumeAt || null }, el.getBoundingClientRect())
+  }
 
   return (
     <Shell page={item.kind === "live" ? "live" : item.kind === "movie" ? "movies" : "series"} title={D.title} sub>
@@ -110,6 +120,7 @@ export default function Detail({ id }: { id: string }) {
                   {D.waiting ? <RefreshCw className="animate-spin" /> : <Play className="fill-current" />}<span className="truncate">{mainLabel}{D.resumeAt > 0 && <> · <bdi dir="ltr" className="tabular-nums">{mmss(D.resumeAt)}</bdi></>}</span>
                 </Pill>
                 {D.resumeAt > 0 && <Pill onClick={() => D.playMain(true)} className="sp-ghost"><RotateCcw />{t("nav.menu.fromStart")}</Pill>}
+                {tvs.length > 0 && castId && <Pill onClick={(ev) => castOnTv(ev.currentTarget)} className="sp-ghost"><MonitorPlay />{t("nav.menu.playOnTv")}</Pill>}
                 {D.trailer && <Pill onClick={() => openTrailer(D.trailer!)} className="sp-ghost"><Clapperboard />{t("trailer.button")}</Pill>}
                 <Pill aria-pressed={fav} aria-label={t(fav ? "common.removeFav" : "common.addFav")} onClick={toggleFav} className="sp-ghost"><Star className={fav ? "fill-current text-accent-blue" : undefined} />{t(fav ? "sp.detail.favorite" : "common.addFav")}</Pill>
                 {D.library && <Pill aria-pressed={D.library.on} onClick={D.library.toggle} className="sp-ghost">{D.library.on ? <CircleCheck /> : <Plus />}{t(D.library.on ? "source.stremio.inLibrary" : "source.stremio.addLibrary")}</Pill>}
@@ -189,6 +200,7 @@ function EpItem({ e, D, view }: { e: Episode; D: D; view: "list" | "row" | "grid
   const plot = e.item.plot || meta?.plot
   const at = D.resumeOf(e.item)
   const line = view === "list"
+  const tvs = useCast((s) => s.targets)
   const hold = (el: Element) => {
     const E = D.epInfo(e)
     const people = ([["pages.episode.directedBy", E.directors], ["pages.episode.writtenBy", E.writers], ["pages.episode.guests", E.guests.slice(0, 5).map((g) => g.name)]] as const).filter(([, v]) => v.length).map(([k, v]) => [t(k), v.join(", ")] as [string, string])
@@ -196,6 +208,7 @@ function EpItem({ e, D, view }: { e: Episode; D: D; view: "list" | "row" | "grid
     openMenu({ title: e.title, sub: `${D.title} · ${E.code}`, about: { facts, plot: E.plot, people }, at: el.getBoundingClientRect(), acts: e.missing ? [{ label: t("common.close"), icon: <X />, run: () => {} }] : [
     { label: at ? t("nav.menu.resumeAt", { time: mmss(at) }) : t("common.play"), icon: <Play />, run: () => D.playEp(e) },
     ...(at ? [{ label: t("nav.menu.fromStart"), icon: <RotateCcw />, run: () => D.playEp(e, true) }] : []),
+    ...(tvs.length && D.selected ? [{ label: t("nav.menu.playOnTv"), icon: <MonitorPlay />, run: () => playOnTv(tvs, e.title, { item_id: e.item.id, series_id: D.selected!.id, position: at || null }, el.getBoundingClientRect()) }] : []),
     { label: t(seen ? "hooks.detail.markUnwatched" : "hooks.detail.markWatched"), icon: seen ? <EyeOff /> : <Check />, run: () => D.toggleEpWatched(e) },
     ] })
   }

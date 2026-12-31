@@ -12,10 +12,10 @@ export type Tab = "episodes" | "av" | "playback" | "info"
  *  - banner: the title / channel banner after a change of item, for BANNER_MS
  *  - locked: touch controls lock (a tap only shows the unlock button)
  */
-export function useView(o: { itemId: string; episode: boolean; hold: boolean; err: boolean }) {
+export function useView(o: { itemId: string; tabs: Tab[]; hold: boolean; err: boolean }) {
   const [chrome, setChrome] = useState(true)
   const [layer, setLayerState] = useState<Layer>("none")
-  const [tab, setTab] = useState<Tab>(o.episode ? "episodes" : "av")
+  const [tab, setTab] = useState<Tab>(o.tabs[0])
   const [banner, setBanner] = useState(true)
   const [locked, setLocked] = useState(false)
   const layerRef = useRef<Layer>("none")
@@ -48,7 +48,8 @@ export function useView(o: { itemId: string; episode: boolean; hold: boolean; er
   const openPanel = (to?: Tab) => {
     if (o.err) return
     clearTimeout(hideT.current)
-    setTab(to ?? (tab === "episodes" && !o.episode ? "av" : tab))
+    const want = to ?? tab
+    setTab(o.tabs.includes(want) ? want : o.tabs[0])
     setLayer("panel"); setChrome(false)
   }
   const openLayer = (l: Exclude<Layer, "none" | "panel">) => { if (o.err) return; clearTimeout(hideT.current); setLayer(l); setChrome(false) }

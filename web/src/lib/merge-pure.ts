@@ -37,12 +37,15 @@ const TAGS: [RegExp, string][][] = [
   [[/\b(?:dubbed|dub)\b/i, "Dubbed"], [/\b(?:subbed|subs?)\b/i, "Subbed"], [/\bmulti\b/i, "Multi"]],
   [[/\b(?:hdcam|cam(?:rip)?|telesync)\b/i, "CAM"]],
 ]
+/** The language a playlist puts in front of a name: "|AR| X", "EN - X". */
+export const langOf = (name: string) => name.match(/^\s*[|[(]?\s*([A-Za-z]{2,3})\s*[|\])\-:]/)?.[1]?.toUpperCase()
+
 /** Short tags for a copy: language prefix ("|AR| X", "EN - X" -> "AR"/"EN"), resolution, HDR, codec, dub/sub, CAM. */
 export function versionTags(i: Item): string[] {
   const n = i.srcName ?? i.name
-  const lang = n.match(/^\s*[|[(]?\s*([A-Za-z]{2,3})\s*[|\])\-:]/)?.[1]
+  const lang = langOf(n)
   const s = `${n} ${(i.codecs ?? "").split(",")[0]}`
-  const out = lang ? [lang.toUpperCase()] : []
+  const out = lang ? [lang] : []
   for (const group of TAGS) { const hit = group.find(([re]) => re.test(s)); if (hit) out.push(hit[1]) }
   return out
 }
@@ -132,6 +135,7 @@ function* mergeCore(parts: MergePart[], opts: GroupOpts, every: number): Generat
   const byYear = new Map<string, Map<string, number[]>>()
   const noYear = new Map<string, number[]>() // key -> primaries with no year yet, index order
   let count = 0
+  const place: Record<Kind, Map<string, number>> = { live: new Map(), movie: new Map(), series: new Map() } // category -> the place its source gives it
   for (const part of parts) {
     const start = items.length, self = !!part.self, pid = part.id
     // first primary of a sorted list this part may join: in a non-self part the primaries made since `start` are its own, and they are all at the tail
@@ -141,6 +145,10 @@ function* mergeCore(parts: MergePart[], opts: GroupOpts, every: number): Generat
     }
     for (const raw of part.items) {
       if (every && ++count % every === 0) yield
+      if (raw.catAt) catsOf(raw).forEach((c, n) => {
+        const at = raw.catAt![n], k = groupKeyCached(c), had = place[raw.kind].get(k)
+        if (at >= 0 && (had === undefined || at < had)) place[raw.kind].set(k, at)
+      })
       const gk = groupKeyCached(raw.group)
       const g = names[raw.kind].get(gk) ?? (names[raw.kind].set(gk, raw.group), raw.group)
       const it = g === raw.group ? raw : { ...raw, group: g, origGroup: raw.group }
@@ -200,7 +208,15 @@ function* mergeCore(parts: MergePart[], opts: GroupOpts, every: number): Generat
   const byKind: Record<Kind, Item[]> = { live: [], movie: [], series: [] }
   const g: Record<Kind, Set<string>> = { live: new Set(), movie: new Set(), series: new Set() }
   for (const i of items) { byKind[i.kind].push(i); for (const c of catsOf(i)) g[i.kind].add(c) }
-  return { items, byId, primaryOf, byKind, groups: { live: [...g.live], movie: [...g.movie], series: [...g.series] } }
+  // categories come as they are first seen; those with a place of their own take each other's slots in that order
+  const ordered = (kind: Kind) => {
+    const all = [...g[kind]], at = (c: string) => place[kind].get(groupKeyCached(c))
+    if (!place[kind].size) return all
+    const placed = all.filter((c) => at(c) !== undefined).sort((a, b) => at(a)! - at(b)!)
+    let n = 0
+    return all.map((c) => (at(c) === undefined ? c : placed[n++]))
+  }
+  return { items, byId, primaryOf, byKind, groups: { live: ordered("live"), movie: ordered("movie"), series: ordered("series") } }
 }
 
 /** parts must be in priority order (first = highest). `self` = also merge copies inside that source (IPTV lists one title under several categories). */

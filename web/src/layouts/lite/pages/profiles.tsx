@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { ChevronRight, Lock, Plus } from "lucide-react"
 import { TextInput } from "@/components/tv/text-input"
-import { Avatar, LeenWordmark } from "@/components/gtv"
+import { Avatar, IconPicker, LeenWordmark } from "@/components/gtv"
+import ManageProfile from "@/pages/profile/manage"
 import { askPin } from "@/components/tv/ui"
 import { useApp } from "@/lib/store"
 import { startPage, useBackStep, useRoute } from "@/lib/nav"
@@ -15,6 +16,7 @@ export default function Profiles() {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState("")
   const [pin, setPin] = useState("")
+  const [icon, setIcon] = useState<string>()
   useBackStep(adding, () => setAdding(false))
   const nameRef = useRef<HTMLInputElement>(null)
   useEffect(() => { if (adding) nameRef.current?.focus({ preventScroll: true }) }, [adding])
@@ -25,7 +27,7 @@ export default function Profiles() {
     setProfile(id)
     reset(sources.length ? startPage() : "sources")
   }
-  const save = () => { addProfile(name.trim(), pin.length === 4 ? pin : undefined); setAdding(false); setName(""); setPin("") }
+  const save = () => { addProfile(name.trim(), pin.length === 4 ? pin : undefined, icon); setAdding(false); setName(""); setPin(""); setIcon(undefined) }
   const valid = !!name.trim() && (!pin || pin.length === 4)
 
   return (
@@ -37,7 +39,7 @@ export default function Profiles() {
           {profiles.map((p, i) => (
             <li key={p.id}>
               <button type="button" data-nav data-pill data-autofocus={i === 0 ? "" : undefined} onClick={() => pick(p.id)} className="lt-row">
-                <Avatar name={p.name} color={p.color} photo={p.photo} className="size-10 text-base" />
+                <Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className="size-10 text-base" />
                 <span dir="auto" className="lt-row-title flex-1">{p.name}</span>
                 {p.pin && <Lock aria-label={t("lt.profiles.locked")} className="lt-flag" />}
                 <ChevronRight aria-hidden className="lt-flag rtl-flip" />
@@ -59,12 +61,14 @@ export default function Profiles() {
               <TextInput ref={nameRef} data-nav className="lt-input" dir="auto" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>
             <label className="flex flex-col gap-1.5"><span className="lt-kicker">{t("gtv.profiles.pin")}</span>
               <TextInput data-nav className="lt-input" dir="ltr" type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} /></label>
+            <IconPicker value={icon} onChange={setIcon} />
             <div data-nav-group className="lt-actions">
               <button type="submit" data-nav data-pill data-primary disabled={!valid} className="lt-btn lt-btn-main">{t("gtv.profiles.save")}</button>
               <button type="button" data-nav data-pill onClick={() => setAdding(false)} className="lt-btn">{t("gtv.profiles.cancel")}</button>
             </div>
           </form>
         )}
+        {!adding && <ManageProfile />}
       </div>
     </div>
   )

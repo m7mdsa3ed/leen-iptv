@@ -79,6 +79,8 @@ const d: Dict = {
   "gtv.filters.watch.done": "اتشاف",
   "gtv.filters.year": "العقد",
   "gtv.filters.decade": "عقد {d}",
+  "gtv.filters.quality": "الجودة",
+  "gtv.filters.language": "اللغة",
   "gtv.filters.rating": "التقييم",
   "gtv.filters.none": "مفيش أقسام",
   "gtv.filters.any": "أي حاجة",

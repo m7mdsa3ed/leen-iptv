@@ -49,6 +49,7 @@ function editSource(s: Source) {
   }
   openForm({
     title: tn("settings.sources.edit"), intro: tn(`settings.sources.intro.${s.type}${s.type === "stremio" && s.login ? "Account" : ""}`), submit: tn("settings.sources.save"), fields,
+    also: s.type === "stremio" ? { label: tn("settings.stremio.title"), open: () => useRoute.getState().replace("settings", { sec: "stremio", id: s.id }) } : undefined,
     run: async (values) => {
       const next = build(values)
       // a stream's channel carries the source's name, so a new name loads it again too

@@ -1,11 +1,12 @@
 import type { ComponentType } from "react"
 import { t, useT } from "@/lib/i18n"
 import { useRoute } from "@/lib/nav"
-import { Bell, Captions, Image, Info, Layers, LayoutGrid, Mic, MoonStar, Palette, Play, ScrollText, Sparkles, UserRound, type LucideIcon } from "lucide-react"
+import { Bell, Captions, Image, Info, Layers, LayoutGrid, Mic, MoonStar, Palette, Play, Puzzle, ScrollText, Sparkles, UserRound, type LucideIcon } from "lucide-react"
 import AccountSection from "./sections/account"
 import AssistantSection from "./sections/assistant"
 import SaverSection from "./sections/saver"
 import SourcesSection from "./sections/sources"
+import StremioSection from "./sections/stremio"
 import AppearanceSection from "./sections/appearance"
 import BrowsingSection from "./sections/browsing"
 import PlaybackSection from "./sections/playback"
@@ -16,7 +17,7 @@ import NotificationsSection from "./sections/notifications"
 import AboutSection from "./sections/about"
 import LogsSection from "./sections/logs"
 
-export type SectionKey = "account" | "sources" | "appearance" | "browsing" | "playback" | "subtitles" | "saver" | "metadata" | "fixes" | "notifications" | "assistant" | "about" | "logs"
+export type SectionKey = "account" | "sources" | "stremio" | "appearance" | "browsing" | "playback" | "subtitles" | "saver" | "metadata" | "fixes" | "notifications" | "assistant" | "about" | "logs"
 export type SectionGroup = "account" | "library" | "playback" | "display" | "system"
 export type SectionDef = { key: SectionKey; group: SectionGroup; parent?: SectionKey; children?: SectionDef[]; title: string; icon: LucideIcon; description: string; Component: ComponentType }
 /** The TV app's groups (tv/crates/leen/src/screens/settings.rs, `GROUPS`): who you are, what you watch, how it plays, how it looks, the device. Members come from each section's `group`, in SECTIONS order. */
@@ -41,6 +42,7 @@ const def = (key: SectionKey, group: SectionGroup, icon: LucideIcon, Component: 
 export const SECTIONS: SectionDef[] = [
   def("account", "account", UserRound, AccountSection),
   def("sources", "library", Layers, SourcesSection),
+  def("stremio", "library", Puzzle, StremioSection, "sources"),
   def("metadata", "library", Sparkles, MetadataSection),
   def("fixes", "library", Image, FixesSection),
   def("playback", "playback", Play, PlaybackSection),

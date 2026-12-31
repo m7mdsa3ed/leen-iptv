@@ -11,7 +11,7 @@ export const playRefused = (s: { name?: string; raw?: string }) => (e: unknown) 
   logError(e, { kind: "playback", level: "warn", ctx: s.name, data: { step: "play()", url: s.raw } })
 }
 
-export type Track = { id: number; label: string; detail?: string; flags?: string[] }
+export type Track = { id: number; label: string; detail?: string; lang?: string; flags?: string[] }
 /** One stream to play. `raw` = the provider URL (decides the engine), `url` = what is fetched (raw, or raw through the proxy). */
 export type Spec = { url: string; raw: string; live: boolean; direct: boolean; viaHls: boolean; join: boolean; name?: string } // join: `url` is a playlist our proxy joins into one TS stream; name: the title, for the error log
 export type Events = {
@@ -60,7 +60,7 @@ export function attach(v: HTMLVideoElement, eng: Partial<Engines>, s: Spec, on: 
     }))
     h.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => on.tracks({
       subs: h.subtitleTracks.map((x, i) => ({
-        id: i, label: x.name || x.lang || tn("player.subtitleTrack", { n: i + 1 }), detail: x.lang || undefined,
+        id: i, label: x.name || x.lang || tn("player.subtitleTrack", { n: i + 1 }), detail: x.lang || undefined, lang: x.lang || undefined,
         flags: [flag(!!x.default, "default"), flag(/forced/i.test(x.characteristics || ""), "forced"), flag(/hearing.?impaired|\bsd[hx]\b/i.test(x.characteristics || ""), "sdh")].filter(Boolean),
       })),
     }))

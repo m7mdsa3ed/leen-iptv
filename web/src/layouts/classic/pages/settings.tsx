@@ -42,7 +42,7 @@ export default function Settings() {
     <nav data-nav-group="memory" aria-label={t("gtv.settings.title")} className={cn("gtv-set-list", !mobile && UNDER)}>
       {p && (
         <button data-nav className="gtv-set-account text-start" onClick={() => pick("account")}>
-          <Avatar name={p.name} color={p.color} photo={p.photo} className="size-11 text-xl" />
+          <Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className="size-11 text-xl" />
           <div className="min-w-0">
             <div dir="auto" className="truncate text-base font-semibold">{p.name}</div>
             <div className="truncate text-sm text-muted-foreground">{email || t("gtv.settings.signIn")}</div>

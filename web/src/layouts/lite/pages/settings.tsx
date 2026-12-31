@@ -62,7 +62,7 @@ function Index({ groups, select }: { groups: ReturnType<typeof useSettingsNav>["
         <ul data-nav-group className="lt-list lt-set-list">
           <li>
             <button type="button" data-nav data-pill data-sec="account" data-autofocus="" onClick={() => select("account")} className="lt-row">
-              <Avatar name={p.name} color={p.color} photo={p.photo} className="size-10 text-base" />
+              <Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className="size-10 text-base" />
               <span className="lt-row-main"><span dir="auto" className="lt-row-title">{p.name}</span><span className="lt-sub">{email || t("gtv.settings.signIn")}</span></span>
               <ChevronRight aria-hidden className="lt-flag rtl-flip" />
             </button>

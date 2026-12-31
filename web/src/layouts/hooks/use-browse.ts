@@ -107,7 +107,7 @@ export function useBrowse(kind: Exclude<Kind, "live">) {
   return {
     status, groups: cats0, genres, genrePills, g: cur, setG, pick, switching: cur !== dg,
     opensPage: useCallback((c: string) => c !== ALL && c !== CONT && c !== FAV && !cats0.includes(c), [cats0]),
-    listKey: `${dg}|${cats.join(",")}|${sort}|${more.watch ?? ""}|${more.decade ?? ""}|${more.rating ?? ""}|${more.genre ?? ""}`,
+    listKey: `${dg}|${cats.join(",")}|${sort}|${more.watch ?? ""}|${more.decade ?? ""}|${more.rating ?? ""}|${more.genre ?? ""}|${more.quality ?? ""}|${more.lang ?? ""}`,
     items, list, cats, toggleCat, clearCats: useCallback(() => setCatFilter(kind, []), [setCatFilter, kind]), refined, activeCount: filter.length + cats.length + nMore,
     q, setQ, sort, setSort,
     sorts, rails, favorites,

@@ -79,3 +79,7 @@ assert.deepEqual(jfWatch({ Id: "e", Type: "Episode", SeriesId: "sr", RunTimeTick
   { id: "s1|ep|e", pos: 600, dur: 2400, t: 0, series: "s1|series|sr" })
 assert.equal(jfWatch({ Id: "m", Type: "Movie", RunTimeTicks: 1e10, UserData: {} }, "s1"), undefined)
 console.log("jellyfin watch ok")
+
+// a title's logo art, only when the server has one
+assert.equal(mapDetail({ Id: "9", ImageTags: { Logo: "g" } }, img).meta.logo, "IMG/9/Logo/500/g")
+assert.ok(!("logo" in mapDetail({ Id: "9" }, img).meta))

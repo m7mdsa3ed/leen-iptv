@@ -102,7 +102,7 @@ export function usePlaybackPresence() {
   return presenceStore()
 }
 
-function onPresenceVisible() { if (!document.hidden) void pollPresence() }
+function onPresenceVisible() { if (!document.hidden) poll() }
 
 function writePresence() {
   if (!activePresence) return
@@ -124,13 +124,48 @@ function writePresence() {
   })
 }
 
-/** Presence poll (15 s) + playing-position write (20 s): only while sync is configured and signed in. */
+// ---- Play on TV (supabase/schema.sql "cast_*"): this side asks, the TV app answers ----
+export type CastTarget = { device_id: string; device_name: string }
+/** Title ids (`<source>|<kind>|<id>`), never a link. position in seconds; null = where the TV's profile left off. */
+export type CastRequest = { item_id: string; series_id: string | null; position: number | null }
+/** The account's TVs that are on; empty when signed out, on layouts without the action, and before the server has the functions. */
+export const useCast = create<{ targets: CastTarget[] }>(() => ({ targets: [] }))
+let castMissing = false // the server has no cast functions yet: not asked again until the next start
+
+async function pollCast() {
+  if (castMissing || document.hidden || useApp.getState().settings.layout !== "spotlight") return
+  const auth = await sharedAuth()
+  if (!auth) return
+  let targets: CastTarget[] = []
+  try {
+    targets = (await api.rpc(auth.cfg, "cast_targets", {}, auth.session.access)) as CastTarget[]
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) castMissing = true
+    else logError(e, { level: "warn", ctx: "Play on TV" })
+  }
+  if (useS.getState().session?.id === auth.session.id) useCast.setState({ targets }) // not after a sign-out that happened meanwhile
+}
+
+/** false = that TV is not on any more, or the request did not get through. */
+export async function castSend(deviceId: string, r: CastRequest): Promise<boolean> {
+  const auth = await sharedAuth()
+  if (!auth) return false
+  try {
+    return (await api.rpc(auth.cfg, "cast_send", { p_device_id: deviceId, p_item_id: r.item_id, p_series_id: r.series_id, p_position: r.position }, auth.session.access)) === true
+  } catch (e) {
+    logError(e, { level: "warn", ctx: "Play on TV" })
+    return false
+  }
+}
+
+/** Presence + TV poll (15 s) + playing-position write (20 s): only while sync is configured and signed in. */
 let presenceWriter = 0
+function poll() { void pollPresence(); void pollCast() }
 function startPresence() {
   const { cfg, session } = useS.getState()
   if (presencePoller || !cfgOk(cfg) || !session) return
-  void pollPresence()
-  presencePoller = window.setInterval(() => void pollPresence(), 15000)
+  poll()
+  presencePoller = window.setInterval(poll, 15000)
   presenceWriter = window.setInterval(writePresence, 20000)
   document.addEventListener("visibilitychange", onPresenceVisible)
 }
@@ -138,6 +173,7 @@ function stopPresence() {
   clearInterval(presencePoller); clearInterval(presenceWriter)
   presencePoller = presenceWriter = 0
   document.removeEventListener("visibilitychange", onPresenceVisible)
+  useCast.setState({ targets: [] })
 }
 
 const cfgOk = (c: Config) => !!(c.url && c.anonKey)

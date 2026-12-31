@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react"
 import { ChevronDown, Minus, Plus } from "lucide-react"
 import { useCatalog } from "@/lib/catalog"
-import { useLang, useT } from "@/lib/i18n"
+import { fmt, useLang, useT } from "@/lib/i18n"
 import { useApp } from "@/lib/store"
 import { downloadSub, searchSubs, subQuery } from "@/lib/subs"
-import { DEFAULT_SUB_LANGS, SUB_LANGS, type SubHit, type SubProvider, type SubQuery } from "@/lib/subs-pure"
+import { DEFAULT_SUB_LANGS, groupByLang, SUB_LANGS, type SubHit, type SubProvider, type SubQuery } from "@/lib/subs-pure"
 import { cn } from "@/lib/utils"
 import type { Item } from "@/lib/types"
 import type { Track } from "./engine"
@@ -63,7 +63,7 @@ export function AvTab({ p }: { p: P }) {
       <Group title={t("player.subtitles")}>
         <div data-nav-group className="pl-list">
           <Row on={T.subSel === -1} onClick={() => T.pickSub(-1)} label={t("player.off")} />
-          {T.subs.map((x) => <Row key={x.id} on={x.id === T.subSel} onClick={() => T.pickSub(x.id)} label={x.label} detail={trackDetail(x, t)} />)}
+          <SubTracks T={T} />
           {T.ext && T.ext.track === undefined && <Row on onClick={() => toggle("search")} label={T.ext.label} detail={t("player.subOnline")} />}
         </div>
         {!T.subs.length && !T.ext && <p className="pl-note mt-2 ps-[.875rem]">{t("player.noSubtitleTracks")}</p>}
@@ -77,6 +77,36 @@ export function AvTab({ p }: { p: P }) {
         </div>
       </Group>
     </div>
+  )
+}
+
+/** The title's subtitles. A long list is one row per language that opens in place; the one with what is on starts open. */
+function SubTracks({ T }: { T: P["T"] }) {
+  const t = useT()
+  const { lang: ui } = useLang()
+  const pref = useApp((s) => s.settings.subs?.langs)
+  const [picked, setOpen] = useState<string | null>(null) // null: not touched yet; "-": all closed
+  const name = (code: string) => (code ? langName(code, ui) : t("player.subOtherLang"))
+  const row = (x: Track, label = x.label) => <Row key={x.id} on={x.id === T.subSel} onClick={() => T.pickSub(x.id)} label={label} detail={trackDetail(x, t)} />
+  const groups = groupByLang(T.subs, pref?.length ? pref : DEFAULT_SUB_LANGS, name)
+  if (!groups) return <>{T.subs.map((x) => row(x))}</>
+  const current = groups.find((g) => g.items.some((x) => x.id === T.subSel))?.code
+  const open = picked ?? current
+  return (
+    <>
+      {groups.map(({ code, items }) => {
+        if (items.length === 1) return row(items[0])
+        const shown = open === code
+        const same = (label: string) => items.filter((x) => x.label === label)
+        return (
+          <Fragment key={code}>
+            <Row aria-expanded={shown} on={!shown && current === code} onClick={() => setOpen(shown ? "-" : code)} label={name(code)}
+              trail={<><span className="pl-row-detail shrink-0">{fmt.number(items.length)}</span><ChevronDown className={cn("transition-transform", shown && "rotate-180")} /></>} />
+            {shown && <div className="pl-list ps-3">{items.map((x) => row(x, same(x.label).length > 1 ? `${x.label} ${fmt.number(same(x.label).indexOf(x) + 1)}` : x.label))}</div>}
+          </Fragment>
+        )
+      })}
+    </>
   )
 }
 

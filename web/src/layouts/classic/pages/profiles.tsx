@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { ChevronRight, Lock, Plus } from "lucide-react"
 import { TextInput } from "@/components/tv/text-input"
-import { Avatar, LeenMark, LeenWordmark, Pill } from "@/components/gtv"
+import { Avatar, IconPicker, LeenMark, LeenWordmark, Pill } from "@/components/gtv"
+import ManageProfile from "@/pages/profile/manage"
 import { Clock, askPin } from "@/components/tv/ui"
 import { useApp } from "@/lib/store"
 import { startPage, useBackStep, useRoute } from "@/lib/nav"
@@ -16,6 +17,7 @@ export default function Profiles() {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState("")
   const [pin, setPin] = useState("")
+  const [icon, setIcon] = useState<string>()
   useBackStep(adding, () => setAdding(false)) // Back closes the new-profile form, not the exit prompt
   const nameRef = useRef<HTMLInputElement>(null)
   useEffect(() => { if (adding) nameRef.current?.focus({ preventScroll: true }) }, [adding])
@@ -26,7 +28,7 @@ export default function Profiles() {
     setProfile(id)
     reset(sources.length ? startPage() : "sources")
   }
-  const save = () => { addProfile(name.trim(), pin.length === 4 ? pin : undefined); setAdding(false); setName(""); setPin("") }
+  const save = () => { addProfile(name.trim(), pin.length === 4 ? pin : undefined, icon); setAdding(false); setName(""); setPin(""); setIcon(undefined) }
 
   return (
     <div className="cl-shell cl-who">
@@ -43,7 +45,7 @@ export default function Profiles() {
           {profiles.map((p, i) => (
             <button key={p.id} data-nav data-pill data-autofocus={i === 0 ? "" : undefined} onClick={() => pick(p.id)} className="cl-who-row">
               <span className="relative shrink-0">
-                <Avatar name={p.name} color={p.color} photo={p.photo} className="size-14 text-2xl md:size-16" />
+                <Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className="size-14 text-2xl md:size-16" />
                 {p.pin && <span className="absolute -bottom-1 -end-1 grid size-6 place-items-center rounded-full bg-foreground text-background"><Lock className="size-3.5" /></span>}
               </span>
               <span dir="auto" className="min-w-0 flex-1 truncate text-start text-xl font-semibold">{p.name}</span>
@@ -59,12 +61,14 @@ export default function Profiles() {
             <div className="cl-card mt-2 flex flex-col gap-3 p-5">
               <TextInput ref={nameRef} data-nav className="cl-field h-12 text-base md:text-lg" dir="auto" placeholder={t("gtv.profiles.name")} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
               <TextInput data-nav className="cl-field h-12 text-base md:text-lg" dir="ltr" placeholder={t("gtv.profiles.pin")} type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
+              <IconPicker value={icon} onChange={setIcon} />
               <div data-nav-group className="flex gap-2 pt-1">
                 <Pill variant="primary" disabled={!name.trim() || (pin.length > 0 && pin.length !== 4)} onClick={save}>{t("gtv.profiles.save")}</Pill>
                 <Pill variant="ghost" onClick={() => setAdding(false)}>{t("gtv.profiles.cancel")}</Pill>
               </div>
             </div>
           )}
+          {!adding && <ManageProfile />}
         </div>
       </div>
     </div>

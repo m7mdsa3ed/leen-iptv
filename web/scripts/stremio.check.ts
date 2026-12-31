@@ -1,10 +1,32 @@
 // node scripts/stremio.check.ts: the Stremio core against what stremio-core writes, recorded addon answers and the TV app's cases.
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { addonUrl, episodesOf, has, itemOf, readManifest, readMeta, readStream, required, resourceUrl, runtime, shown, sift, sortStreams, nothingLeft, serverUrl, torrentLink, torrentOf, usable, watchOrder, type Meta, type Obj, type Video } from "../src/lib/stremio/core-pure.ts"
+import { passesTags, addonUrl, episodesOf, has, itemOf, readManifest, readMeta, readStream, required, resourceUrl, runtime, shown, sift, sortStreams, nothingLeft, serverUrl, torrentLink, torrentOf, torrentReady, streamMark, markedStream, usable, watchOrder, type Meta, type Obj, type Video } from "../src/lib/stremio/core-pure.ts"
 import { left, markTitle, markVideos, newEntry, packWatched, played, readTitle, readWatched, Watching } from "../src/lib/stremio/library-pure.ts"
 import { approved, newLink, signIn, Stremio, type Env } from "../src/lib/stremio/client.ts"
 import type { Source } from "../src/lib/types.ts"
+
+// how near a torrent is to starting (the TV's torrents.rs has the same numbers)
+assert.equal(torrentReady({ peers: 12, downloadSpeed: 550000.5, downloaded: 1048576, streamLen: 524288000 }), 42)
+assert.equal(torrentReady({ peers: 40, downloadSpeed: 5e6, downloaded: 1e9, streamLen: 1e9 }), 99)
+assert.equal(torrentReady(null), 0)
+
+// a stream known again without its link (the TV's streams.rs has the same cases)
+{
+  const found = (from: string, s: Obj) => ({ stream: readStream(s)!, url: "https://x.example/key/f.mkv", addon: 0, from, torrent: torrentOf(readStream(s)!) })
+  const hash = "a".repeat(40)
+  const pack = (fileIdx: number) => ({ infoHash: hash, fileIdx })
+  const debrid = (filename: string, bingeGroup: string) => ({ url: `https://x.example/${filename}`, behaviorHints: { filename, bingeGroup } })
+  const list = [found("A", debrid("one.mkv", "hd")), found("A", debrid("two.mkv", "4k")), found("T", pack(3)), found("T", pack(4)), found("B", { url: "https://x.example/bare" })]
+  const again = (n: number) => markedStream(list, streamMark(list[n]))
+  assert.equal(again(1), list[1])
+  assert.equal(again(3), list[3])
+  assert.ok(!streamMark(list[0]).includes("x.example"))
+  assert.equal(streamMark(list[4]), "")
+  assert.equal(markedStream(list, streamMark(found("T", pack(9)))), list[2])
+  assert.equal(markedStream(list, streamMark(found("A", debrid("e2.mkv", "4k")))), list[1])
+  assert.equal(markedStream(list, streamMark(found("C", debrid("e2.mkv", "4k")))), undefined)
+}
 
 const TV = new URL("../../tv/crates/leen-stremio/tests/", import.meta.url)
 const load = (path: string) => JSON.parse(readFileSync(new URL(path, TV), "utf8"))
@@ -89,6 +111,12 @@ assert.deepEqual(shown({ ...named("x"), stream: readStream({ name: "Comet\n4K", 
   const order = sortStreams(["Film HDCAM \u{1F464} 90", "Film 1080p \u{1F464} 0", "Film 2160p \u{1F464} 50", "Film 1080p \u{1F464} 3"].map(of), { hevc: true, av1: true, ac3: true, eac3: true, dts: true, mkv: true })
   assert.deepEqual(order.map((f) => f.stream.title!.replace(/.*\u{1F464} /u, "")), ["3", "50", "0", "90"])
   assert.ok(!shown(of("Cam 2018 1080p WEB-DL")).tags.includes("CAM"))
+  // speaker layouts are told from sizes, and picked formats narrow a list (the TV's `FILTERS`)
+  for (const [name, is] of [["Film.2160p.DDP5.1.H.265", "5.1"], ["Film TrueHD 7.1 Atmos 5.1", "7.1"], ["Film.Atmos.7.1.mkv", "7.1"], ["Film.H.265.5.1-GRP", "5.1"], ["Film 5.1 GB", undefined], ["Film 17.1 25.10", undefined], ["Film 7.1GB x265 AAC", undefined]] as const)
+    assert.equal(shown(of(name)).tags.find((x) => x === "5.1" || x === "7.1"), is, name)
+  const formats = [["H.265", "HDR", "Atmos", "7.1"], ["H.264", "AAC"], ["H.265", "DD+", "5.1"]]
+  const leftBy = (...picked: string[]) => formats.flatMap((tags, i) => (passesTags(tags, formats, picked) ? [i] : []))
+  assert.deepEqual([leftBy(), leftBy("H.265"), leftBy("H.265", "H.264"), leftBy("H.265", "DD+"), leftBy("H.264", "Atmos"), leftBy("AV1")], [[0, 1, 2], [0, 2], [0, 1, 2], [2], [], [0, 1, 2]])
 }
 
 /* ---------- the library, by the TV's cases ---------- */

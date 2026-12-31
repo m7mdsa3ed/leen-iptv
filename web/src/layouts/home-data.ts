@@ -110,6 +110,7 @@ export function useHomeData() {
   const status = useCatalog((s) => s.status) // idle | loading | ready | error
   const msg = useCatalog((s) => s.msg)
   const byId = useCatalog((s) => s.byId)
+  const primaryOf = useCatalog((s) => s.primaryOf)
   const { byKind, groups } = useCatalogView()
   const filter = useActiveFilter()
   const enabled = useSources()
@@ -146,7 +147,9 @@ export function useHomeData() {
     const get = (ids: string[]) => all(ids).slice(0, CAP)
     const p = Object.entries(progress).filter(([, v]) => resumable(v)).sort((a, b) => b[1].t - a[1].t).map(([k]) => k)
     // the play queue keeps full length: it is not painted, it is the zapping list the player gets
-    const begun = all(p), cont = begun.slice(0, CAP), favs = get(favIds), live = byKind.live.slice(0, Math.max(CAP, LIVE))
+    // a title watched from two sources is one entry: the copy watched last
+    const titles = new Set<string>()
+    const begun = all(p).filter((x) => { const of = primaryOf.get(x.id)?.id ?? x.id; return !titles.has(of) && !!titles.add(of) }), cont = begun.slice(0, CAP), favs = get(favIds), live = byKind.live.slice(0, Math.max(CAP, LIVE))
     const channels = (recents.map((i) => byId.get(i)).filter((x) => x?.kind === "live" && inSource(x, filter)) as Item[]).slice(0, CAP)
     // stage: last continue-watching, a favorite, the newest titles, then day-stable VOD picks; titles with a backdrop first (the stage is one big artwork)
     const mv = byKind.movie, nv = mv.length + byKind.series.length
@@ -174,7 +177,7 @@ export function useHomeData() {
     const rank = (r: HomeRail) => { const i = order.indexOf(homeRowOf(r.key)); return i < 0 ? 99 : i }
     rails.splice(0, rails.length, ...rails.filter((r) => !hide.includes(homeRowOf(r.key))).sort((a, b) => rank(a) - rank(b))) // stable: genre rails keep their order
     return { featured, rails, live, favIds }
-  }, [progress, favIds, recents, byId, byKind, filter, genreRails, added, go, lang, homeOrder, homeHide])
+  }, [progress, favIds, recents, byId, byKind, filter, genreRails, added, go, lang, homeOrder, homeHide, primaryOf])
   const live = data.live
   const acts = useTitleActions(live)
 

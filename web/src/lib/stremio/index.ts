@@ -6,16 +6,43 @@ import { useNotify } from "../notify"
 import { mixed, px } from "../net"
 import { useApp } from "../store"
 import type { Item, Source } from "../types"
-import { aboutOf, addonUrl, CINEMETA, type Caps, type Found } from "./core-pure"
-import { Stremio, StremioError, type Env } from "./client"
+import { aboutOf, addonUrl, CINEMETA, type Caps, type Found, markedStream, streamMark } from "./core-pure"
+import { accountCall, Stremio, StremioError, type Env } from "./client"
+import { keep, keepBackup, keptFor, type Io } from "./account-pure"
 
 const sourceId = (itemId: string) => itemId.slice(0, itemId.indexOf("|"))
+
+const kept = <T>(what: () => T): T | undefined => {
+  try { return what() } catch (e) { logError(e, { kind: "storage", level: "warn", ctx: "Stremio: the account's settings on this device" }) }
+}
+const prefs: Env["prefs"] = {
+  load: (who) => kept(() => keptFor(localStorage, who)),
+  keep: (who, user) => {
+    if (user) kept(() => keep(localStorage, who, user))
+    else logError("Stremio: the account could not be read", { kind: "network", level: "warn", ctx: "Stremio: the account's settings" })
+  },
+}
 
 export const stremioEnv = (): Env => ({
   // http from an https page has to go through the app's proxy
   via: (url) => (mixed(url) ? px(url, useApp.getState().settings.proxy) : url),
   fetch: (url, init) => fetch(url, init),
+  prefs,
 })
+
+/** How the settings page reaches and changes the account of a signed-in source. */
+export const accountIo = (source: Source): Io => ({
+  call: accountCall(stremioEnv(), source.login!.authKey),
+  backup: (user, kind, value) => keepBackup(localStorage, user, kind, value, Date.now()),
+  now: Date.now,
+})
+let writing = false
+/** One write to the account at a time. false: another is running, and nothing was done. */
+export async function oneWrite(run: () => Promise<void>): Promise<boolean> {
+  if (writing) return false
+  writing = true
+  try { await run(); return true } finally { writing = false }
+}
 
 const open = new Map<string, { sig: string; s: Promise<Stremio> }>()
 const live = new Map<string, Stremio>() // the ones that have connected
@@ -81,20 +108,29 @@ export function browserCaps(): Caps {
   })
 }
 
-/* ---------- the stream picked for a title, and the release the next episode goes on with ---------- */
+/* ---------- the stream picked for a title, and the one it was last played from ---------- */
 const picked = new Map<string, Found>()
-const releases = new Map<string, string>() // source id -> addon + bingeGroup of what played last
-const release = (f: Found) => (f.stream.bingeGroup ? `${f.from}\n${f.stream.bingeGroup}` : "")
+/** (title, mark) of the streams played, the newest last; this device's own. An episode goes by its show. */
+const MARKS = "leen-streams", KEPT = 500
+const titleOf = (item: Item) => item.series ?? item.id
+function marks(): [string, string][] {
+  try { const v = JSON.parse(localStorage.getItem(MARKS) ?? "[]"); return Array.isArray(v) ? v : [] } catch (e) { logError(e, { level: "warn", ctx: "Stremio: the streams played" }); return [] }
+}
+function remember(item: Item, mark: string) {
+  const of = titleOf(item)
+  try { localStorage.setItem(MARKS, JSON.stringify([...marks().filter(([t]) => t !== of), [of, mark]].slice(-KEPT))) } catch (e) { logError(e, { kind: "storage", level: "warn", ctx: "Stremio: the streams played" }) }
+}
 
 export const pickedStream = (itemId: string) => picked.get(itemId)
 export function pickStream(item: Item, f: Found | null) {
   if (!f) return void picked.delete(item.id)
   picked.set(item.id, f)
   hideUrl(f.url)
-  releases.set(sourceId(item.id), release(f))
+  const mark = streamMark(f)
+  if (mark) remember(item, mark)
 }
-/** The one of `list` from the release that played last. */
-export const sameRelease = (item: Item, list: Found[]) => { const r = releases.get(sourceId(item.id)); return r ? list.find((f) => release(f) === r) : undefined }
+/** The one of `list` this title (or its show) was last played from. */
+export const lastStream = (item: Item, list: Found[]) => markedStream(list, marks().find(([t]) => t === titleOf(item))?.[1] ?? "")
 
 /** That something answers at the torrent server's address. No-cors: a Stremio server lets only Stremio's own sites read it.
     Chrome asks the person here before a website may reach this device or network. */

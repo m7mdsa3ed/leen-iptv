@@ -25,7 +25,13 @@
   --pl-b: max(1.5rem, var(--safe-b)); /* below the controls */
   --pl-red: #e5484d;
   --pl-dock: 0px;         /* the dock's height (chrome.tsx measures it): floating cards and subtitles sit above it */
+  /* Player studio (Settings > Playback): button size and the played part of the progress bar (and its pending seek) */
+  --pl-k: 1;
+  --pl-bar: #ff6a4d; --pl-bar-pend: var(--pl-bar);
 }
+.pl-root[data-btn=small] { --pl-k: .85; }
+.pl-root[data-btn=large] { --pl-k: 1.2; }
+.pl-root[data-bar=ivory] { --pl-bar: #f2ede4; --pl-bar-pend: var(--accent-blue); }
 @media (min-width: 640px) { .pl-root { --pl-h: 2.8rem; --pl-gap: .6rem; --pl-r: 1.5rem; --pl-r-sm: .7rem; --pl-fs-title: 1.9rem; --pl-fs-l: 1.3rem; --pl-fs: 1.05rem; --pl-fs-s: .95rem; --pl-fs-xs: .8rem; --pl-b: max(3rem, var(--safe-b)); } }
 @media (min-width: 1101px) { .pl-root { --gx: max(3.6rem, var(--safe-l), var(--safe-r)); } }
 html[data-mode=tv] .pl-root { --pl-surface: var(--surface); }
@@ -84,7 +90,7 @@ html[data-mode=tv] .pl-root { --pl-surface: var(--surface); }
    Only the buttons take pointer events, so a tap between them still reaches the video (hide / show the controls). */
 .pl-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(1rem, 4vw, 3rem); background: radial-gradient(circle at center, rgba(0, 0, 0, .35), rgba(0, 0, 0, 0) 45%); transform: scale(.96); }
 .pl-center .pl-ibtn { background: rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.pl-center .pl-ibtn[data-size=lg] { width: calc(var(--pl-h-lg) * 1.15); height: calc(var(--pl-h-lg) * 1.15); background: rgba(255, 255, 255, .92); color: #111; }
+.pl-center .pl-ibtn[data-size=lg] { width: calc(var(--pl-h-lg) * 1.15 * var(--pl-k)); height: calc(var(--pl-h-lg) * 1.15 * var(--pl-k)); background: rgba(255, 255, 255, .92); color: #111; }
 .pl-center .pl-side { opacity: .85; }
 .pl-center .pl-ibtn:disabled { opacity: .3; }
 @media (hover: hover) { .pl-center .pl-ibtn[data-size=lg]:hover { background: #fff; color: #111; } }
@@ -97,14 +103,14 @@ html[data-mode=tv] .pl-root { --pl-surface: var(--surface); }
 
 /* ---- primitives (ui.tsx). TV focus is the app's: [data-pill] turns white, [data-primary] adds the accent ring ---- */
 .pl-ibtn, .pl-chip { position: relative; flex: none; border-radius: 999px; background: var(--pl-fill); color: #fff; transition: background-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
-.pl-ibtn { display: grid; place-items: center; width: var(--pl-h); height: var(--pl-h); }
-.pl-ibtn svg { width: 1.2rem; height: 1.2rem; }
-.pl-ibtn[data-size=sm] { width: var(--pl-h-sm); height: var(--pl-h-sm); }
-.pl-ibtn[data-size=sm] svg { width: 1rem; height: 1rem; }
-.pl-ibtn[data-size=lg] { width: var(--pl-h-lg); height: var(--pl-h-lg); background: var(--pl-fill-hi); }
-.pl-ibtn[data-size=lg] svg { width: 2rem; height: 2rem; }
-.pl-chip { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: var(--pl-h); padding-inline: 1.05rem; font-size: var(--pl-fs); font-weight: 500; white-space: nowrap; }
-.pl-chip svg { width: 1.2rem; height: 1.2rem; flex: none; }
+.pl-ibtn { display: grid; place-items: center; width: calc(var(--pl-h) * var(--pl-k)); height: calc(var(--pl-h) * var(--pl-k)); }
+.pl-ibtn svg { width: calc(1.2rem * var(--pl-k)); height: calc(1.2rem * var(--pl-k)); }
+.pl-ibtn[data-size=sm] { width: calc(var(--pl-h-sm) * var(--pl-k)); height: calc(var(--pl-h-sm) * var(--pl-k)); }
+.pl-ibtn[data-size=sm] svg { width: calc(1rem * var(--pl-k)); height: calc(1rem * var(--pl-k)); }
+.pl-ibtn[data-size=lg] { width: calc(var(--pl-h-lg) * var(--pl-k)); height: calc(var(--pl-h-lg) * var(--pl-k)); background: var(--pl-fill-hi); }
+.pl-ibtn[data-size=lg] svg { width: calc(2rem * var(--pl-k)); height: calc(2rem * var(--pl-k)); }
+.pl-chip { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: calc(var(--pl-h) * var(--pl-k)); padding-inline: calc(1.05rem * var(--pl-k)); font-size: calc(var(--pl-fs) * var(--pl-k)); font-weight: 500; white-space: nowrap; }
+.pl-chip svg { width: calc(1.2rem * var(--pl-k)); height: calc(1.2rem * var(--pl-k)); flex: none; }
 .pl-ibtn[data-on], .pl-chip[data-on] { background: #fff; color: #111; }
 .pl-dot { position: absolute; top: .4rem; inset-inline-end: .5rem; width: .45rem; height: .45rem; border-radius: 999px; background: var(--accent-blue); }
 @media (hover: hover) {
@@ -112,7 +118,7 @@ html[data-mode=tv] .pl-root { --pl-surface: var(--surface); }
   .pl-row:hover:not([data-on]) { background: rgba(255, 255, 255, .06); }
 }
 /* the control row on phones: chips are icons only */
-@media (max-width: 639px) { html:not([data-mode=tv]) .pl-ctrls .pl-chip { width: var(--pl-h); padding-inline: 0; } html:not([data-mode=tv]) .pl-ctrls .pl-chip-lbl { display: none; } }
+@media (max-width: 639px) { html:not([data-mode=tv]) .pl-ctrls .pl-chip { width: calc(var(--pl-h) * var(--pl-k)); padding-inline: 0; } html:not([data-mode=tv]) .pl-ctrls .pl-chip-lbl { display: none; } }
 
 .pl-list { display: flex; flex-direction: column; gap: .3rem; }
 .pl-wrap { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -139,6 +145,7 @@ html[data-mode=tv] .pl-root { --pl-surface: var(--surface); }
 .pl-bar { position: relative; display: flex; width: 100%; align-items: center; height: 2.4rem; touch-action: none; }
 .pl-bar .pl-track { height: 6px; transition: transform var(--dur-fast) var(--ease); }
 .pl-bar:hover .pl-track, .pl-bar:focus .pl-track, .pl-bar:active .pl-track { transform: scaleY(1.7); } /* transform, not height: nothing re-lays out */
+.pl-goal { background: var(--pl-bar); }
 .pl-buf { background: rgba(255, 255, 255, .4); }
 .pl-hover { background: rgba(255, 255, 255, .55); }
 .pl-knob { position: absolute; top: 50%; width: 22px; height: 13px; margin: -6.5px 0 0 -11px; border-radius: 50% / 50%; border-radius: 999px; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .5); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
@@ -152,7 +159,7 @@ html .pl-root .pl-bar:focus { outline: none; box-shadow: none; }
 .pl-mark { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 999px; background: rgba(255, 214, 102, .75); pointer-events: none; }
 .pl-mark[data-kind=credits] { background: rgba(255, 255, 255, .5); }
 .pl-was { background: rgba(255, 255, 255, .6); }
-.pl-bar[data-pending] .pl-goal { background: var(--accent-blue); }
+.pl-bar[data-pending] .pl-goal { background: var(--pl-bar-pend); }
 .pl-bar[data-pending] .pl-knob { opacity: 1; }
 /* scrubber thumbnail (Jellyfin trickplay tile / Plex BIF frame) with its time */
 .pl-thumbtip { position: absolute; bottom: 100%; display: flex; flex-direction: column; align-items: center; gap: .375rem; margin-bottom: 1rem; transform: translateX(-50%); pointer-events: none; }
@@ -199,6 +206,13 @@ html[data-mode=mobile] .pl-sheet[data-side=bottom] { height: 85%; }
 .pl-face { display: grid; place-items: center; width: 5rem; height: 5rem; overflow: hidden; border-radius: 999px; background: var(--pl-fill); font-size: var(--pl-fs-l); object-fit: cover; }
 .pl-kbd { justify-self: start; min-width: 2rem; padding: .125rem .5rem; border-radius: .375rem; background: var(--pl-fill); font-family: ui-monospace, monospace; font-size: var(--pl-fs-s); text-align: center; }
 .pl-spin { width: 4rem; height: 4rem; border-radius: 999px; border: 4px solid rgba(255, 255, 255, .25); border-top-color: #fff; }
+/* loading (loading.tsx): the title's logo breathing in the middle */
+.pl-load { animation: pl-breathe 2s ease-in-out infinite; }
+.pl-load-logo { max-width: min(24rem, 70vw); max-height: min(11rem, 30vh); object-fit: contain; }
+.pl-load-tile { width: 9rem; height: 9rem; }
+@keyframes pl-breathe { 0%, 100% { opacity: .4; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
+@keyframes pl-breathe-fade { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+html[data-motion=reduced] .pl-load { animation-name: pl-breathe-fade; }
 .pl-count { transition: transform 1s linear; }
 
 /* ---- transient centre indicator (indicators.tsx) ---- */

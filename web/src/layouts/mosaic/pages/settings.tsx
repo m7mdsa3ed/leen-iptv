@@ -109,7 +109,7 @@ function Index({ groups, current, select }: { groups: Groups; current: string | 
     <div data-nav-group="memory" className="mo-set-list">
       {p && (
         <button type="button" data-nav data-pill data-sec="account" aria-current={current === "account" ? "page" : undefined} data-autofocus={current === null || current === "account" ? "" : undefined} onClick={() => select("account")} className="mo-set-me">
-          <Avatar name={p.name} color={p.color} photo={p.photo} className="mo-set-avatar" />
+          <Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className="mo-set-avatar" />
           <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-lg font-semibold">{p.name}</span><span className="mo-set-desc">{email || t("gtv.settings.signIn")}</span></span>
         </button>
       )}

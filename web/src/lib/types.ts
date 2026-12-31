@@ -29,6 +29,7 @@ export interface Item {
   origGroup?: string // category name in its own source when merged under another display name
   series?: string // episodes: id of the series item
   cats?: string[] // every category its merged same-source copies sit in (first = group); unset = [group]. Read with catsOf
+  catAt?: number[] // the place its source gives each of those categories (-1 = none); a Stremio account's saved catalog order
   alts?: Item[] // same title from lower-priority sources (movie/series primary), or the other variants of a channel (Settings > Sources > Group channel variants)
   epTitle?: string // episodes: the episode's own title (TMDB-enriched), shown by the player
   mposter?: boolean // `logo` is the metadata poster saved by Settings > Metadata > Replace posters
@@ -75,6 +76,7 @@ export interface Profile {
   name: string
   color: string
   photo?: string // data URL, square JPEG from lib/photo.ts
+  icon?: string // a Lucide name from PROFILE_ICONS (components/gtv), shared with the TV app; a name this build does not know is kept
   pin?: string
   locked: string[] // `${kind}|${group}`
 }

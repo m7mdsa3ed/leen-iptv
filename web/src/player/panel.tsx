@@ -26,13 +26,8 @@ export function Panel({ p }: { p: P }) {
   const t = useT()
   const rest = useFocusOpens()
   const ref = useRef<HTMLElement>(null)
-  const tabs = ([
-    ["episodes", t("player.more.episodes"), p.episode],
-    ["av", t("player.av"), true],
-    ["playback", t("player.tab.playback"), true],
-    ["info", t("player.tab.info"), true],
-  ] as [Tab, string, boolean][]).filter(([, , on]) => on)
-  const cur = tabs.some(([k]) => k === p.tab) ? p.tab : tabs[0][0]
+  const names: Record<Tab, string> = { episodes: t("player.more.episodes"), av: t("player.av"), playback: t("player.tab.playback"), info: t("player.tab.info") }
+  const cur = p.tabs.includes(p.tab) ? p.tab : p.tabs[0]
   // Focus starts on the open tab, except on Episodes: there it starts on the episode you are playing, so Down lands in the list
   // where you are (the list can still be a skeleton, then it takes over: see EpisodesTab).
   useEffect(() => {
@@ -47,7 +42,7 @@ export function Panel({ p }: { p: P }) {
     <Sheet side="bottom" label={t("player.tab.options")} onClose={p.closeLayer} sref={ref}
       head={
         <div data-tabs data-nav-group role="tablist" className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
-          {tabs.map(([k, label]) => <Chip key={k} role="tab" on={k === cur} aria-selected={k === cur} onClick={() => p.setTab(k)} onFocus={() => rest && p.setTab(k)}>{label}</Chip>)}
+          {p.tabs.map((k) => <Chip key={k} role="tab" on={k === cur} aria-selected={k === cur} onClick={() => p.setTab(k)} onFocus={() => rest && p.setTab(k)}>{names[k]}</Chip>)}
         </div>
       }>
       <div key={cur} role="tabpanel" className="pl-sheet-body no-scrollbar m-fade">

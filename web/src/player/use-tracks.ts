@@ -32,7 +32,7 @@ function useNativeSubs(vref: RefObject<HTMLVideoElement | null>, on: boolean, it
     if (!v || !on) return setList([])
     const tl = v.textTracks
     const read = () => setList(Array.from(tl).map((x, i) => ({ x, i })).filter(({ x }) => x.id !== SIDECAR_ID && (x.kind === "subtitles" || x.kind === "captions"))
-      .map(({ x, i }) => ({ id: i, label: x.label || x.language || t("player.subtitleTrack", { n: i + 1 }), detail: x.language || undefined })))
+      .map(({ x, i }) => ({ id: i, label: x.label || x.language || t("player.subtitleTrack", { n: i + 1 }), detail: x.language || undefined, lang: x.language || undefined })))
     read()
     tl.addEventListener("addtrack", read); tl.addEventListener("removetrack", read)
     return () => { tl.removeEventListener("addtrack", read); tl.removeEventListener("removetrack", read) }
@@ -76,7 +76,7 @@ export function useTracks(o: { vref: RefObject<HTMLVideoElement | null>; item: I
   const addon = S.stream.subs
   const addonLabel = (s: (typeof addon)[number]) => (s.lang ? langName(s.lang, ui) : s.label || s.from)
   const own: Track[] = srvSubs ? S.tracks.subs : E.subs.length ? E.subs : native
-  const subs: Track[] = addon.length ? [...own, ...addon.map((s, i) => ({ id: ADDON + i, label: addonLabel(s), detail: [s.label, s.from].filter(Boolean).join(" · ") }))] : own
+  const subs: Track[] = addon.length ? [...own, ...addon.map((s, i) => ({ id: ADDON + i, label: addonLabel(s), lang: s.lang, detail: [s.label, s.from].filter(Boolean).join(" · ") }))] : own
   const subSel = extNow ? extNow.track ?? -2 : srvSubs ? picked.sub ?? -1 : mine.sub // -2: the online one is on
 
   const pickAudio = (id: number) => {

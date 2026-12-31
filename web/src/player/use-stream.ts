@@ -2,20 +2,22 @@ import { useEffect, useState } from "react"
 import { hideUrl } from "@/lib/diagnostics/redact"
 import { useT } from "@/lib/i18n"
 import { mixed, px } from "@/lib/net"
-import { browserCaps, checkTorrentServer, pickedStream, pickStream, sameRelease, stremio, stremioSays } from "@/lib/stremio"
+import { browserCaps, checkTorrentServer, lastStream, pickedStream, pickStream, stremio, stremioSays } from "@/lib/stremio"
 import type { Found, Left, Sub } from "@/lib/stremio/core-pure"
 import { decodeSub, sameLang, toWebVtt } from "@/lib/subs-pure"
 import type { Item, Source } from "@/lib/types"
 
 export type AddonSub = Sub & { from: string }
-type Listed = { id: string; list: Found[]; note: string; err: string; failed?: boolean }
+type Listed = { id: string; list: Found[]; note: string; err: string; failed?: boolean; offer?: Found }
 
 /**
  * Which of a Stremio title's streams plays, and the subtitles the addons have for it. One picked already plays. The title
- * the player was opened for is asked about (`ask`) when there is more than one, as the TV's picker does; any other change
- * of item goes on with the release that played last, else the first.
+ * the player was opened for is asked about (`ask`) when there is more than one, as the TV's picker does: first whether to
+ * go on with the one it (or its show) was last played from ("keep" and "list": that was answered before the player opened).
+ * Any other change of item goes on with that one, else the first.
  */
-export function useStream(item: Item, src: Source | null | undefined, ask: boolean) {
+export type Ask = boolean | "keep" | "list"
+export function useStream(item: Item, src: Source | null | undefined, ask: Ask) {
   const t = useT()
   const on = src?.type === "stremio" ? src : null
   const [, setN] = useState(() => { if (ask && on) pickStream(item, null); return 0 }) // Play asks again
@@ -46,9 +48,11 @@ export function useStream(item: Item, src: Source | null | undefined, ask: boole
     ].filter(Boolean).join(" ")
     void stremio(on).then((x) => x.streams(item, browserCaps())).then((r) => {
       if (!live) return
-      const why = note(r.left)
-      const one = ask ? (r.list.length === 1 && !why ? r.list[0] : undefined) : sameRelease(item, r.list) ?? r.list[0]
-      setGot({ id: item.id, list: r.list, note: why, err: "" })
+      const why = [!r.list.length && r.left.filtered ? t("settings.stremio.allHidden") : "", note(r.left)].filter(Boolean).join(" ")
+      const last = lastStream(item, r.list)
+      const only = r.list.length === 1 && !why ? r.list[0] : undefined
+      const one = !ask ? last ?? r.list[0] : ask === "keep" ? last ?? only : only
+      setGot({ id: item.id, list: r.list, note: why, err: "", offer: ask === true && !one ? last : undefined })
       if (one) void take(one).catch((e: Error) => { if (live) failed(r.list)(e) })
     }, (e: Error) => { if (live) setGot({ id: item.id, list: [], note: "", err: stremioSays(e) }) })
     return () => { live = false }
@@ -72,6 +76,8 @@ export function useStream(item: Item, src: Source | null | undefined, ask: boole
     /** the picked one is a torrent: its link goes to the torrent server as it is, never through the app's proxy */
     torrent: !!chosen?.torrent,
     listed,
+    /** not the one offered: the list instead */
+    other: () => setGot((g) => g && { ...g, offer: undefined }),
     pick: (f: Found) => void take(f).catch(failed(listed?.list ?? [])),
     retry: () => setTries((n) => n + 1),
     subs: subsReady ? subs.list : NONE,

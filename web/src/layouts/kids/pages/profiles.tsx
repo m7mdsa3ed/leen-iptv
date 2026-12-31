@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { Lock, Plus } from "lucide-react"
 import { TextInput } from "@/components/tv/text-input"
-import { Avatar, LeenWordmark, Pill } from "@/components/gtv"
+import { Avatar, IconPicker, LeenWordmark, Pill } from "@/components/gtv"
+import ManageProfile from "@/pages/profile/manage"
 import { askPin, Clock } from "@/components/tv/ui"
 import { useApp } from "@/lib/store"
 import { startPage, useBackStep, useRoute } from "@/lib/nav"
@@ -25,6 +26,7 @@ export default function Profiles() {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState("")
   const [pin, setPin] = useState("")
+  const [icon, setIcon] = useState<string>()
   useBackStep(adding || asking, () => { setAdding(false); setAsking(false) })
   const nameRef = useRef<HTMLInputElement>(null)
   useEffect(() => { if (adding) nameRef.current?.focus({ preventScroll: true }) }, [adding])
@@ -43,7 +45,7 @@ export default function Profiles() {
     reset(sources.length ? startPage() : "sources")
   }
   const startAdd = () => (addGate.ok ? setAdding(true) : setAsking(true))
-  const save = () => { addProfile(name.trim(), pin.length === 4 ? pin : undefined); setAdding(false); setName(""); setPin("") }
+  const save = () => { addProfile(name.trim(), pin.length === 4 ? pin : undefined, icon); setAdding(false); setName(""); setPin(""); setIcon(undefined) }
 
   return (
     <div className="kd-shell kd-who">
@@ -55,7 +57,7 @@ export default function Profiles() {
             {profiles.map((p, i) => (
               <button key={p.id} type="button" data-nav data-card data-tone={TONES[i % TONES.length]} data-autofocus={(profileId ? p.id === profileId : i === 0) ? "" : undefined} onClick={() => pick(p.id)} className="kd-who-card">
                 <span data-tilewrap className="kd-who-face">
-                  <span data-tile className="block overflow-hidden rounded-[inherit]"><Avatar name={p.name} color={p.color} photo={p.photo} className="kd-who-avatar" /></span>
+                  <span data-tile className="block overflow-hidden rounded-[inherit]"><Avatar name={p.name} color={p.color} photo={p.photo} icon={p.icon} className="kd-who-avatar" /></span>
                   {p.pin && <span className="kd-who-lock"><Lock aria-label={t("kd.profiles.hasPin")} /></span>}
                   <span data-ring aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit]" />
                 </span>
@@ -78,12 +80,14 @@ export default function Profiles() {
                 <TextInput ref={nameRef} data-nav className="kd-input" dir="auto" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>
               <label className="flex flex-col gap-1.5"><span className="kd-label">{t("gtv.profiles.pin")}</span>
                 <TextInput data-nav className="kd-input" dir="ltr" type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} /></label>
+              <IconPicker value={icon} onChange={setIcon} />
               <div data-nav-group className="flex flex-wrap gap-3 pt-1">
                 <Pill variant="primary" type="submit" disabled={!name.trim() || (pin.length > 0 && pin.length !== 4)} className="kd-big">{t("gtv.profiles.save")}</Pill>
                 <Pill variant="ghost" onClick={() => setAdding(false)} className="kd-big">{t("gtv.profiles.cancel")}</Pill>
               </div>
             </form>
           )}
+          {!adding && <ManageProfile />}
         </>)}
       </div>
     </div>
